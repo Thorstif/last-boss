@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_def.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"archmage"
+display_name = "Archmage"
+max_hp = 60
+ap_per_turn = 6
+ap_bank_max = 2
+move_rate = 2
+initiative = 12

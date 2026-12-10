@@ -32,6 +32,16 @@ func _init(turn_allowance: int = 6, bank_limit: int = 0) -> void:
 	current = turn_allowance
 
 
+## An independent copy: same numbers, none of the signal connections. Battle states are
+## cloned for AI, previews and undo, and a clone must never drive the real HUD.
+func clone() -> ActionPointPool:
+	var copy := ActionPointPool.new(per_turn, bank_max)
+	copy.current = current
+	copy.banked = banked
+	copy.move_pool = move_pool
+	return copy
+
+
 func can_afford(cost: int) -> bool:
 	return cost >= 0 and cost <= current
 
