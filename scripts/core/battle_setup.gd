@@ -1,7 +1,7 @@
 class_name BattleSetup
 extends RefCounted
 ## Builds the starting BattleState. The full version will take a run and an encounter;
-## for now it can only set up a lone boss on its throne.
+## for now it places the boss on its throne and a party in a row near the entrance.
 
 
 ## A battle with just the boss, placed on the throne and first in the turn order.
@@ -10,4 +10,21 @@ static func sandbox(board: BoardDef, boss_def: UnitDef) -> BattleState:
 	state.board = board
 	state.units.append(UnitState.new(0, boss_def, Team.BOSS, board.throne))
 	state.turn_order.append(0)
+	return state
+
+
+## The boss and a party. Heroes stand in a centred row three rows up from the bottom (clear of
+## the door row, so the boss can still reach it), in the order given. Turn order is by
+## initiative with ties broken by `rng`. The first turn is not begun.
+static func encounter(
+		board: BoardDef, boss_def: UnitDef, hero_defs: Array[UnitDef],
+		rng: RandomNumberGenerator) -> BattleState:
+	var state := BattleState.new()
+	state.board = board
+	state.units.append(UnitState.new(0, boss_def, Team.BOSS, board.throne))
+	var first_column: int = floori((board.width - hero_defs.size()) * 0.5)
+	for index: int in hero_defs.size():
+		var tile := Vector2i(first_column + index, board.height - 3)
+		state.units.append(UnitState.new(index + 1, hero_defs[index], Team.HERO, tile))
+	state.turn_order = Turns.build_order(state.units, rng)
 	return state

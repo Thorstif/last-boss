@@ -1,7 +1,20 @@
 class_name Turns
 extends RefCounted
-## Turn flow. Only the start of a turn exists so far; end_turn and the turn loop come with
-## the turn system. Static and pure, like Rules.
+## Turn flow: who acts when. Individual turns in initiative order, fixed for the encounter.
+## Static and pure, like Rules.
+
+
+## Unit ids sorted by initiative, highest first. Ties are broken by a seeded roll: one roll
+## per unit, drawn in unit order, so the same seed always gives the same order.
+static func build_order(units: Array[UnitState], rng: RandomNumberGenerator) -> Array[int]:
+	var keyed: Array[Array] = []
+	for unit: UnitState in units:
+		keyed.append([unit.def.initiative, rng.randi(), unit.id])
+	keyed.sort_custom(_before)
+	var order: Array[int] = []
+	for entry: Array in keyed:
+		order.append(entry[2])
+	return order
 
 
 ## Starts the active unit's turn: it gains its AP allowance plus whatever it banked.
@@ -11,5 +24,36 @@ static func start_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 		return
 	unit.ap.start_turn()
 	var started := BattleEvent.make(BattleEvent.Kind.TURN_STARTED, unit.id)
+	started.amount = state.round_number
 	started.result = unit.ap.current
 	events.append(started)
+
+
+## Ends the active unit's turn (unspent AP is banked up to its cap) and starts the next living
+## unit's. Passing the last unit in the order begins a new round.
+static func end_turn(state: BattleState, events: Array[BattleEvent]) -> void:
+	var ending: UnitState = state.active()
+	if ending == null:
+		return
+	ending.ap.end_turn()
+	var ended := BattleEvent.make(BattleEvent.Kind.TURN_ENDED, ending.id)
+	ended.amount = state.round_number
+	ended.result = ending.ap.banked
+	events.append(ended)
+	var count: int = state.turn_order.size()
+	for _step: int in count:
+		state.turn_index += 1
+		if state.turn_index >= count:
+			state.turn_index = 0
+			state.round_number += 1
+		if state.active().is_alive():
+			break
+	start_turn(state, events)
+
+
+static func _before(a: Array, b: Array) -> bool:
+	if a[0] != b[0]:
+		return a[0] > b[0]
+	if a[1] != b[1]:
+		return a[1] > b[1]
+	return a[2] < b[2]

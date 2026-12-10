@@ -13,10 +13,14 @@ const LAYER_REACH: StringName = &"reach"
 const LAYER_PATH: StringName = &"path"
 const REACH_COLOR: Color = Color(0.60, 0.30, 1.0, 0.28)
 const PATH_COLOR: Color = Color(0.80, 0.92, 1.0, 0.75)
-const BOSS_COLOR: Color = Color(0.45, 0.20, 0.80)
+## The boss is always unit 0 (see BattleSetup).
+const BOSS_ID: int = 0
 
 @export var board: BoardDef
 @export var boss_def: UnitDef
+@export var hero_defs: Array[UnitDef] = []
+## Seeds the tie-breaks in turn order; all battle randomness comes from this.
+@export var rng_seed: int = 1
 
 var _state: BattleState
 var _input_state: InputState = InputState.IDLE
@@ -48,11 +52,15 @@ func _ready() -> void:
 	_presenter.finished.connect(_on_presenter_finished)
 	add_child(_presenter)
 
-	_state = BattleSetup.sandbox(board, boss_def)
-	Rules.begin(_state)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	_state = BattleSetup.encounter(board, boss_def, hero_defs, rng)
+	var opening: Array[BattleEvent] = Rules.begin(_state)
+	_pass_hero_turns(opening)
 	for unit: UnitState in _state.units:
 		_spawn_view(unit)
 	_cancel_button.pressed.connect(_cancel_preview)
+	_end_turn_button.pressed.connect(_on_end_turn_pressed)
 	_show_reach()
 
 
@@ -75,7 +83,7 @@ func debug_state() -> Dictionary:
 			"cell": [unit.pos.x, unit.pos.y],
 			"hp": unit.hp,
 		})
-	var boss: UnitState = _state.unit(0)
+	var boss: UnitState = _state.unit(BOSS_ID)
 	var preview: Array = []
 	for step: Vector2i in _preview_path:
 		preview.append([step.x, step.y])
@@ -88,6 +96,8 @@ func debug_state() -> Dictionary:
 			"pillars": pillars,
 		},
 		"turn_owner": "boss" if _state.active().team == Team.BOSS else "hero",
+		"round": _state.round_number,
+		"turn_order": _state.turn_order.duplicate(),
 		"boss_ap": boss.ap.current,
 		"ap": {
 			"current": boss.ap.current,
@@ -144,7 +154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_cell_tapped(cell: Vector2i) -> void:
 	if _input_state == InputState.LOCKED:
 		return
-	var boss_id: int = _state.active().id
+	var boss_id: int = BOSS_ID
 	if not Rules.reachable_tiles(_state, boss_id).has(cell):
 		_cancel_preview()
 		return
@@ -161,10 +171,28 @@ func _on_cell_tapped(cell: Vector2i) -> void:
 func _confirm_move(unit_id: int) -> void:
 	var command := MoveCommand.create(unit_id, _preview_path)
 	var events: Array[BattleEvent] = Rules.apply(_state, command)
+	_lock_and_play(events)
+
+
+func _on_end_turn_pressed() -> void:
+	if _input_state == InputState.LOCKED:
+		return
+	var events: Array[BattleEvent] = Rules.apply(_state, EndTurnCommand.create(BOSS_ID))
+	_pass_hero_turns(events)
+	_lock_and_play(events)
+
+
+## Until the hero AI exists (roadmap item 8), every hero turn is a pass.
+func _pass_hero_turns(events: Array[BattleEvent]) -> void:
+	while _state.winner() == Team.NONE and _state.active().team != Team.BOSS:
+		events.append_array(Rules.apply(_state, EndTurnCommand.create(_state.active().id)))
+
+
+func _lock_and_play(events: Array[BattleEvent]) -> void:
 	_input_state = InputState.LOCKED
-	_cancel_button.disabled = true
-	_clear_highlights()
 	_preview_path = []
+	_clear_highlights()
+	_update_status()
 	_presenter.play(events)
 
 
@@ -182,7 +210,7 @@ func _cancel_preview() -> void:
 
 func _show_reach() -> void:
 	var reach: Array[Vector2i] = []
-	reach.assign(Rules.reachable_tiles(_state, _state.active().id).keys())
+	reach.assign(Rules.reachable_tiles(_state, BOSS_ID).keys())
 	_board_view.show_tiles(LAYER_REACH, reach, REACH_COLOR)
 	_board_view.clear_tiles(LAYER_PATH)
 	_update_status()
@@ -194,8 +222,8 @@ func _clear_highlights() -> void:
 
 
 func _update_status() -> void:
-	var boss: UnitState = _state.active()
-	var text: String = "AP %d/%d" % [boss.ap.current, boss.ap.maximum]
+	var boss: UnitState = _state.unit(BOSS_ID)
+	var text: String = "Round %d   AP %d/%d" % [_state.round_number, boss.ap.current, boss.ap.maximum]
 	if boss.ap.move_pool > 0:
 		text += "   free steps %d" % boss.ap.move_pool
 	if _input_state == InputState.MOVE_PREVIEW:
@@ -205,11 +233,12 @@ func _update_status() -> void:
 		text += "\nTap a violet tile to move."
 	_status.text = text
 	_cancel_button.disabled = _input_state != InputState.MOVE_PREVIEW
+	_end_turn_button.disabled = _input_state == InputState.LOCKED
 
 
 func _spawn_view(unit: UnitState) -> void:
 	var view := UnitView.new()
-	view.setup(unit.id, BOSS_COLOR)
+	view.setup(unit.id, unit.def.color)
 	_board_view.add_child(view)
 	view.position = _board_view.cell_to_world(unit.pos)
 	_presenter.register(view)

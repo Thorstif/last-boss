@@ -12,3 +12,5 @@ extends Resource
 ## Tiles walked per AP spent on movement.
 @export var move_rate: int = 2
 @export var initiative: int = 10
+## Placeholder body colour until real art: violet for the boss, a team colour per hero.
+@export var color: Color = Color.WHITE

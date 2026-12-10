@@ -25,8 +25,9 @@ func run(ctx: ScenarioContext) -> void:
 	if ctx.can_screenshot:
 		# debug_cell_to_screen must land on the cell it names. The boss stands on the throne, and
 		# every reachable floor tile, doors included, carries the move-range tint over its colour.
+		var boss_colour: Color = (load("res://data/units/archmage.tres") as UnitDef).color
 		var door_under_tint: Color = Color(0.50, 0.30, 0.16).lerp(Battle.REACH_COLOR, Battle.REACH_COLOR.a)
-		_expect_colour_at(ctx, battle, Vector2i(4, 2), Battle.BOSS_COLOR, "throne cell (the boss stands on it)")
+		_expect_colour_at(ctx, battle, Vector2i(4, 2), boss_colour, "throne cell (the boss stands on it)")
 		_expect_colour_at(ctx, battle, Vector2i(4, 10), door_under_tint, "door cell (under the range tint)")
 	await ctx.step("boss room shown")
 

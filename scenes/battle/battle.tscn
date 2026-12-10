@@ -1,10 +1,14 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scenes/battle/battle.gd" id="1_battle"]
 [ext_resource type="Script" path="res://scenes/battle/board_view.gd" id="2_view"]
 [ext_resource type="Script" path="res://scenes/battle/board_camera.gd" id="3_camera"]
 [ext_resource type="Resource" path="res://data/boards/boss_room.tres" id="4_board"]
 [ext_resource type="Resource" path="res://data/units/archmage.tres" id="5_boss"]
+[ext_resource type="Script" path="res://scripts/data/unit_def.gd" id="9_unitdef"]
+[ext_resource type="Resource" path="res://data/units/knight.tres" id="6_knight"]
+[ext_resource type="Resource" path="res://data/units/ranger.tres" id="7_ranger"]
+[ext_resource type="Resource" path="res://data/units/cleric.tres" id="8_cleric"]
 
 [sub_resource type="Environment" id="Environment_battle"]
 background_mode = 1
@@ -17,6 +21,7 @@ ambient_light_energy = 0.7
 script = ExtResource("1_battle")
 board = ExtResource("4_board")
 boss_def = ExtResource("5_boss")
+hero_defs = Array[ExtResource("9_unitdef")]([ExtResource("6_knight"), ExtResource("7_ranger"), ExtResource("8_cleric")])
 
 [node name="BoardView" type="Node3D" parent="."]
 unique_name_in_owner = true

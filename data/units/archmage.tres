@@ -11,3 +11,4 @@ ap_per_turn = 6
 ap_bank_max = 2
 move_rate = 2
 initiative = 12
+color = Color(0.45, 0.2, 0.8, 1)

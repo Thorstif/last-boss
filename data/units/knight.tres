@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UnitDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/unit_def.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"knight"
+display_name = "Knight"
+max_hp = 30
+ap_per_turn = 4
+ap_bank_max = 0
+move_rate = 2
+initiative = 10
+color = Color(0.30, 0.50, 0.75, 1)
