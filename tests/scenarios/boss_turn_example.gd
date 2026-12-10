@@ -1,7 +1,7 @@
 extends Scenario
-## TEMPLATE for a flow scenario: copy it, rename it, replace the TODOs.
-## Each `await ctx.step(...)` becomes one row in summary.md and one screenshot.
-## Until the battle scene exists, this scenario reports SKIP.
+## The boss's turn as a player plays it: the boss acts first, picks a spell with its button,
+## aims it at a tile, and casting spends action points. Each `await ctx.step(...)` becomes one row
+## in summary.md and one screenshot. Copy this to start a new flow scenario.
 
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 
@@ -19,14 +19,21 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(before.get("turn_owner"), "boss", "the boss acts first")
 	await ctx.step("battle loaded")
 
-	# TODO: select the wizard's first ability through the same input a player uses.
-	await ctx.press_action(&"ability_1")
+	# Select the first big spell through its button, tapped like a finger would.
+	var buttons: Dictionary = ctx.call_scene(&"debug_buttons", [])
+	var centre: Array = buttons["Ability_fireball"]["center"]
+	await ctx.tap(Vector2(centre[0], centre[1]))
+	await ctx.wait_frames(2)
+	ctx.expect_eq(ctx.state().get("selected_ability"), "fireball", "the spell is armed")
 	await ctx.step("ability 1 selected")
 
-	# TODO: tap a target cell. Expose a debug helper on the battle root that maps a
-	# grid cell to window pixels, so scenarios never hard-code screen positions.
-	var target: Variant = ctx.call_scene(&"debug_cell_to_screen", [5, 3])
+	# Tap a target cell (debug_cell_to_window gives window pixels, so nothing is hard-coded),
+	# then tap it again to confirm: every cast is preview first, commit second.
+	var target: Variant = ctx.call_scene(&"debug_cell_to_window", [5, 3])
+	ctx.expect(target is Vector2, "the target cell maps to a screen position")
 	if target is Vector2:
+		await ctx.tap(target)
+		await ctx.wait_frames(2)
 		await ctx.tap(target)
 	await ctx.wait_until(
 		func() -> bool: return not bool(ctx.state().get("animating", false)), "cast animation finished"
