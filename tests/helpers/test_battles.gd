@@ -7,8 +7,11 @@ extends RefCounted
 ## Unit ids follow the same order, so the boss is always id 0.
 
 
+## The boss has the Archmage's real abilities, so tests exercise the shipped data.
 static func boss_def() -> UnitDef:
-	return _def(&"test_boss", 60, 6, 2, 2)
+	var def: UnitDef = _def(&"test_boss", 60, 6, 2, 2)
+	def.abilities = (load("res://data/units/archmage.tres") as UnitDef).abilities
+	return def
 
 
 static func hero_def() -> UnitDef:

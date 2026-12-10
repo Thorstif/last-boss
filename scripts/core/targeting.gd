@@ -1,0 +1,43 @@
+class_name Targeting
+extends RefCounted
+## Answers the two targeting questions for an ability: which targets are valid from here,
+## and which tiles a chosen target affects. The UI uses the same answers the rules do.
+
+
+static func is_valid(
+		state: BattleState, caster: UnitState, ability: AbilityDef, target: Vector2i) -> bool:
+	if ability.shape == AbilityDef.Shape.SELF:
+		return target == caster.pos
+	if not state.board.in_bounds(target) or state.board.blocks_move(target):
+		return false
+	var distance: int = Grid.distance(caster.pos, target)
+	if distance > ability.cast_range:
+		return false
+	if ability.needs_sight and not Grid.has_sight(state.board, caster.pos, target):
+		return false
+	var occupant: UnitState = state.unit_at(target)
+	if ability.shape == AbilityDef.Shape.UNIT:
+		return occupant != null and occupant.team != caster.team
+	if ability.must_be_empty:
+		return occupant == null
+	return true
+
+
+static func valid_targets(
+		state: BattleState, caster: UnitState, ability: AbilityDef) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	if ability.shape == AbilityDef.Shape.SELF:
+		found.append(caster.pos)
+		return found
+	for cell: Vector2i in Grid.square(state.board, caster.pos, ability.cast_range):
+		if is_valid(state, caster, ability, cell):
+			found.append(cell)
+	return found
+
+
+## The tiles the ability would hit if aimed at `target`.
+static func area(
+		state: BattleState, caster: UnitState, ability: AbilityDef, target: Vector2i) -> Array[Vector2i]:
+	if ability.shape == AbilityDef.Shape.SELF:
+		return Grid.square(state.board, caster.pos, ability.radius)
+	return Grid.square(state.board, target, ability.radius)

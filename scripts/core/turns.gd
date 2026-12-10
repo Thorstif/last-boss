@@ -17,25 +17,41 @@ static func build_order(units: Array[UnitState], rng: RandomNumberGenerator) -> 
 	return order
 
 
-## Starts the active unit's turn: it gains its AP allowance plus whatever it banked.
+## Starts the active unit's turn: it gains its AP allowance plus whatever it banked, its
+## cooldowns tick down and Burning hurts it. A unit that burns to death loses the turn.
 static func start_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 	var unit: UnitState = state.active()
 	if unit == null:
 		return
 	unit.ap.start_turn()
+	for ability_id: StringName in unit.cooldowns.keys():
+		unit.cooldowns[ability_id] -= 1
+		if unit.cooldowns[ability_id] <= 0:
+			unit.cooldowns.erase(ability_id)
 	var started := BattleEvent.make(BattleEvent.Kind.TURN_STARTED, unit.id)
 	started.amount = state.round_number
 	started.result = unit.ap.current
 	events.append(started)
+	if unit.statuses.has(Status.BURNING):
+		Combat.damage(unit, Status.BURN_DAMAGE, -1, events)
+		if not unit.is_alive() and state.winner() == Team.NONE:
+			end_turn(state, events)
 
 
-## Ends the active unit's turn (unspent AP is banked up to its cap) and starts the next living
-## unit's. Passing the last unit in the order begins a new round.
+## Ends the active unit's turn (unspent AP is banked up to its cap, statuses lose a turn) and
+## starts the next living unit's. Passing the last unit in the order begins a new round.
 static func end_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 	var ending: UnitState = state.active()
 	if ending == null:
 		return
 	ending.ap.end_turn()
+	for status: StringName in ending.statuses.keys():
+		ending.statuses[status] -= 1
+		if ending.statuses[status] <= 0:
+			ending.statuses.erase(status)
+			var gone := BattleEvent.make(BattleEvent.Kind.STATUS_REMOVED, ending.id)
+			gone.ref = status
+			events.append(gone)
 	var ended := BattleEvent.make(BattleEvent.Kind.TURN_ENDED, ending.id)
 	ended.amount = state.round_number
 	ended.result = ending.ap.banked

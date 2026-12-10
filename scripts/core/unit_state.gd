@@ -10,6 +10,10 @@ var team: int = Team.NONE
 var pos: Vector2i = Vector2i.ZERO
 var hp: int = 0
 var ap: ActionPointPool
+## Own turns left before each ability can be cast again. Absent means ready.
+var cooldowns: Dictionary[StringName, int] = {}
+## Own turns left on each status. Absent means not afflicted.
+var statuses: Dictionary[StringName, int] = {}
 
 
 func _init(
@@ -30,7 +34,16 @@ func is_alive() -> bool:
 
 ## Tiles per AP. Statuses such as Chilled will change this; everything reads it here.
 func move_rate() -> int:
-	return def.move_rate
+	var slow: int = Status.CHILL_SLOW if statuses.has(Status.CHILLED) else 0
+	return maxi(1, def.move_rate - slow)
+
+
+## One of this unit's abilities by id, or null.
+func ability(ability_id: StringName) -> AbilityDef:
+	for candidate: AbilityDef in def.abilities:
+		if candidate.id == ability_id:
+			return candidate
+	return null
 
 
 ## Copies everything that can change; shares the definition.
@@ -38,4 +51,6 @@ func clone() -> UnitState:
 	var copy := UnitState.new(id, def, team, pos)
 	copy.hp = hp
 	copy.ap = ap.clone()
+	copy.cooldowns = cooldowns.duplicate()
+	copy.statuses = statuses.duplicate()
 	return copy

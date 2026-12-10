@@ -1,0 +1,12 @@
+class_name Status
+extends RefCounted
+## Status ids and the numbers the rules need for them. Durations count the afflicted unit's
+## own turns. Burning ticks at the start of its turn; every status loses a turn at the end.
+
+const BURNING: StringName = &"burning"
+const CHILLED: StringName = &"chilled"
+
+## Damage Burning deals at the start of the unit's turn.
+const BURN_DAMAGE: int = 2
+## Tiles per AP that Chilled takes off the move rate (it never drops below 1).
+const CHILL_SLOW: int = 1

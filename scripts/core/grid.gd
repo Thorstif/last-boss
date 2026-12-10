@@ -88,3 +88,40 @@ static func path_to(result: FloodResult, target: Vector2i) -> Array[Vector2i]:
 		cell = result.came_from[cell]
 	path.reverse()
 	return path
+
+
+## Whether `from` can see `to`: a straight line between the cell centres that no wall or pillar
+## crosses. Units never block sight. Symmetric: the answer is the same either way round.
+static func has_sight(board: BoardDef, from: Vector2i, to: Vector2i) -> bool:
+	var start: Vector2i = from
+	var finish: Vector2i = to
+	if start.x > finish.x or (start.x == finish.x and start.y > finish.y):
+		start = to
+		finish = from
+	var dx: int = absi(finish.x - start.x)
+	var dy: int = absi(finish.y - start.y)
+	var step_x: int = 1 if start.x < finish.x else -1
+	var step_y: int = 1 if start.y < finish.y else -1
+	var error: int = dx - dy
+	var cell: Vector2i = start
+	while cell != finish:
+		var doubled: int = error * 2
+		if doubled > -dy:
+			error -= dy
+			cell.x += step_x
+		if doubled < dx:
+			error += dx
+			cell.y += step_y
+		if cell != finish and board.blocks_sight(cell):
+			return false
+	return true
+
+
+## Every in-bounds cell within `radius` of `centre` (a square, since distance is 8-way).
+static func square(board: BoardDef, centre: Vector2i, radius: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for y: int in range(centre.y - radius, centre.y + radius + 1):
+		for x: int in range(centre.x - radius, centre.x + radius + 1):
+			if board.in_bounds(Vector2i(x, y)):
+				cells.append(Vector2i(x, y))
+	return cells

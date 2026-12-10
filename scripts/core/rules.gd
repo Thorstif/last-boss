@@ -33,6 +33,10 @@ static func apply(state: BattleState, command: Command) -> Array[BattleEvent]:
 	var events: Array[BattleEvent] = []
 	if reason.is_empty():
 		command.execute(state, events)
+		if state.winner() != Team.NONE:
+			var over := BattleEvent.make(BattleEvent.Kind.BATTLE_ENDED)
+			over.result = state.winner()
+			events.append(over)
 	return events
 
 

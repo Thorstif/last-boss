@@ -14,3 +14,4 @@ extends Resource
 @export var initiative: int = 10
 ## Placeholder body colour until real art: violet for the boss, a team colour per hero.
 @export var color: Color = Color.WHITE
+@export var abilities: Array[AbilityDef] = []
