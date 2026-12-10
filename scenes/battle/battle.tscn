@@ -70,7 +70,7 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -150.0
+offset_top = -290.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -78,11 +78,20 @@ theme_override_constants/margin_left = 24
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 32
 
-[node name="Buttons" type="HBoxContainer" parent="Hud/ActionBar"]
+[node name="Rows" type="VBoxContainer" parent="Hud/ActionBar"]
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="CancelButton" type="Button" parent="Hud/ActionBar/Buttons"]
+[node name="AbilityRow" type="HBoxContainer" parent="Hud/ActionBar/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Buttons" type="HBoxContainer" parent="Hud/ActionBar/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="CancelButton" type="Button" parent="Hud/ActionBar/Rows/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 100)
 layout_mode = 2
@@ -91,7 +100,7 @@ theme_override_font_sizes/font_size = 32
 disabled = true
 text = "Cancel"
 
-[node name="EndTurnButton" type="Button" parent="Hud/ActionBar/Buttons"]
+[node name="EndTurnButton" type="Button" parent="Hud/ActionBar/Rows/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 100)
 layout_mode = 2

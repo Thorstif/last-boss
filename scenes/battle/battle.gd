@@ -1,18 +1,26 @@
 class_name Battle
 extends Node3D
-## Battle scene root. Owns the BattleState, turns taps into commands for the rules in
-## scripts/core, and hands the resulting events to the presenter to animate. It holds no
-## rules itself: what is reachable, what a move costs and whether it is legal all come from Rules.
+## Battle scene root. Owns the BattleState, turns taps and buttons into commands for the rules
+## in scripts/core, and hands the resulting events to the presenter to animate. It holds no
+## rules itself: what is reachable, what a spell can target and what a command does all come
+## from Rules and Targeting.
 ##
-## Input: tap a violet tile to preview the walk and its AP cost, tap the same tile again to go.
-## Tapping anywhere else clears the preview.
+## Input, always "preview, then tap again to commit":
+##   move:  tap a violet tile to see the walk and its AP cost, tap it again to go.
+##   spell: press its button, tap a lit target to see the area and who it would hit, tap it
+##          again to cast. Self spells preview at once; press the button again to cast.
+## Tapping anywhere that is not a target, or pressing Cancel, backs out.
 
-enum InputState { IDLE, MOVE_PREVIEW, LOCKED }
+enum InputState { IDLE, MOVE_PREVIEW, TARGETING, CAST_PREVIEW, LOCKED }
 
 const LAYER_REACH: StringName = &"reach"
 const LAYER_PATH: StringName = &"path"
+const LAYER_TARGETS: StringName = &"targets"
+const LAYER_AREA: StringName = &"area"
 const REACH_COLOR: Color = Color(0.60, 0.30, 1.0, 0.28)
 const PATH_COLOR: Color = Color(0.80, 0.92, 1.0, 0.75)
+const TARGET_COLOR: Color = Color(0.75, 0.92, 1.0, 0.45)
+const AREA_COLOR: Color = Color(1.0, 0.45, 0.20, 0.65)
 ## The boss is always unit 0 (see BattleSetup).
 const BOSS_ID: int = 0
 
@@ -27,11 +35,16 @@ var _input_state: InputState = InputState.IDLE
 ## The tile a previewed move would end on, when in MOVE_PREVIEW.
 var _preview_target: Vector2i = Vector2i.ZERO
 var _preview_path: Array[Vector2i] = []
+## The spell being aimed, and the tile it is aimed at once CAST_PREVIEW.
+var _ability: AbilityDef
+var _cast_target: Vector2i = Vector2i.ZERO
 var _presenter: EventPresenter
+var _ability_buttons: Dictionary[StringName, Button] = {}
 
 @onready var _board_view: BoardView = %BoardView
 @onready var _camera: BoardCamera = %Camera
 @onready var _status: Label = %StatusLabel
+@onready var _ability_row: HBoxContainer = %AbilityRow
 @onready var _cancel_button: Button = %CancelButton
 @onready var _end_turn_button: Button = %EndTurnButton
 
@@ -59,6 +72,7 @@ func _ready() -> void:
 	_pass_hero_turns(opening)
 	for unit: UnitState in _state.units:
 		_spawn_view(unit)
+	_build_ability_buttons()
 	_cancel_button.pressed.connect(_cancel_preview)
 	_end_turn_button.pressed.connect(_on_end_turn_pressed)
 	_show_reach()
@@ -82,6 +96,8 @@ func debug_state() -> Dictionary:
 			"team": unit.team,
 			"cell": [unit.pos.x, unit.pos.y],
 			"hp": unit.hp,
+			"statuses": unit.statuses.duplicate(),
+			"label": _presenter.label_of(unit.id),
 		})
 	var boss: UnitState = _state.unit(BOSS_ID)
 	var preview: Array = []
@@ -105,26 +121,34 @@ func debug_state() -> Dictionary:
 			"banked": boss.ap.banked,
 			"move_pool": boss.ap.move_pool,
 		},
+		"cooldowns": boss.cooldowns.duplicate(),
 		"units": units,
 		"input_state": InputState.keys()[_input_state],
 		"preview": preview,
+		"selected_ability": String(_ability.id) if _ability != null else "",
+		"cast_target": [_cast_target.x, _cast_target.y] if _input_state == InputState.CAST_PREVIEW else [],
+		"winner": _winner_name(),
+		"hint": _status.text,
 		"animating": _presenter.playing,
 	}
 
 
 ## Window-pixel size and centre of each action button, so scenarios can tap them and check
-## they are big enough for a finger.
+## they are big enough for a finger. Spell buttons are keyed "Ability_<id>".
 func debug_buttons() -> Dictionary:
 	var visible: Vector2 = get_viewport().get_visible_rect().size
 	var scale: Vector2 = Vector2(get_window().size) / visible
 	var found: Dictionary = {}
-	for button: Button in [_cancel_button, _end_turn_button]:
+	var all: Array[Button] = [_cancel_button, _end_turn_button]
+	all.append_array(_ability_buttons.values())
+	for button: Button in all:
 		var rect: Rect2 = button.get_global_rect()
 		var centre: Vector2 = (rect.position + rect.size * 0.5) * scale
 		found[String(button.name)] = {
 			"size": [rect.size.x * scale.x, rect.size.y * scale.y],
 			"center": [centre.x, centre.y],
 			"disabled": button.disabled,
+			"text": button.text,
 		}
 	return found
 
@@ -142,6 +166,18 @@ func debug_cell_to_window(x: int, y: int) -> Vector2:
 	return debug_cell_to_screen(x, y) * scale
 
 
+## Test hook: put a unit on a tile and (optionally) set its health, bypassing the rules, so a
+## scenario can stage a position. Never used by the game.
+func debug_place_unit(unit_id: int, x: int, y: int, hp: int = -1) -> void:
+	var unit: UnitState = _state.unit(unit_id)
+	unit.pos = Vector2i(x, y)
+	if hp >= 0:
+		unit.hp = hp
+	_presenter.teleport(unit_id, _board_view.cell_to_world(unit.pos))
+	_presenter.set_hp(unit_id, unit.hp)
+	_cancel_preview()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button == null or button.button_index != MOUSE_BUTTON_LEFT or button.pressed:
@@ -152,24 +188,74 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_cell_tapped(cell: Vector2i) -> void:
-	if _input_state == InputState.LOCKED:
-		return
-	var boss_id: int = BOSS_ID
-	if not Rules.reachable_tiles(_state, boss_id).has(cell):
+	match _input_state:
+		InputState.LOCKED:
+			return
+		InputState.TARGETING, InputState.CAST_PREVIEW:
+			_on_target_tapped(cell)
+		_:
+			_on_move_tapped(cell)
+
+
+func _on_move_tapped(cell: Vector2i) -> void:
+	if not Rules.reachable_tiles(_state, BOSS_ID).has(cell):
 		_cancel_preview()
 		return
 	if _input_state == InputState.MOVE_PREVIEW and cell == _preview_target:
-		_confirm_move(boss_id)
+		_confirm_move()
 		return
 	_preview_target = cell
-	_preview_path = Rules.path_for(_state, boss_id, cell)
+	_preview_path = Rules.path_for(_state, BOSS_ID, cell)
 	_input_state = InputState.MOVE_PREVIEW
 	_board_view.show_tiles(LAYER_PATH, _preview_path, PATH_COLOR)
 	_update_status()
 
 
-func _confirm_move(unit_id: int) -> void:
-	var command := MoveCommand.create(unit_id, _preview_path)
+func _on_target_tapped(cell: Vector2i) -> void:
+	var boss: UnitState = _state.unit(BOSS_ID)
+	if not Targeting.is_valid(_state, boss, _ability, cell):
+		_cancel_preview()
+		return
+	if _input_state == InputState.CAST_PREVIEW and cell == _cast_target:
+		_confirm_cast()
+		return
+	_preview_cast(cell)
+
+
+func _on_ability_pressed(ability_id: StringName) -> void:
+	if _input_state == InputState.LOCKED:
+		return
+	var ability: AbilityDef = _state.unit(BOSS_ID).ability(ability_id)
+	if ability == _ability and _input_state == InputState.CAST_PREVIEW:
+		_confirm_cast()
+		return
+	_ability = ability
+	_preview_path = []
+	_input_state = InputState.TARGETING
+	_clear_highlights()
+	var boss: UnitState = _state.unit(BOSS_ID)
+	if ability.shape == AbilityDef.Shape.SELF:
+		_preview_cast(boss.pos)
+		return
+	_board_view.show_tiles(LAYER_TARGETS, Targeting.valid_targets(_state, boss, ability), TARGET_COLOR)
+	_update_status()
+
+
+func _preview_cast(target: Vector2i) -> void:
+	_cast_target = target
+	_input_state = InputState.CAST_PREVIEW
+	var boss: UnitState = _state.unit(BOSS_ID)
+	_board_view.show_tiles(LAYER_AREA, Targeting.area(_state, boss, _ability, target), AREA_COLOR)
+	_update_status()
+
+
+func _confirm_move() -> void:
+	var events: Array[BattleEvent] = Rules.apply(_state, MoveCommand.create(BOSS_ID, _preview_path))
+	_lock_and_play(events)
+
+
+func _confirm_cast() -> void:
+	var command := CastCommand.create(BOSS_ID, _ability.id, _cast_target)
 	var events: Array[BattleEvent] = Rules.apply(_state, command)
 	_lock_and_play(events)
 
@@ -197,28 +283,33 @@ func _lock_and_play(events: Array[BattleEvent]) -> void:
 
 
 func _on_presenter_finished() -> void:
+	_ability = null
+	if _state.winner() != Team.NONE:
+		_input_state = InputState.LOCKED
+		_update_status()
+		return
 	_input_state = InputState.IDLE
 	_show_reach()
 
 
 func _cancel_preview() -> void:
-	_input_state = InputState.IDLE
+	_ability = null
 	_preview_path = []
-	_board_view.clear_tiles(LAYER_PATH)
-	_update_status()
+	_input_state = InputState.IDLE
+	_show_reach()
 
 
 func _show_reach() -> void:
+	_clear_highlights()
 	var reach: Array[Vector2i] = []
 	reach.assign(Rules.reachable_tiles(_state, BOSS_ID).keys())
 	_board_view.show_tiles(LAYER_REACH, reach, REACH_COLOR)
-	_board_view.clear_tiles(LAYER_PATH)
 	_update_status()
 
 
 func _clear_highlights() -> void:
-	_board_view.clear_tiles(LAYER_REACH)
-	_board_view.clear_tiles(LAYER_PATH)
+	for layer: StringName in [LAYER_REACH, LAYER_PATH, LAYER_TARGETS, LAYER_AREA]:
+		_board_view.clear_tiles(layer)
 
 
 func _update_status() -> void:
@@ -226,19 +317,81 @@ func _update_status() -> void:
 	var text: String = "Round %d   AP %d/%d" % [_state.round_number, boss.ap.current, boss.ap.maximum]
 	if boss.ap.move_pool > 0:
 		text += "   free steps %d" % boss.ap.move_pool
-	if _input_state == InputState.MOVE_PREVIEW:
-		var cost: int = boss.ap.move_cost(_preview_path.size(), boss.move_rate())
-		text += "\nMove %d steps for %d AP. Tap again to go." % [_preview_path.size(), cost]
-	else:
-		text += "\nTap a violet tile to move."
+	text += "\n" + _hint(boss)
 	_status.text = text
-	_cancel_button.disabled = _input_state != InputState.MOVE_PREVIEW
-	_end_turn_button.disabled = _input_state == InputState.LOCKED
+	var locked: bool = _input_state == InputState.LOCKED
+	_cancel_button.disabled = _input_state == InputState.IDLE or locked
+	_end_turn_button.disabled = locked
+	for ability: AbilityDef in boss.def.abilities:
+		var button: Button = _ability_buttons[ability.id]
+		var cooldown: int = boss.cooldowns.get(ability.id, 0)
+		button.text = "%s\n%s" % [ability.display_name, "CD %d" % cooldown if cooldown > 0 else "%d AP" % ability.ap_cost]
+		button.disabled = locked or cooldown > 0 or not boss.ap.can_afford(ability.ap_cost)
+		button.modulate = Color(0.75, 0.92, 1.0) if ability == _ability else Color.WHITE
+
+
+## The line under the AP readout: what the player can do or is about to do.
+func _hint(boss: UnitState) -> String:
+	match _winner_name():
+		"boss":
+			return "Victory. The party is dead."
+		"heroes":
+			return "Defeat. The Archmage has fallen."
+	match _input_state:
+		InputState.MOVE_PREVIEW:
+			var cost: int = boss.ap.move_cost(_preview_path.size(), boss.move_rate())
+			return "Move %d steps for %d AP. Tap again to go." % [_preview_path.size(), cost]
+		InputState.TARGETING:
+			return "%s: pick a target." % _ability.display_name
+		InputState.CAST_PREVIEW:
+			return "%s: %s Tap again to cast." % [_ability.display_name, _cast_summary()]
+	return "Tap a violet tile to move, or pick a spell."
+
+
+## Who the previewed cast would hit, read from the rules' own preview of the command.
+func _cast_summary() -> String:
+	var preview: Array[BattleEvent] = Rules.preview(
+		_state, CastCommand.create(BOSS_ID, _ability.id, _cast_target))
+	var hit: PackedStringArray = []
+	for event: BattleEvent in preview:
+		if event.kind == BattleEvent.Kind.DAMAGE:
+			hit.append("%s -%d" % [_state.unit(event.unit_id).def.display_name, event.amount])
+	if hit.is_empty():
+		return "No one is hit." if not _ability.effects.is_empty() and not _has_teleport() else ""
+	return "Hits " + ", ".join(hit) + "."
+
+
+func _has_teleport() -> bool:
+	for effect: EffectDef in _ability.effects:
+		if effect.kind == EffectDef.Kind.TELEPORT:
+			return true
+	return false
+
+
+func _winner_name() -> String:
+	match _state.winner():
+		Team.BOSS:
+			return "boss"
+		Team.HERO:
+			return "heroes"
+	return ""
+
+
+func _build_ability_buttons() -> void:
+	for ability: AbilityDef in boss_def.abilities:
+		var button := Button.new()
+		button.name = "Ability_%s" % ability.id
+		button.custom_minimum_size = Vector2(0, 100)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 22)
+		button.pressed.connect(_on_ability_pressed.bind(ability.id))
+		_ability_row.add_child(button)
+		_ability_buttons[ability.id] = button
 
 
 func _spawn_view(unit: UnitState) -> void:
 	var view := UnitView.new()
-	view.setup(unit.id, unit.def.color)
+	view.setup(unit.id, unit.def.color, unit.def.max_hp)
 	_board_view.add_child(view)
 	view.position = _board_view.cell_to_world(unit.pos)
 	_presenter.register(view)
