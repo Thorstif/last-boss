@@ -15,3 +15,5 @@ extends Resource
 ## Placeholder body colour until real art: violet for the boss, a team colour per hero.
 @export var color: Color = Color.WHITE
 @export var abilities: Array[AbilityDef] = []
+## How a hero chooses its actions. Null for units the player controls.
+@export var ai_profile: HeroProfile

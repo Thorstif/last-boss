@@ -4,7 +4,8 @@ extends Resource
 ## Boss and hero abilities share this model; nothing about a specific ability lives in code.
 
 ## SELF: no choice, centred on the caster. UNIT: one enemy unit. TILE: any floor tile.
-enum Shape { SELF, UNIT, TILE }
+## ALLY: one living unit on the caster's own side (the caster included).
+enum Shape { SELF, UNIT, TILE, ALLY }
 
 @export var id: StringName = &""
 @export var display_name: String = ""

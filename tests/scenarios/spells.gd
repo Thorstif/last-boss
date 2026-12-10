@@ -11,6 +11,7 @@ func run(ctx: ScenarioContext) -> void:
 	var battle := await ctx.load_scene(BATTLE_SCENE)
 	if battle == null:
 		return
+	ctx.call_scene(&"debug_set_hero_ai", [false])
 	await ctx.wait_frames(2)
 	var buttons: Dictionary = ctx.call_scene(&"debug_buttons", [])
 	for id: String in ["arcane_bolt", "fireball", "frost_nova", "blink"]:

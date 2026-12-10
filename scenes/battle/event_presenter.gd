@@ -43,6 +43,9 @@ func _play_one(event: BattleEvent) -> void:
 			_views[event.unit_id].set_hp(event.result)
 			_views[event.unit_id].flash()
 			await get_tree().create_timer(HIT_SECONDS).timeout
+		BattleEvent.Kind.HEAL:
+			_views[event.unit_id].set_hp(event.result)
+			await get_tree().create_timer(HIT_SECONDS).timeout
 		BattleEvent.Kind.UNIT_DIED:
 			_views[event.unit_id].die()
 		BattleEvent.Kind.UNIT_TELEPORTED:

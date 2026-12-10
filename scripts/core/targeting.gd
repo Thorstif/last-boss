@@ -18,6 +18,8 @@ static func is_valid(
 	var occupant: UnitState = state.unit_at(target)
 	if ability.shape == AbilityDef.Shape.UNIT:
 		return occupant != null and occupant.team != caster.team
+	if ability.shape == AbilityDef.Shape.ALLY:
+		return occupant != null and occupant.team == caster.team
 	if ability.must_be_empty:
 		return occupant == null
 	return true
@@ -29,9 +31,15 @@ static func valid_targets(
 	if ability.shape == AbilityDef.Shape.SELF:
 		found.append(caster.pos)
 		return found
-	for cell: Vector2i in Grid.square(state.board, caster.pos, ability.cast_range):
-		if is_valid(state, caster, ability, cell):
-			found.append(cell)
+	if ability.shape == AbilityDef.Shape.TILE:
+		for cell: Vector2i in Grid.square(state.board, caster.pos, ability.cast_range):
+			if is_valid(state, caster, ability, cell):
+				found.append(cell)
+		return found
+	# UNIT and ALLY targets are always units, so look at the few units, not every tile in range.
+	for unit: UnitState in state.units:
+		if unit.is_alive() and is_valid(state, caster, ability, unit.pos):
+			found.append(unit.pos)
 	return found
 
 

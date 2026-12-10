@@ -49,7 +49,8 @@ func execute(state: BattleState, events: Array[BattleEvent]) -> void:
 		changed.amount = -ability.ap_cost
 		changed.result = caster.ap.current
 		events.append(changed)
-	var victims: Array[UnitState] = _enemies_in(state, caster, hit_tiles)
+	var victims: Array[UnitState] = _units_in(state, caster, hit_tiles, false)
+	var friends: Array[UnitState] = _units_in(state, caster, hit_tiles, true)
 	for effect: EffectDef in ability.effects:
 		match effect.kind:
 			EffectDef.Kind.DAMAGE:
@@ -58,6 +59,9 @@ func execute(state: BattleState, events: Array[BattleEvent]) -> void:
 			EffectDef.Kind.APPLY_STATUS:
 				for victim: UnitState in victims:
 					Combat.apply_status(victim, effect.status, effect.duration, caster.id, events)
+			EffectDef.Kind.HEAL:
+				for friend: UnitState in friends:
+					Combat.heal(friend, effect.amount, caster.id, events)
 			EffectDef.Kind.TELEPORT:
 				var moved := BattleEvent.make(BattleEvent.Kind.UNIT_TELEPORTED, caster.id)
 				moved.tiles = [caster.pos, target]
@@ -65,11 +69,13 @@ func execute(state: BattleState, events: Array[BattleEvent]) -> void:
 				caster.pos = target
 
 
-## Living units on the other side from `caster` standing in `tiles`, in unit order.
-func _enemies_in(
-		state: BattleState, caster: UnitState, tiles: Array[Vector2i]) -> Array[UnitState]:
+## Living units standing in `tiles`, in unit order: the caster's own side if `friendly`,
+## otherwise the other side.
+func _units_in(
+		state: BattleState, caster: UnitState, tiles: Array[Vector2i],
+		friendly: bool) -> Array[UnitState]:
 	var found: Array[UnitState] = []
 	for unit: UnitState in state.units:
-		if unit.is_alive() and unit.team != caster.team and tiles.has(unit.pos):
+		if unit.is_alive() and (unit.team == caster.team) == friendly and tiles.has(unit.pos):
 			found.append(unit)
 	return found

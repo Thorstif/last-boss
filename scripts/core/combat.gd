@@ -32,3 +32,19 @@ static func apply_status(
 	applied.ref = status
 	applied.amount = target.statuses[status]
 	events.append(applied)
+
+
+## Restores health up to the unit's maximum and reports what was actually restored.
+static func heal(
+		target: UnitState, amount: int, source_id: int, events: Array[BattleEvent]) -> void:
+	if not target.is_alive():
+		return
+	var restored: int = mini(amount, target.def.max_hp - target.hp)
+	if restored <= 0:
+		return
+	target.hp += restored
+	var healed := BattleEvent.make(BattleEvent.Kind.HEAL, target.id)
+	healed.source_id = source_id
+	healed.amount = restored
+	healed.result = target.hp
+	events.append(healed)

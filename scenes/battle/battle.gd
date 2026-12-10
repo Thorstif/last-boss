@@ -39,6 +39,9 @@ var _preview_path: Array[Vector2i] = []
 var _ability: AbilityDef
 var _cast_target: Vector2i = Vector2i.ZERO
 var _presenter: EventPresenter
+var _rng := RandomNumberGenerator.new()
+## Heroes play their own turns with HeroAI. Scenarios that stage positions can switch it off.
+var _hero_ai: bool = true
 var _ability_buttons: Dictionary[StringName, Button] = {}
 
 @onready var _board_view: BoardView = %BoardView
@@ -65,13 +68,13 @@ func _ready() -> void:
 	_presenter.finished.connect(_on_presenter_finished)
 	add_child(_presenter)
 
-	var rng := RandomNumberGenerator.new()
-	rng.seed = rng_seed
-	_state = BattleSetup.encounter(board, boss_def, hero_defs, rng)
+	_rng.seed = rng_seed
+	_state = BattleSetup.encounter(board, boss_def, hero_defs, _rng)
 	var opening: Array[BattleEvent] = Rules.begin(_state)
 	_pass_hero_turns(opening)
 	for unit: UnitState in _state.units:
 		_spawn_view(unit)
+		_presenter.set_hp(unit.id, unit.hp)
 	_build_ability_buttons()
 	_cancel_button.pressed.connect(_cancel_preview)
 	_end_turn_button.pressed.connect(_on_end_turn_pressed)
@@ -164,6 +167,11 @@ func debug_cell_to_window(x: int, y: int) -> Vector2:
 	var visible: Vector2 = get_viewport().get_visible_rect().size
 	var scale: Vector2 = Vector2(get_window().size) / visible
 	return debug_cell_to_screen(x, y) * scale
+
+
+## Test hook: with the AI off, heroes pass their turns, so a staged position stays put.
+func debug_set_hero_ai(enabled: bool) -> void:
+	_hero_ai = enabled
 
 
 ## Test hook: put a unit on a tile and (optionally) set its health, bypassing the rules, so a
@@ -268,10 +276,14 @@ func _on_end_turn_pressed() -> void:
 	_lock_and_play(events)
 
 
-## Until the hero AI exists (roadmap item 8), every hero turn is a pass.
+## Plays every hero turn up to the boss's next one. Each hero decides with the board as it
+## stands (HeroAI); with the AI off they simply pass.
 func _pass_hero_turns(events: Array[BattleEvent]) -> void:
 	while _state.winner() == Team.NONE and _state.active().team != Team.BOSS:
-		events.append_array(Rules.apply(_state, EndTurnCommand.create(_state.active().id)))
+		if _hero_ai:
+			events.append_array(HeroAI.play_turn(_state, _rng))
+		else:
+			events.append_array(Rules.apply(_state, EndTurnCommand.create(_state.active().id)))
 
 
 func _lock_and_play(events: Array[BattleEvent]) -> void:

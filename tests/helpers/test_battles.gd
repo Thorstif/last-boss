@@ -2,7 +2,8 @@ class_name TestBattles
 extends RefCounted
 ## Test helper: build a BattleState from a text picture, with the first turn already begun.
 ##   '.' floor  '#' wall  'P' pillar  (see TestBoards for the board part)
-##   'B' the boss    'H' a hero    'M' a second unit on the boss's side (an ally of the boss)
+##   'B' the boss    'H' a plain hero (no AI)    'M' a second unit on the boss's side
+##   'K' Knight    'R' Ranger    'C' Cleric: the real hero data, AI profile included
 ## Turn order: the boss first, then everyone else in reading order (left to right, top down).
 ## Unit ids follow the same order, so the boss is always id 0.
 
@@ -31,6 +32,8 @@ static func from_text(rows: Array[String]) -> BattleState:
 					boss_cell = cell
 				"H":
 					others.append(UnitState.new(-1, hero_def(), Team.HERO, cell))
+				"K", "R", "C":
+					others.append(UnitState.new(-1, _hero_data(rows[y][x]), Team.HERO, cell))
 				"M":
 					others.append(UnitState.new(-1, boss_def(), Team.BOSS, cell))
 	assert(boss_cell != Vector2i(-1, -1), "the picture needs a 'B' for the boss")
@@ -42,6 +45,11 @@ static func from_text(rows: Array[String]) -> BattleState:
 		state.turn_order.append(unit.id)
 	Rules.begin(state)
 	return state
+
+
+static func _hero_data(letter: String) -> UnitDef:
+	var names: Dictionary[String, String] = {"K": "knight", "R": "ranger", "C": "cleric"}
+	return load("res://data/units/%s.tres" % names[letter])
 
 
 static func _def(
