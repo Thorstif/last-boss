@@ -26,7 +26,8 @@ const BOSS_ID: int = 0
 
 @export var board: BoardDef
 @export var boss_def: UnitDef
-@export var hero_defs: Array[UnitDef] = []
+## The encounters of a run, in order. Its seed draws which party appears in each slot.
+@export var run_def: RunDef
 ## Seeds the tie-breaks in turn order; all battle randomness comes from this.
 @export var rng_seed: int = 1
 
@@ -42,6 +43,11 @@ var _presenter: EventPresenter
 var _rng := RandomNumberGenerator.new()
 ## Heroes play their own turns with HeroAI. Scenarios that stage positions can switch it off.
 var _hero_ai: bool = true
+var _run: Run
+## True once the encounter has a result: the End turn button then moves the run on.
+var _over: bool = false
+var _outcome: Run.Outcome = Run.Outcome.CONTINUE
+var _encounter_number: int = 1
 var _ability_buttons: Dictionary[StringName, Button] = {}
 
 @onready var _board_view: BoardView = %BoardView
@@ -68,16 +74,32 @@ func _ready() -> void:
 	_presenter.finished.connect(_on_presenter_finished)
 	add_child(_presenter)
 
+	if run_def == null:
+		push_error("Battle has no RunDef assigned")
+		run_def = RunDef.new()
 	_rng.seed = rng_seed
-	_state = BattleSetup.encounter(board, boss_def, hero_defs, _rng)
+	_run = Run.new(run_def, boss_def, _rng)
+	_build_ability_buttons()
+	_cancel_button.pressed.connect(_cancel_preview)
+	_end_turn_button.pressed.connect(_on_end_turn_pressed)
+	_begin_encounter()
+
+
+## Starts the run's current encounter (or `party_override`, for staging): fresh views, a fresh
+## battle with the boss at its carried-over health, and the heroes' opening turns.
+func _begin_encounter(party_override: Array[UnitDef] = []) -> void:
+	_presenter.clear()
+	_over = false
+	_ability = null
+	_preview_path = []
+	_encounter_number = _run.index + 1
+	_state = _run.new_battle(board, boss_def, _rng, party_override)
 	var opening: Array[BattleEvent] = Rules.begin(_state)
 	_pass_hero_turns(opening)
 	for unit: UnitState in _state.units:
 		_spawn_view(unit)
 		_presenter.set_hp(unit.id, unit.hp)
-	_build_ability_buttons()
-	_cancel_button.pressed.connect(_cancel_preview)
-	_end_turn_button.pressed.connect(_on_end_turn_pressed)
+	_input_state = InputState.IDLE
 	_show_reach()
 
 
@@ -132,6 +154,11 @@ func debug_state() -> Dictionary:
 		"cast_target": [_cast_target.x, _cast_target.y] if _input_state == InputState.CAST_PREVIEW else [],
 		"winner": _winner_name(),
 		"hint": _status.text,
+		"encounter": _encounter_number,
+		"encounters": _run.encounter_count(),
+		"boss_carry": _run.boss_hp,
+		"over": _over,
+		"run_outcome": Run.Outcome.keys()[_outcome] if _over else "",
 		"animating": _presenter.playing,
 	}
 
@@ -167,6 +194,15 @@ func debug_cell_to_window(x: int, y: int) -> Vector2:
 	var visible: Vector2 = get_viewport().get_visible_rect().size
 	var scale: Vector2 = Vector2(get_window().size) / visible
 	return debug_cell_to_screen(x, y) * scale
+
+
+## Test hook: restart the current encounter against these hero ids ("knight", "ranger", "cleric"),
+## so a scenario does not depend on which party the seed drew.
+func debug_start_party(hero_ids: Array) -> void:
+	var party: Array[UnitDef] = []
+	for hero_id: String in hero_ids:
+		party.append(load("res://data/units/%s.tres" % hero_id))
+	_begin_encounter(party)
 
 
 ## Test hook: with the AI off, heroes pass their turns, so a staged position stays put.
@@ -269,11 +305,21 @@ func _confirm_cast() -> void:
 
 
 func _on_end_turn_pressed() -> void:
+	if _over:
+		_advance_run()
+		return
 	if _input_state == InputState.LOCKED:
 		return
 	var events: Array[BattleEvent] = Rules.apply(_state, EndTurnCommand.create(BOSS_ID))
 	_pass_hero_turns(events)
 	_lock_and_play(events)
+
+
+## After a result: on to the next encounter, or a brand new run if this one is finished.
+func _advance_run() -> void:
+	if _outcome != Run.Outcome.CONTINUE:
+		_run = Run.new(run_def, boss_def, _rng)
+	_begin_encounter()
 
 
 ## Plays every hero turn up to the boss's next one. Each hero decides with the board as it
@@ -297,6 +343,8 @@ func _lock_and_play(events: Array[BattleEvent]) -> void:
 func _on_presenter_finished() -> void:
 	_ability = null
 	if _state.winner() != Team.NONE:
+		_over = true
+		_outcome = _run.record_result(_state)
 		_input_state = InputState.LOCKED
 		_update_status()
 		return
@@ -326,14 +374,17 @@ func _clear_highlights() -> void:
 
 func _update_status() -> void:
 	var boss: UnitState = _state.unit(BOSS_ID)
-	var text: String = "Round %d   AP %d/%d" % [_state.round_number, boss.ap.current, boss.ap.maximum]
+	var text: String = "Fight %d/%d   Round %d   AP %d/%d" % [
+		_encounter_number, _run.encounter_count(), _state.round_number,
+		boss.ap.current, boss.ap.maximum]
 	if boss.ap.move_pool > 0:
 		text += "   free steps %d" % boss.ap.move_pool
 	text += "\n" + _hint(boss)
 	_status.text = text
 	var locked: bool = _input_state == InputState.LOCKED
 	_cancel_button.disabled = _input_state == InputState.IDLE or locked
-	_end_turn_button.disabled = locked
+	_end_turn_button.disabled = locked and not _over
+	_end_turn_button.text = _end_turn_text()
 	for ability: AbilityDef in boss.def.abilities:
 		var button: Button = _ability_buttons[ability.id]
 		var cooldown: int = boss.cooldowns.get(ability.id, 0)
@@ -346,9 +397,11 @@ func _update_status() -> void:
 func _hint(boss: UnitState) -> String:
 	match _winner_name():
 		"boss":
-			return "Victory. The party is dead."
+			if _outcome == Run.Outcome.RUN_WON:
+				return "Run won! All %d fights cleared." % _run.encounter_count()
+			return "Victory! The Archmage heals to %d/%d." % [_run.boss_hp, boss.def.max_hp]
 		"heroes":
-			return "Defeat. The Archmage has fallen."
+			return "Defeat in fight %d. The run is over." % _encounter_number
 	match _input_state:
 		InputState.MOVE_PREVIEW:
 			var cost: int = boss.ap.move_cost(_preview_path.size(), boss.move_rate())
@@ -378,6 +431,12 @@ func _has_teleport() -> bool:
 		if effect.kind == EffectDef.Kind.TELEPORT:
 			return true
 	return false
+
+
+func _end_turn_text() -> String:
+	if not _over:
+		return "End turn"
+	return "Next fight" if _outcome == Run.Outcome.CONTINUE else "New run"
 
 
 func _winner_name() -> String:

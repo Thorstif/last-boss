@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="RunDef" load_steps=20 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/run_def.gd" id="1_run"]
+[ext_resource type="Script" path="res://scripts/data/encounter_slot_def.gd" id="2_slot"]
+[ext_resource type="Script" path="res://scripts/data/party_def.gd" id="3_party"]
+[ext_resource type="Script" path="res://scripts/data/unit_def.gd" id="4_unit"]
+[ext_resource type="Resource" path="res://data/units/knight.tres" id="u_knight"]
+[ext_resource type="Resource" path="res://data/units/ranger.tres" id="u_ranger"]
+[ext_resource type="Resource" path="res://data/units/cleric.tres" id="u_cleric"]
+
+[sub_resource type="Resource" id="party_KR"]
+script = ExtResource("3_party")
+heroes = Array[ExtResource("4_unit")]([ExtResource("u_knight"), ExtResource("u_ranger")])
+
+[sub_resource type="Resource" id="party_RR"]
+script = ExtResource("3_party")
+heroes = Array[ExtResource("4_unit")]([ExtResource("u_ranger"), ExtResource("u_ranger")])
+
+[sub_resource type="Resource" id="party_KC"]
+script = ExtResource("3_party")
+heroes = Array[ExtResource("4_unit")]([ExtResource("u_knight"), ExtResource("u_cleric")])
+
+[sub_resource type="Resource" id="party_KRC"]
+script = ExtResource("3_party")
+heroes = Array[ExtResource("4_unit")]([ExtResource("u_knight"), ExtResource("u_ranger"), ExtResource("u_cleric")])
+
+[sub_resource type="Resource" id="party_KKC"]
+script = ExtResource("3_party")
+heroes = Array[ExtResource("4_unit")]([ExtResource("u_knight"), ExtResource("u_knight"), ExtResource("u_cleric")])
+
+[sub_resource type="Resource" id="party_KRRC"]
+script = ExtResource("3_party")
+heroes = Array[ExtResource("4_unit")]([ExtResource("u_knight"), ExtResource("u_ranger"), ExtResource("u_ranger"), ExtResource("u_cleric")])
+
+[sub_resource type="Resource" id="slot_0"]
+script = ExtResource("2_slot")
+compositions = Array[ExtResource("3_party")]([SubResource("party_KR")])
+
+[sub_resource type="Resource" id="slot_1"]
+script = ExtResource("2_slot")
+compositions = Array[ExtResource("3_party")]([SubResource("party_RR"), SubResource("party_KC")])
+
+[sub_resource type="Resource" id="slot_2"]
+script = ExtResource("2_slot")
+compositions = Array[ExtResource("3_party")]([SubResource("party_KC"), SubResource("party_KRC")])
+
+[sub_resource type="Resource" id="slot_3"]
+script = ExtResource("2_slot")
+compositions = Array[ExtResource("3_party")]([SubResource("party_KRC"), SubResource("party_KKC")])
+
+[sub_resource type="Resource" id="slot_4"]
+script = ExtResource("2_slot")
+compositions = Array[ExtResource("3_party")]([SubResource("party_KKC"), SubResource("party_KRC")])
+
+[sub_resource type="Resource" id="slot_5"]
+script = ExtResource("2_slot")
+compositions = Array[ExtResource("3_party")]([SubResource("party_KRRC")])
+
+[resource]
+script = ExtResource("1_run")
+slots = Array[ExtResource("2_slot")]([SubResource("slot_0"), SubResource("slot_1"), SubResource("slot_2"), SubResource("slot_3"), SubResource("slot_4"), SubResource("slot_5")])
+heal_fraction = 0.3

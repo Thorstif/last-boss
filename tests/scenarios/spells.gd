@@ -12,6 +12,7 @@ func run(ctx: ScenarioContext) -> void:
 	if battle == null:
 		return
 	ctx.call_scene(&"debug_set_hero_ai", [false])
+	ctx.call_scene(&"debug_start_party", [["knight", "ranger", "cleric"]])
 	await ctx.wait_frames(2)
 	var buttons: Dictionary = ctx.call_scene(&"debug_buttons", [])
 	for id: String in ["arcane_bolt", "fireball", "frost_nova", "blink"]:
@@ -98,7 +99,8 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(_hp(done, 1) + _hp(done, 2) + _hp(done, 3), 0, "nobody is left standing")
 	ctx.expect((done.get("hint") as String).contains("Victory"), "the HUD says so")
 	buttons = ctx.call_scene(&"debug_buttons", [])
-	ctx.expect(buttons["EndTurnButton"]["disabled"], "and the game is over")
+	ctx.expect(not buttons["EndTurnButton"]["disabled"], "the End turn button has become the way on")
+	ctx.expect_eq(buttons["EndTurnButton"]["text"], "Next fight", "and says so")
 	await ctx.step("victory")
 
 

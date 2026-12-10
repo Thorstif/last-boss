@@ -9,6 +9,7 @@ func run(ctx: ScenarioContext) -> void:
 	var battle := await ctx.load_scene(BATTLE_SCENE)
 	if battle == null:
 		return
+	ctx.call_scene(&"debug_start_party", [["knight", "ranger", "cleric"]])
 	await ctx.wait_frames(2)
 	var start: Dictionary = ctx.state()
 	var start_distance: int = _closest_hero(start)

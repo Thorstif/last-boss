@@ -22,6 +22,13 @@ func register(view: UnitView) -> void:
 	_views[view.unit_id] = view
 
 
+## Removes every unit view, for the start of a new encounter.
+func clear() -> void:
+	for view: UnitView in _views.values():
+		view.queue_free()
+	_views.clear()
+
+
 func play(events: Array[BattleEvent]) -> void:
 	playing = true
 	for event: BattleEvent in events:

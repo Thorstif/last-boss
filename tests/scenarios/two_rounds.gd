@@ -10,6 +10,7 @@ func run(ctx: ScenarioContext) -> void:
 	var battle := await ctx.load_scene(BATTLE_SCENE)
 	if battle == null:
 		return
+	ctx.call_scene(&"debug_start_party", [["knight", "ranger", "cleric"]])
 	await ctx.wait_frames(2)
 	var first: Dictionary = ctx.state()
 	ctx.expect_eq((first.get("units") as Array).size(), 4, "the boss and three heroes are on the board")
