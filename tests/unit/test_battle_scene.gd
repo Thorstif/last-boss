@@ -1,0 +1,70 @@
+extends GutTest
+## The battle scene's board view: cell <-> world conversion and the screen mapping.
+
+const BATTLE := preload("res://scenes/battle/battle.tscn")
+
+var _battle: Battle
+
+
+func before_each() -> void:
+	_battle = BATTLE.instantiate() as Battle
+	add_child_autofree(_battle)
+	await wait_frames(2)
+
+
+func test_debug_state_describes_the_board() -> void:
+	var board: Dictionary = _battle.debug_state().get("board", {})
+	assert_eq(board.get("width"), 9)
+	assert_eq(board.get("height"), 11)
+	assert_eq(board.get("throne"), [4, 2])
+	assert_eq(board.get("doors"), [[3, 10], [4, 10], [5, 10]])
+	assert_eq((board.get("pillars", []) as Array).size(), 5)
+
+
+func test_cell_to_world_round_trips_for_every_cell() -> void:
+	var view: BoardView = _battle.get_node("%BoardView")
+	for y: int in 11:
+		for x: int in 9:
+			var cell := Vector2i(x, y)
+			assert_eq(view.world_to_cell(view.cell_to_world(cell)), cell, "cell %s" % cell)
+
+
+func test_neighbouring_cells_are_one_world_unit_apart() -> void:
+	var view: BoardView = _battle.get_node("%BoardView")
+	var origin: Vector3 = view.cell_to_world(Vector2i(3, 3))
+	assert_almost_eq(origin.distance_to(view.cell_to_world(Vector2i(4, 3))), 1.0, 0.001)
+	assert_almost_eq(origin.distance_to(view.cell_to_world(Vector2i(3, 4))), 1.0, 0.001)
+
+
+func test_world_to_cell_maps_a_point_inside_a_cell() -> void:
+	var view: BoardView = _battle.get_node("%BoardView")
+	var centre: Vector3 = view.cell_to_world(Vector2i(5, 6))
+	assert_eq(view.world_to_cell(centre + Vector3(0.4, 0.0, -0.4)), Vector2i(5, 6))
+	assert_eq(view.world_to_cell(centre + Vector3(0.6, 0.0, 0.0)), Vector2i(6, 6))
+
+
+func test_throne_is_drawn_above_the_door_and_columns_run_left_to_right() -> void:
+	var throne: Vector2 = _battle.debug_cell_to_screen(4, 2)
+	var door: Vector2 = _battle.debug_cell_to_screen(4, 10)
+	assert_lt(throne.y, door.y, "throne is at the top of the screen")
+	assert_almost_eq(throne.x, door.x, 0.5, "same column, same screen x")
+	assert_lt(_battle.debug_cell_to_screen(0, 5).x, _battle.debug_cell_to_screen(8, 5).x)
+
+
+func test_every_cell_is_on_screen() -> void:
+	var visible: Rect2 = _battle.get_viewport().get_visible_rect()
+	for y: int in 11:
+		for x: int in 9:
+			var pos: Vector2 = _battle.debug_cell_to_screen(x, y)
+			assert_true(visible.has_point(pos), "cell (%d, %d) at %s is off screen" % [x, y, pos])
+
+
+func test_columns_are_at_least_43_px_wide_on_a_390_px_phone() -> void:
+	# The design's tap-target floor: about 43 px per column at 390 px wide (390 / 9).
+	var camera := BoardCamera.new()
+	add_child_autofree(camera)
+	var view: BoardView = _battle.get_node("%BoardView")
+	var aspect: float = 390.0 / 844.0
+	camera.frame(view.centre(), view.board_size(), BoardView.WALL_HEIGHT, aspect)
+	var pixels_per_tile: float = 844.0 / camera.size
+	assert_gte(pixels_per_tile, 43.0)

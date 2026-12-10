@@ -1,0 +1,118 @@
+class_name BoardView
+extends Node3D
+## Draws a BoardDef as a GridMap of placeholder tiles and owns the ONE conversion between
+## grid cells and world space. Nothing else may do that maths. Pure view: it never changes
+## the board, it only renders it. The walls are part of the board (the design's lair has
+## them inside the 9 x 11 grid), so there is nothing drawn outside it.
+##
+## Layer 0 (cell y = 0) holds floor slabs, with the top face at world y = 0.
+## Layer 1 (cell y = 1) holds the tall pieces (walls, pillars) standing on that floor.
+
+enum Item { FLOOR_A, FLOOR_B, THRONE, DOOR, WALL, PILLAR, CURB }
+
+const WALL_HEIGHT: float = 1.2
+## Walls on the row nearest the camera are low curbs: a full wall there would project up
+## the screen and hide the floor row behind it, which holds the hero doors.
+const CURB_HEIGHT: float = 0.25
+const PILLAR_HEIGHT: float = 0.8
+const PILLAR_WIDTH: float = 0.7
+const SLAB_HEIGHT: float = 0.2
+
+var _board: BoardDef
+
+@onready var _grid: GridMap = %Grid
+
+
+func show_board(board: BoardDef) -> void:
+	_board = board
+	_grid.cell_size = Vector3.ONE
+	_grid.cell_center_y = false
+	_grid.mesh_library = _make_library()
+	_grid.clear()
+	for y: int in board.height:
+		for x: int in board.width:
+			var cell := Vector2i(x, y)
+			if board.tile_at(cell) != BoardDef.Tile.WALL:  # no floor under walls
+				_grid.set_cell_item(Vector3i(x, 0, y), _floor_item(board, cell))
+			var tall: int = _tall_item(board, cell)
+			if tall >= 0:
+				_grid.set_cell_item(Vector3i(x, 1, y), tall)
+
+
+## Centre of a cell on the floor, in world space.
+func cell_to_world(cell: Vector2i) -> Vector3:
+	return _grid.to_global(_grid.map_to_local(Vector3i(cell.x, 0, cell.y)))
+
+
+## The cell under a world position. May be outside the board; check BoardDef.in_bounds.
+func world_to_cell(world: Vector3) -> Vector2i:
+	var map: Vector3i = _grid.local_to_map(_grid.to_local(world))
+	return Vector2i(map.x, map.z)
+
+
+## World position of the middle of the board.
+func centre() -> Vector3:
+	return _grid.to_global(Vector3(_board.width * 0.5, 0.0, _board.height * 0.5))
+
+
+## The board in tiles.
+func board_size() -> Vector2:
+	return Vector2(_board.width, _board.height)
+
+
+func _floor_item(board: BoardDef, cell: Vector2i) -> int:
+	if cell == board.throne:
+		return Item.THRONE
+	if board.doors.has(cell):
+		return Item.DOOR
+	return Item.FLOOR_A if (cell.x + cell.y) % 2 == 0 else Item.FLOOR_B
+
+
+## The tall piece on a cell, or -1 for none.
+func _tall_item(board: BoardDef, cell: Vector2i) -> int:
+	match board.tile_at(cell):
+		BoardDef.Tile.WALL:
+			return Item.CURB if cell.y == board.height - 1 else Item.WALL
+		BoardDef.Tile.PILLAR:
+			return Item.PILLAR
+	return -1
+
+
+func _make_library() -> MeshLibrary:
+	var library := MeshLibrary.new()
+	_add_slab(library, Item.FLOOR_A, "floor_a", Color(0.36, 0.34, 0.40))
+	_add_slab(library, Item.FLOOR_B, "floor_b", Color(0.30, 0.28, 0.34))
+	_add_slab(library, Item.THRONE, "throne", Color(0.85, 0.68, 0.20))
+	_add_slab(library, Item.DOOR, "door", Color(0.50, 0.30, 0.16))
+	_add_tall(library, Item.WALL, "wall", Vector3(1.0, WALL_HEIGHT, 1.0), Color(0.20, 0.20, 0.26))
+	_add_tall(library, Item.CURB, "curb", Vector3(1.0, CURB_HEIGHT, 1.0), Color(0.20, 0.20, 0.26))
+	_add_tall(
+		library, Item.PILLAR, "pillar",
+		Vector3(PILLAR_WIDTH, PILLAR_HEIGHT, PILLAR_WIDTH), Color(0.62, 0.55, 0.48)
+	)
+	return library
+
+
+func _add_slab(library: MeshLibrary, id: int, item_name: String, color: Color) -> void:
+	# Cell y = 0 has its origin at world y = 0, so lower the slab until its top face is at 0.
+	_add_item(library, id, item_name, Vector3(1.0, SLAB_HEIGHT, 1.0), color, -SLAB_HEIGHT * 0.5)
+
+
+func _add_tall(
+		library: MeshLibrary, id: int, item_name: String, size: Vector3, color: Color) -> void:
+	# Cell y = 1 has its origin at world y = 1, so drop the box until its base is at y = 0.
+	_add_item(library, id, item_name, size, color, size.y * 0.5 - 1.0)
+
+
+func _add_item(
+		library: MeshLibrary, id: int, item_name: String,
+		size: Vector3, color: Color, y_offset: float) -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = material
+	library.create_item(id)
+	library.set_item_name(id, item_name)
+	library.set_item_mesh(id, mesh)
+	library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(0.0, y_offset, 0.0)))

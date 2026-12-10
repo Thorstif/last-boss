@@ -1,0 +1,40 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scenes/battle/battle.gd" id="1_battle"]
+[ext_resource type="Script" path="res://scenes/battle/board_view.gd" id="2_view"]
+[ext_resource type="Script" path="res://scenes/battle/board_camera.gd" id="3_camera"]
+[ext_resource type="Resource" path="res://data/boards/boss_room.tres" id="4_board"]
+
+[sub_resource type="Environment" id="Environment_battle"]
+background_mode = 1
+background_color = Color(0.07, 0.07, 0.11, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.75, 0.85, 1)
+ambient_light_energy = 0.7
+
+[node name="Battle" type="Node3D"]
+script = ExtResource("1_battle")
+board = ExtResource("4_board")
+
+[node name="BoardView" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2_view")
+
+[node name="Grid" type="GridMap" parent="BoardView"]
+unique_name_in_owner = true
+cell_size = Vector3(1, 1, 1)
+cell_center_y = false
+
+[node name="Camera" type="Camera3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3_camera")
+projection = 1
+size = 12.0
+keep_aspect = 1
+current = true
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-55, -30, 0)
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_battle")
