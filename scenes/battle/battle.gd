@@ -28,6 +28,8 @@ var _presenter: EventPresenter
 @onready var _board_view: BoardView = %BoardView
 @onready var _camera: BoardCamera = %Camera
 @onready var _status: Label = %StatusLabel
+@onready var _cancel_button: Button = %CancelButton
+@onready var _end_turn_button: Button = %EndTurnButton
 
 
 func _ready() -> void:
@@ -50,6 +52,7 @@ func _ready() -> void:
 	Rules.begin(_state)
 	for unit: UnitState in _state.units:
 		_spawn_view(unit)
+	_cancel_button.pressed.connect(_cancel_preview)
 	_show_reach()
 
 
@@ -99,6 +102,23 @@ func debug_state() -> Dictionary:
 	}
 
 
+## Window-pixel size and centre of each action button, so scenarios can tap them and check
+## they are big enough for a finger.
+func debug_buttons() -> Dictionary:
+	var visible: Vector2 = get_viewport().get_visible_rect().size
+	var scale: Vector2 = Vector2(get_window().size) / visible
+	var found: Dictionary = {}
+	for button: Button in [_cancel_button, _end_turn_button]:
+		var rect: Rect2 = button.get_global_rect()
+		var centre: Vector2 = (rect.position + rect.size * 0.5) * scale
+		found[String(button.name)] = {
+			"size": [rect.size.x * scale.x, rect.size.y * scale.y],
+			"center": [centre.x, centre.y],
+			"disabled": button.disabled,
+		}
+	return found
+
+
 ## A cell's centre in viewport coordinates (the stretched canvas, not the window), so
 ## scenarios and the bridge never hard-code positions. Use debug_cell_to_window to tap it.
 func debug_cell_to_screen(x: int, y: int) -> Vector2:
@@ -142,6 +162,7 @@ func _confirm_move(unit_id: int) -> void:
 	var command := MoveCommand.create(unit_id, _preview_path)
 	var events: Array[BattleEvent] = Rules.apply(_state, command)
 	_input_state = InputState.LOCKED
+	_cancel_button.disabled = true
 	_clear_highlights()
 	_preview_path = []
 	_presenter.play(events)
@@ -183,6 +204,7 @@ func _update_status() -> void:
 	else:
 		text += "\nTap a violet tile to move."
 	_status.text = text
+	_cancel_button.disabled = _input_state != InputState.MOVE_PREVIEW
 
 
 func _spawn_view(unit: UnitState) -> void:
