@@ -1,9 +1,10 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scenes/battle/battle.gd" id="1_battle"]
 [ext_resource type="Script" path="res://scenes/battle/board_view.gd" id="2_view"]
 [ext_resource type="Script" path="res://scenes/battle/board_camera.gd" id="3_camera"]
 [ext_resource type="Resource" path="res://data/boards/boss_room.tres" id="4_board"]
+[ext_resource type="Resource" path="res://data/units/archmage.tres" id="5_boss"]
 
 [sub_resource type="Environment" id="Environment_battle"]
 background_mode = 1
@@ -15,6 +16,7 @@ ambient_light_energy = 0.7
 [node name="Battle" type="Node3D"]
 script = ExtResource("1_battle")
 board = ExtResource("4_board")
+boss_def = ExtResource("5_boss")
 
 [node name="BoardView" type="Node3D" parent="."]
 unique_name_in_owner = true
@@ -38,3 +40,22 @@ rotation_degrees = Vector3(-55, -30, 0)
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_battle")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Margin" type="MarginContainer" parent="Hud"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 90.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+
+[node name="StatusLabel" type="Label" parent="Hud/Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 28
+text = "AP"

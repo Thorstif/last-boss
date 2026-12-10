@@ -17,8 +17,11 @@ const CURB_HEIGHT: float = 0.25
 const PILLAR_HEIGHT: float = 0.8
 const PILLAR_WIDTH: float = 0.7
 const SLAB_HEIGHT: float = 0.2
+const HIGHLIGHT_SIZE: float = 0.92
+const HIGHLIGHT_LIFT: float = 0.01
 
 var _board: BoardDef
+var _layers: Dictionary[StringName, MultiMeshInstance3D] = {}
 
 @onready var _grid: GridMap = %Grid
 
@@ -50,6 +53,25 @@ func world_to_cell(world: Vector3) -> Vector2i:
 	return Vector2i(map.x, map.z)
 
 
+## Paints flat coloured quads on `cells`, replacing what that layer showed before. Each layer
+## is one MultiMeshInstance3D however many cells it covers, and layers stack in the order
+## they were first used. The colour's alpha sets how strong the tint is.
+func show_tiles(layer: StringName, cells: Array[Vector2i], color: Color) -> void:
+	var instance: MultiMeshInstance3D = _highlight_layer(layer)
+	var multi: MultiMesh = instance.multimesh
+	multi.instance_count = cells.size()
+	for index: int in cells.size():
+		var centre: Vector3 = cell_to_world(cells[index])
+		multi.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(centre.x, 0.0, centre.z)))
+		multi.set_instance_color(index, color)
+
+
+func clear_tiles(layer: StringName) -> void:
+	if _layers.has(layer):
+		var instance: MultiMeshInstance3D = _layers[layer]
+		instance.multimesh.instance_count = 0
+
+
 ## World position of the middle of the board.
 func centre() -> Vector3:
 	return _grid.to_global(Vector3(_board.width * 0.5, 0.0, _board.height * 0.5))
@@ -58,6 +80,30 @@ func centre() -> Vector3:
 ## The board in tiles.
 func board_size() -> Vector2:
 	return Vector2(_board.width, _board.height)
+
+
+func _highlight_layer(layer: StringName) -> MultiMeshInstance3D:
+	if _layers.has(layer):
+		return _layers[layer]
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(HIGHLIGHT_SIZE, HIGHLIGHT_SIZE)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	quad.material = material
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = quad
+	var instance := MultiMeshInstance3D.new()
+	instance.name = "Highlight_%s" % layer
+	instance.multimesh = multi
+	# Floor tops are at y = 0; each layer sits a hair above the last so they never z-fight.
+	instance.position.y = HIGHLIGHT_LIFT * (_layers.size() + 1)
+	add_child(instance)
+	_layers[layer] = instance
+	return instance
 
 
 func _floor_item(board: BoardDef, cell: Vector2i) -> int:
