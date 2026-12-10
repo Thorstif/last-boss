@@ -10,6 +10,8 @@ file="$(jq -r '.tool_input.file_path // empty' <<<"$input" 2>/dev/null)"
 [[ -z "$file" ]] && exit 0
 
 root="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+file="${file//\\//}"   # Windows paths arrive with backslashes
+root="${root//\\//}"
 rel="${file#"$root"/}"
 case "$rel" in
   addons/*|.godot/*|.test_traces/*|.dev_bridge/*) exit 0 ;;
