@@ -1,0 +1,16 @@
+{
+  "name": "last-boss-sim",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "args": { "GODOT_VERSION": "4.7.2", "INSTALL_EXPORT_TEMPLATES": "1" }
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "remoteUser": "vscode",
+  "containerEnv": { "GODOT": "godot" },
+  "mounts": [
+    "source=lbs-claude-config-${devcontainerId},target=/home/vscode/.claude,type=volume"
+  ],
+  "postCreateCommand": "curl -fsSL https://claude.ai/install.sh | bash && godot --headless --path . --import || true"
+}

@@ -1,0 +1,28 @@
+; Merge these keys into project.godot (or set them in Project Settings with Advanced on).
+; Warning levels: 0 = ignore, 1 = warn, 2 = error.
+
+[autoload]
+
+; Dev-only. Both switch themselves off in release builds.
+DevBridge="*res://tools/dev/dev_bridge.gd"
+DebugGrid="*res://tools/dev/debug_grid_overlay.gd"
+
+[debug]
+
+; Untyped code runs fine, so make the parser refuse it. addons/ is excluded by default.
+gdscript/warnings/untyped_declaration=2
+gdscript/warnings/unsafe_property_access=1
+gdscript/warnings/unsafe_method_access=1
+gdscript/warnings/unsafe_call_argument=1
+
+[display]
+
+; Keeps window pixels == screenshot pixels, which DevInput.tap() relies on.
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+; Web export needs the Compatibility renderer.
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

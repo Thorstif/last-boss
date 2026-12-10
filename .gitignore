@@ -1,3 +1,10 @@
-# Godot 4+ specific ignores
+# Godot
 .godot/
+/build/
 /android/
+
+# Test and dev-bridge output
+/.test_traces/
+/.dev_bridge/
+
+# Keep *.uid files: Godot 4.4+ uses them to track scripts and shaders.
