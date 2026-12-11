@@ -105,6 +105,8 @@ var _refused: String = ""
 ## The upgrade just taken: its spell's button flashes once the next fight is on screen.
 var _fresh_upgrade: UpgradeDef
 var _grade: ScreenGrade
+## What the fallen dropped, left lying where they fell, all run long.
+var _trophies: Trophies
 var _fade: ScreenFade
 
 @onready var _board_view: BoardView = %BoardView
@@ -125,6 +127,8 @@ func _ready() -> void:
 	if ui_icons == null:
 		ui_icons = UiIcons.new()
 	_board_view.show_board(board)
+	_trophies = Trophies.new()
+	_board_view.add_child(_trophies)
 	_presenter = EventPresenter.new()
 	_presenter.setup(_board_view, _camera)
 	_presenter.boss_id = BOSS_ID
@@ -203,6 +207,7 @@ func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] =
 		for ability: AbilityDef in unit.def.abilities:
 			abilities[ability.id] = ability
 	_presenter.set_abilities(abilities)
+	_trophies.show_fallen(_log.fallen, _board_view.cell_to_world)
 	_input_state = InputState.IDLE
 	if with_notice and show_notices:
 		var notice: PackedStringArray = BattleText.notice(
@@ -299,6 +304,7 @@ func debug_state() -> Dictionary:
 		"grade": _grade.state(),
 		"effects": _effects_shown(),
 		"subtitle": _hud.subtitle.text(),
+		"trophies": _trophies.shown().size(),
 		"legends": _run.legends.duplicate(true),
 	}
 
@@ -752,6 +758,7 @@ func _on_presenter_finished() -> void:
 	_ability = null
 	_hero_turns_playing = false
 	_check_views()
+	_trophies.show_fallen(_log.fallen, _board_view.cell_to_world)
 	if _state.winner() != Team.NONE:
 		_over = true
 		_undo.clear()

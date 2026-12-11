@@ -191,6 +191,19 @@ as you go.
     file, so they outlive closing the game. A won run clears them. Should a legend be tougher,
     say a veteran trait? That's a balance call, so I left it out.
 
+- [ ] **Trophies of the fallen (its own commit, easy to revert).** Every hero killed this run
+  leaves their gear on the tile where they fell, for the rest of the run:
+  - Knights leave a sword and a shield, Rangers a snapped bow and an arrow, Clerics a book and a
+    brass holy symbol.
+  - The gear is kept flat and muted, with no unit colours and nothing glowing, and is scaled
+    1.3x so it shows on a phone.
+  - Its placement within the tile is fixed by the hero's name, so a pile looks the same after
+    reloading.
+  - At most 24 items lie about; past that, the oldest go first.
+  - They are only drawn: they don't block movement or sight.
+  - Judge them in `tests/scenarios/trophies.gd`'s screenshots (fight 3 with a pile, a hero's
+    threat shown, and a Fireball aimed). To remove them, revert this commit.
+
 ## Web and build size
 
 - [ ] **Hosting: use a host that compresses files on the fly** (GitHub Pages, Cloudflare Pages

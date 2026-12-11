@@ -13,7 +13,8 @@ var offers: Array[Dictionary] = []
 var outcome: String = ""
 ## BattleRecord.to_dict() of the latest finished fight, so a tester's bug replays here.
 var last_battle: Dictionary = {}
-## Named heroes the boss has killed this run, in order: {"name", "class", "bio", "fight"} each.
+## Named heroes the boss has killed this run, in order: {"name", "class", "bio", "fight", "tile"}
+## each, "tile" being [x, y] where they fell (their leavings lie there).
 var fallen: Array[Dictionary] = []
 
 ## Wind-ups resolved but not yet seen to hit, by unit id.
@@ -133,7 +134,8 @@ static func from_dict(data: Dictionary) -> RunLog:
 
 func _note_fallen(unit: UnitState, fight: int) -> void:
 	if unit.team == Team.HERO and unit.hero_name != "":
-		fallen.append({"name": unit.hero_name, "class": String(unit.def.id), "bio": unit.bio, "fight": fight})
+		fallen.append({"name": unit.hero_name, "class": String(unit.def.id), "bio": unit.bio, "fight": fight,
+			"tile": [unit.pos.x, unit.pos.y]})
 
 
 func _hurt_boss(state: BattleState, record: Dictionary, event: BattleEvent) -> void:

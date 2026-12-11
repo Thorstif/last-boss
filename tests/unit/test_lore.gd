@@ -110,8 +110,32 @@ func test_the_log_remembers_each_named_hero_who_fell() -> void:
 	var hero: UnitState = state.living(Team.HERO)[0]
 	hero.hp = 0
 	log.observe(state, [BattleEvent.make(BattleEvent.Kind.UNIT_DIED, hero.id)])
-	assert_eq(log.fallen, [{"name": hero.hero_name, "class": String(hero.def.id), "bio": hero.bio, "fight": 1}])
+	assert_eq(log.fallen, [{"name": hero.hero_name, "class": String(hero.def.id), "bio": hero.bio, "fight": 1,
+		"tile": [hero.pos.x, hero.pos.y]}])
 	assert_eq(RunLog.from_dict(log.to_dict()).fallen, log.fallen, "kept in the saved log")
+
+
+func test_the_fallen_leave_trophies_where_they_fell_and_the_oldest_go_past_the_cap() -> void:
+	var trophies := Trophies.new()
+	add_child_autofree(trophies)
+	var fallen: Array[Dictionary] = [
+		{"name": "Odo", "class": "knight", "tile": [2, 2]}, {"name": "Hob", "class": "ranger", "tile": [5, 5]},
+		{"name": "Nell", "class": "cleric", "tile": [5, 5]}, {"name": "Old", "class": "knight"}]
+	trophies.show_fallen(fallen, func(tile: Vector2i) -> Vector3: return Vector3(tile.x, 0.0, tile.y))
+	assert_eq(trophies.shown().size(), 3, "one each, except a record with no tile")
+	assert_eq(trophies.get_child_count(), 3)
+	var first: Vector3 = (trophies.get_child(0) as Node3D).position
+	assert_almost_eq(first.x, 2.0, Trophies.SCATTER + 0.001, "near where Odo fell")
+	trophies.show_fallen(fallen, func(tile: Vector2i) -> Vector3: return Vector3(tile.x, 0.0, tile.y))
+	await wait_process_frames(1)
+	assert_eq(trophies.get_child_count(), 3, "shown again, not added twice")
+	assert_eq((trophies.get_child(0) as Node3D).position, first, "the same spot every time")
+	var many: Array[Dictionary] = []
+	for index: int in Trophies.MAX_ITEMS + 5:
+		many.append({"name": "H%d" % index, "class": "knight", "tile": [1, 1]})
+	trophies.show_fallen(many, func(tile: Vector2i) -> Vector3: return Vector3(tile.x, 0.0, tile.y))
+	assert_eq(trophies.shown().size(), Trophies.MAX_ITEMS)
+	assert_eq(trophies.shown()[0]["name"], "H5", "the oldest are cleared away first")
 
 
 func test_names_show_on_the_notice_and_the_hero_card() -> void:
