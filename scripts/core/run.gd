@@ -6,10 +6,15 @@ extends RefCounted
 
 enum Outcome { CONTINUE, RUN_WON, RUN_LOST }
 
+## How many upgrades each offer shows.
+const OFFER_SIZE: int = 3
+
 ## Which encounter is being fought, from 0.
 var index: int = 0
 ## The boss's health going into the current encounter.
 var boss_hp: int = 0
+## Upgrades taken so far, in the order taken.
+var upgrades: Array[UpgradeDef] = []
 
 var _def: RunDef
 var _parties: Array[PartyDef] = []
@@ -31,12 +36,14 @@ func party() -> Array[UnitDef]:
 
 
 ## The battle for the current encounter: the drawn party (or `party_override`, for staging tests)
-## against the boss at its carried-over health. The first turn is not begun.
+## against the boss at its carried-over health, with every upgrade taken applied to
+## its data. The first turn is not begun.
 func new_battle(
 		board: BoardDef, boss_def: UnitDef, rng: RandomNumberGenerator,
 		party_override: Array[UnitDef] = []) -> BattleState:
 	var heroes: Array[UnitDef] = party_override if not party_override.is_empty() else party()
-	var state: BattleState = BattleSetup.encounter(board, boss_def, heroes, rng)
+	var state: BattleState = BattleSetup.encounter(
+		board, Upgrades.apply(boss_def, upgrades), heroes, rng)
 	state.unit(0).hp = boss_hp
 	return state
 
@@ -54,3 +61,30 @@ func record_result(state: BattleState) -> Outcome:
 	var heal: int = ceili(boss.def.max_hp * _def.heal_fraction)
 	boss_hp = mini(boss.def.max_hp, boss.hp + heal)
 	return Outcome.CONTINUE
+
+
+## Up to 3 upgrades to choose from, drawn with `rng` from the pool: none already owned, none for
+## an ability whose slots are full. Fewer (or none) are offered when the pool runs dry.
+func offer(rng: RandomNumberGenerator) -> Array[UpgradeDef]:
+	var candidates: Array[UpgradeDef] = []
+	for upgrade: UpgradeDef in _def.upgrade_pool:
+		if Upgrades.can_take(upgrade, upgrades):
+			candidates.append(upgrade)
+	var offered: Array[UpgradeDef] = []
+	while offered.size() < OFFER_SIZE and not candidates.is_empty():
+		offered.append(candidates.pop_at(rng.randi_range(0, candidates.size() - 1)))
+	return offered
+
+
+## Takes an upgrade. More maximum health also fills in that much of the carried-over health.
+func take(upgrade: UpgradeDef) -> void:
+	assert(Upgrades.can_take(upgrade, upgrades), "%s cannot be taken" % upgrade.id)
+	upgrades.append(upgrade)
+	for change: StatChange in upgrade.changes:
+		if change.stat == StatChange.Stat.BOSS_MAX_HP:
+			boss_hp += change.amount
+
+
+## The boss's maximum health with upgrades applied (what the HUD should show).
+func boss_max_hp(boss_def: UnitDef) -> int:
+	return Upgrades.apply(boss_def, upgrades).max_hp

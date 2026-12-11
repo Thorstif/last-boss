@@ -35,11 +35,17 @@ func run(ctx: ScenarioContext) -> void:
 		ctx.expect(won.get("over"), "the encounter is over")
 		if fight < 6:
 			ctx.expect_eq(won.get("run_outcome"), "CONTINUE", "the run goes on after fight %d" % fight)
-			carried = won.get("boss_carry")
 			ctx.expect(
-				carried <= 60 and carried >= _boss_hp(won),
-				"the boss carries %d, healed from %d" % [carried, _boss_hp(won)])
-			await ctx.step("fight %d won" % fight)
+				won.get("boss_carry") >= _boss_hp(won),
+				"the boss carries %d, healed from %d" % [won.get("boss_carry"), _boss_hp(won)])
+			var offer: Array = won.get("offer")
+			ctx.expect_eq(offer.size(), 3, "three upgrades are offered after fight %d" % fight)
+			var blocked: Dictionary = ctx.call_scene(&"debug_buttons", [])
+			ctx.expect(blocked["EndTurnButton"]["disabled"], "Next fight waits for a choice")
+			await ctx.step("fight %d won, upgrades offered" % fight)
+			await _tap_button(ctx, "Upgrade_%s" % offer[0])
+			carried = ctx.state().get("boss_carry")  # Vitality raises it as it is taken
+			ctx.expect_eq((ctx.state().get("upgrades") as Array).size(), fight, "%d upgrades owned" % fight)
 			await _tap_button(ctx, "EndTurnButton")
 			await _idle(ctx)
 			var next: Dictionary = ctx.state()

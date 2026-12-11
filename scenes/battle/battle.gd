@@ -48,6 +48,10 @@ var _run: Run
 var _over: bool = false
 var _outcome: Run.Outcome = Run.Outcome.CONTINUE
 var _encounter_number: int = 1
+## The upgrades on offer after a win, until one is picked.
+var _offer: Array[UpgradeDef] = []
+var _offer_buttons: Dictionary[StringName, Button] = {}
+var _last_taken: UpgradeDef
 var _ability_buttons: Dictionary[StringName, Button] = {}
 
 @onready var _board_view: BoardView = %BoardView
@@ -158,6 +162,8 @@ func debug_state() -> Dictionary:
 		"encounters": _run.encounter_count(),
 		"boss_carry": _run.boss_hp,
 		"over": _over,
+		"offer": _offer.map(func(u: UpgradeDef) -> String: return String(u.id)),
+		"upgrades": _run.upgrades.map(func(u: UpgradeDef) -> String: return String(u.id)),
 		"run_outcome": Run.Outcome.keys()[_outcome] if _over else "",
 		"animating": _presenter.playing,
 	}
@@ -171,7 +177,10 @@ func debug_buttons() -> Dictionary:
 	var found: Dictionary = {}
 	var all: Array[Button] = [_cancel_button, _end_turn_button]
 	all.append_array(_ability_buttons.values())
+	all.append_array(_offer_buttons.values())
 	for button: Button in all:
+		if not button.is_visible_in_tree():
+			continue
 		var rect: Rect2 = button.get_global_rect()
 		var centre: Vector2 = (rect.position + rect.size * 0.5) * scale
 		found[String(button.name)] = {
@@ -315,8 +324,43 @@ func _on_end_turn_pressed() -> void:
 	_lock_and_play(events)
 
 
+## Swaps the spell buttons for the upgrade choices (nothing happens if there are none to offer).
+func _show_offer(offer: Array[UpgradeDef]) -> void:
+	_offer = offer
+	for upgrade: UpgradeDef in offer:
+		var button := Button.new()
+		button.name = "Upgrade_%s" % upgrade.id
+		button.custom_minimum_size = Vector2(0, 100)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.add_theme_font_size_override("font_size", 20)
+		button.text = "%s\n%s" % [upgrade.display_name, upgrade.description]
+		button.pressed.connect(_on_upgrade_pressed.bind(upgrade))
+		_ability_row.add_child(button)
+		_offer_buttons[upgrade.id] = button
+	for button: Button in _ability_buttons.values():
+		button.visible = offer.is_empty()
+
+
+func _on_upgrade_pressed(upgrade: UpgradeDef) -> void:
+	_run.take(upgrade)
+	_last_taken = upgrade
+	_clear_offer()
+	_update_status()
+
+
+func _clear_offer() -> void:
+	for button: Button in _offer_buttons.values():
+		button.queue_free()
+	_offer_buttons.clear()
+	_offer = []
+	for button: Button in _ability_buttons.values():
+		button.visible = true
+
+
 ## After a result: on to the next encounter, or a brand new run if this one is finished.
 func _advance_run() -> void:
+	_clear_offer()
 	if _outcome != Run.Outcome.CONTINUE:
 		_run = Run.new(run_def, boss_def, _rng)
 	_begin_encounter()
@@ -345,6 +389,9 @@ func _on_presenter_finished() -> void:
 	if _state.winner() != Team.NONE:
 		_over = true
 		_outcome = _run.record_result(_state)
+		_last_taken = null
+		if _outcome == Run.Outcome.CONTINUE:
+			_show_offer(_run.offer(_rng))
 		_input_state = InputState.LOCKED
 		_update_status()
 		return
@@ -383,7 +430,7 @@ func _update_status() -> void:
 	_status.text = text
 	var locked: bool = _input_state == InputState.LOCKED
 	_cancel_button.disabled = _input_state == InputState.IDLE or locked
-	_end_turn_button.disabled = locked and not _over
+	_end_turn_button.disabled = (locked and not _over) or not _offer.is_empty()
 	_end_turn_button.text = _end_turn_text()
 	for ability: AbilityDef in boss.def.abilities:
 		var button: Button = _ability_buttons[ability.id]
@@ -399,7 +446,10 @@ func _hint(boss: UnitState) -> String:
 		"boss":
 			if _outcome == Run.Outcome.RUN_WON:
 				return "Run won! All %d fights cleared." % _run.encounter_count()
-			return "Victory! The Archmage heals to %d/%d." % [_run.boss_hp, boss.def.max_hp]
+			if not _offer.is_empty():
+				return "Victory! Choose an upgrade."
+			var taken: String = " Took %s." % _last_taken.display_name if _last_taken != null else ""
+			return "Victory!%s The Archmage heals to %d/%d." % [taken, _run.boss_hp, _run.boss_max_hp(boss_def)]
 		"heroes":
 			return "Defeat in fight %d. The run is over." % _encounter_number
 	match _input_state:

@@ -1,9 +1,17 @@
-[gd_resource type="Resource" script_class="RunDef" load_steps=20 format=3]
+[gd_resource type="Resource" script_class="RunDef" load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/run_def.gd" id="1_run"]
 [ext_resource type="Script" path="res://scripts/data/encounter_slot_def.gd" id="2_slot"]
 [ext_resource type="Script" path="res://scripts/data/party_def.gd" id="3_party"]
 [ext_resource type="Script" path="res://scripts/data/unit_def.gd" id="4_unit"]
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="5_upgrade"]
+[ext_resource type="Resource" path="res://data/upgrades/wide_blast.tres" id="up_wide_blast"]
+[ext_resource type="Resource" path="res://data/upgrades/ignite.tres" id="up_ignite"]
+[ext_resource type="Resource" path="res://data/upgrades/overcharge.tres" id="up_overcharge"]
+[ext_resource type="Resource" path="res://data/upgrades/permafrost.tres" id="up_permafrost"]
+[ext_resource type="Resource" path="res://data/upgrades/quick_blink.tres" id="up_quick_blink"]
+[ext_resource type="Resource" path="res://data/upgrades/deep_reserves.tres" id="up_deep_reserves"]
+[ext_resource type="Resource" path="res://data/upgrades/vitality.tres" id="up_vitality"]
 [ext_resource type="Resource" path="res://data/units/knight.tres" id="u_knight"]
 [ext_resource type="Resource" path="res://data/units/ranger.tres" id="u_ranger"]
 [ext_resource type="Resource" path="res://data/units/cleric.tres" id="u_cleric"]
@@ -60,3 +68,4 @@ compositions = Array[ExtResource("3_party")]([SubResource("party_KRRC")])
 script = ExtResource("1_run")
 slots = Array[ExtResource("2_slot")]([SubResource("slot_0"), SubResource("slot_1"), SubResource("slot_2"), SubResource("slot_3"), SubResource("slot_4"), SubResource("slot_5")])
 heal_fraction = 0.3
+upgrade_pool = Array[ExtResource("5_upgrade")]([ExtResource("up_wide_blast"), ExtResource("up_ignite"), ExtResource("up_overcharge"), ExtResource("up_permafrost"), ExtResource("up_quick_blink"), ExtResource("up_deep_reserves"), ExtResource("up_vitality")])

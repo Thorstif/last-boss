@@ -6,3 +6,5 @@ extends Resource
 ## Share of the boss's maximum health restored after each win. A tuning knob: too low ends runs
 ## early, too high removes the attrition that makes every fight matter.
 @export_range(0.0, 1.0) var heal_fraction: float = 0.3
+## Every upgrade that can be offered between fights. After each win the run offers 3 of the ones still takeable.
+@export var upgrade_pool: Array[UpgradeDef] = []
