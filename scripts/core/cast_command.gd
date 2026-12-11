@@ -23,6 +23,10 @@ func illegal_reason(state: BattleState) -> String:
 	var ability: AbilityDef = unit.ability(ability_id)
 	if ability == null:
 		return "unknown ability %s" % ability_id
+	if ability.is_windup:
+		return "%s is a wind-up: it has to be declared" % ability_id
+	if unit.statuses.has(Status.ROOTED) and _teleports(ability):
+		return "rooted units cannot teleport"
 	if unit.cooldowns.get(ability_id, 0) > 0:
 		return "%s is on cooldown for %d more turns" % [ability_id, unit.cooldowns[ability_id]]
 	if not unit.ap.can_afford(ability.ap_cost):
@@ -49,33 +53,11 @@ func execute(state: BattleState, events: Array[BattleEvent]) -> void:
 		changed.amount = -ability.ap_cost
 		changed.result = caster.ap.current
 		events.append(changed)
-	var victims: Array[UnitState] = _units_in(state, caster, hit_tiles, false)
-	var friends: Array[UnitState] = _units_in(state, caster, hit_tiles, true)
+	Effects.apply(state, caster, ability, target, hit_tiles, events)
+
+
+static func _teleports(ability: AbilityDef) -> bool:
 	for effect: EffectDef in ability.effects:
-		match effect.kind:
-			EffectDef.Kind.DAMAGE:
-				for victim: UnitState in victims:
-					Combat.damage(victim, effect.amount, caster.id, events)
-			EffectDef.Kind.APPLY_STATUS:
-				for victim: UnitState in victims:
-					Combat.apply_status(victim, effect.status, effect.duration, caster.id, events)
-			EffectDef.Kind.HEAL:
-				for friend: UnitState in friends:
-					Combat.heal(friend, effect.amount, caster.id, events)
-			EffectDef.Kind.TELEPORT:
-				var moved := BattleEvent.make(BattleEvent.Kind.UNIT_TELEPORTED, caster.id)
-				moved.tiles = [caster.pos, target]
-				events.append(moved)
-				caster.pos = target
-
-
-## Living units standing in `tiles`, in unit order: the caster's own side if `friendly`,
-## otherwise the other side.
-func _units_in(
-		state: BattleState, caster: UnitState, tiles: Array[Vector2i],
-		friendly: bool) -> Array[UnitState]:
-	var found: Array[UnitState] = []
-	for unit: UnitState in state.units:
-		if unit.is_alive() and (unit.team == caster.team) == friendly and tiles.has(unit.pos):
-			found.append(unit)
-	return found
+		if effect.kind == EffectDef.Kind.TELEPORT:
+			return true
+	return false

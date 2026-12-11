@@ -5,7 +5,9 @@ extends Resource
 
 ## SELF: no choice, centred on the caster. UNIT: one enemy unit. TILE: any floor tile.
 ## ALLY: one living unit on the caster's own side (the caster included).
-enum Shape { SELF, UNIT, TILE, ALLY }
+## LINE: a lane from the caster in one of the 8 directions, `cast_range` tiles long and stopping at
+## walls and pillars; the target is any tile of the lane and only picks the direction.
+enum Shape { SELF, UNIT, TILE, ALLY, LINE }
 
 @export var id: StringName = &""
 @export var display_name: String = ""
@@ -23,3 +25,6 @@ enum Shape { SELF, UNIT, TILE, ALLY }
 @export var effects: Array[EffectDef] = []
 ## Tags such as fire, frost, arcane: what upgrades and statuses hook into.
 @export var tags: Array[StringName] = []
+## A strong move that is declared, not cast: it marks its tiles, ends the turn, and resolves at the
+## start of the caster's next turn against whatever stands there then.
+@export var is_windup: bool = false

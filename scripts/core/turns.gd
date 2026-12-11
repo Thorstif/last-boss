@@ -34,8 +34,12 @@ static func start_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 	events.append(started)
 	if unit.statuses.has(Status.BURNING):
 		Combat.damage(unit, Status.BURN_DAMAGE, -1, events)
-		if not unit.is_alive() and state.winner() == Team.NONE:
-			end_turn(state, events)
+	if unit.is_alive() and unit.has_windup():
+		_resolve_windup(state, unit, events)
+	if state.winner() != Team.NONE:
+		return
+	if not unit.is_alive() or unit.statuses.has(Status.STUNNED):
+		end_turn(state, events)
 
 
 ## Ends the active unit's turn (unspent AP is banked up to its cap, statuses lose a turn) and
@@ -67,6 +71,20 @@ static func end_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 		if state.active().is_alive():
 			break
 	start_turn(state, events)
+
+
+## Fires the unit's declared wind-up at the tiles it marked, then clears it.
+static func _resolve_windup(state: BattleState, unit: UnitState, events: Array[BattleEvent]) -> void:
+	var ability: AbilityDef = unit.ability(unit.windup_ability)
+	var tiles: Array[Vector2i] = unit.windup_tiles.duplicate()
+	var target: Vector2i = unit.windup_target
+	unit.windup_ability = &""
+	unit.windup_tiles = []
+	var cast := BattleEvent.make(BattleEvent.Kind.ABILITY_CAST, unit.id)
+	cast.ref = ability.id
+	cast.tiles = tiles
+	events.append(cast)
+	Effects.apply(state, unit, ability, target, tiles, events)
 
 
 static func _before(a: Array, b: Array) -> bool:

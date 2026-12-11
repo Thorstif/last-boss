@@ -19,6 +19,8 @@ func illegal_reason(state: BattleState) -> String:
 		return "no such living unit"
 	if state.active() != unit:
 		return "not this unit's turn"
+	if unit.statuses.has(Status.ROOTED):
+		return "rooted units cannot move"
 	if path.is_empty():
 		return "the path is empty"
 	var enemies: Dictionary = state.enemy_cells(unit)

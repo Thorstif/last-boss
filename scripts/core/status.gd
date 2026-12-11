@@ -12,3 +12,7 @@ const TAUNTED: StringName = &"taunted"
 const BURN_DAMAGE: int = 2
 ## Tiles per AP that Chilled takes off the move rate (it never drops below 1).
 const CHILL_SLOW: int = 1
+## Cannot move or teleport.
+const ROOTED: StringName = &"rooted"
+## Skips its next turn and loses any wind-up.
+const STUNNED: StringName = &"stunned"

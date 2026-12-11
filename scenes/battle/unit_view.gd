@@ -8,7 +8,8 @@ const STEP_SECONDS: float = 0.12
 const BODY_SIZE: Vector3 = Vector3(0.6, 1.0, 0.6)
 const LABEL_HEIGHT: float = 1.45
 ## Short enough that neighbouring units' labels do not run into each other.
-const STATUS_SHORT: Dictionary[StringName, String] = {&"burning": "Burn", &"chilled": "Chill", &"taunted": "Taunt"}
+const STATUS_SHORT: Dictionary[StringName, String] = {&"burning": "Burn", &"chilled": "Chill", &"taunted": "Taunt",
+	&"rooted": "Root", &"stunned": "Stun"}
 
 ## Which unit this draws.
 var unit_id: int = -1

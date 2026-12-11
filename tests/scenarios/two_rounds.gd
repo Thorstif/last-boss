@@ -20,8 +20,8 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(first.get("boss_ap"), 6, "boss starts with 6 AP")
 	await ctx.step("round 1, the boss to act")
 
-	await _tap_cell(ctx, 7, 2)
-	await _tap_cell(ctx, 7, 2)
+	await _tap_cell(ctx, 1, 2)
+	await _tap_cell(ctx, 1, 2)
 	await _wait_idle(ctx)
 	ctx.expect_eq(ctx.state().get("boss_ap"), 4, "the move cost 2 AP")
 

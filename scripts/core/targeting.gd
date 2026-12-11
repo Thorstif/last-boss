@@ -8,6 +8,8 @@ static func is_valid(
 		state: BattleState, caster: UnitState, ability: AbilityDef, target: Vector2i) -> bool:
 	if ability.shape == AbilityDef.Shape.SELF:
 		return target == caster.pos
+	if ability.shape == AbilityDef.Shape.LINE:
+		return lane(state, caster.pos, target, ability.cast_range).has(target)
 	if not state.board.in_bounds(target) or state.board.blocks_move(target):
 		return false
 	var distance: int = Grid.distance(caster.pos, target)
@@ -33,6 +35,10 @@ static func valid_targets(
 	if ability.shape == AbilityDef.Shape.SELF:
 		found.append(caster.pos)
 		return found
+	if ability.shape == AbilityDef.Shape.LINE:
+		for dir: Vector2i in Grid.DIRS:
+			found.append_array(lane(state, caster.pos, caster.pos + dir, ability.cast_range))
+		return found
 	if ability.shape == AbilityDef.Shape.TILE:
 		for cell: Vector2i in Grid.square(state.board, caster.pos, ability.cast_range):
 			if is_valid(state, caster, ability, cell):
@@ -50,7 +56,32 @@ static func area(
 		state: BattleState, caster: UnitState, ability: AbilityDef, target: Vector2i) -> Array[Vector2i]:
 	if ability.shape == AbilityDef.Shape.SELF:
 		return Grid.square(state.board, caster.pos, ability.radius)
+	if ability.shape == AbilityDef.Shape.LINE:
+		return lane(state, caster.pos, target, ability.cast_range)
 	return Grid.square(state.board, target, ability.radius)
+
+
+## The direction from `from` towards `to` if they lie on one of the 8 lines, else Vector2i.ZERO.
+static func direction(from: Vector2i, to: Vector2i) -> Vector2i:
+	var delta: Vector2i = to - from
+	if delta == Vector2i.ZERO or not (delta.x == 0 or delta.y == 0 or absi(delta.x) == absi(delta.y)):
+		return Vector2i.ZERO
+	return delta.sign()
+
+
+## The lane from `from` in the direction of `towards`: up to `length` tiles, ending before the
+## first wall or pillar. Units do not stop it. Empty when `towards` is not on a line from `from`.
+static func lane(
+		state: BattleState, from: Vector2i, towards: Vector2i, length: int) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	var dir: Vector2i = direction(from, towards)
+	if dir == Vector2i.ZERO:
+		return tiles
+	var cell: Vector2i = from + dir
+	while tiles.size() < length and state.board.in_bounds(cell) and not state.board.blocks_move(cell):
+		tiles.append(cell)
+		cell += dir
+	return tiles
 
 
 ## A Taunted caster may only aim single-target abilities at whoever taunted it, while that unit lives.

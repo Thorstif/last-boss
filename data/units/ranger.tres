@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="UnitDef" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="UnitDef" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/unit_def.gd" id="1_unit"]
 [ext_resource type="Script" path="res://scripts/data/ability_def.gd" id="2_ability"]
 [ext_resource type="Script" path="res://scripts/data/hero_profile.gd" id="3_profile"]
 [ext_resource type="Resource" path="res://data/abilities/shot.tres" id="4_a"]
+[ext_resource type="Resource" path="res://data/abilities/aimed_shot.tres" id="x_aimed_shot"]
 
 [sub_resource type="Resource" id="Resource_profile"]
 script = ExtResource("3_profile")
@@ -14,6 +15,7 @@ range_weight = 0.8
 protection_weight = 0.0
 exposure_weight = 1.5
 clump_penalty = 1.0
+windup_weight = 2.0
 noise = 0.3
 
 [resource]
@@ -26,5 +28,5 @@ ap_bank_max = 0
 move_rate = 3
 initiative = 14
 color = Color(0.30, 0.70, 0.35, 1)
-abilities = Array[ExtResource("2_ability")]([ExtResource("4_a")])
+abilities = Array[ExtResource("2_ability")]([ExtResource("4_a"), ExtResource("x_aimed_shot")])
 ai_profile = SubResource("Resource_profile")

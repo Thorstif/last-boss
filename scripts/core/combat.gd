@@ -34,6 +34,8 @@ static func apply_status(
 	applied.ref = status
 	applied.amount = target.statuses[status]
 	events.append(applied)
+	if status == Status.STUNNED:
+		cancel_windup(target, events)
 
 
 ## Restores health up to the unit's maximum and reports what was actually restored.
@@ -50,3 +52,15 @@ static func heal(
 	healed.amount = restored
 	healed.result = target.hp
 	events.append(healed)
+
+
+## Throws away a declared wind-up (stunned or pushed) and reports it. Nothing if there is none.
+static func cancel_windup(unit: UnitState, events: Array[BattleEvent]) -> void:
+	if not unit.has_windup():
+		return
+	var cancelled := BattleEvent.make(BattleEvent.Kind.WINDUP_CANCELLED, unit.id)
+	cancelled.ref = unit.windup_ability
+	cancelled.tiles = unit.windup_tiles.duplicate()
+	events.append(cancelled)
+	unit.windup_ability = &""
+	unit.windup_tiles = []

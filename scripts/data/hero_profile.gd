@@ -23,3 +23,5 @@ extends Resource
 @export var noise: float = 0.3
 ## Score for taunting the enemy while an ally stands where it can see and reach them.
 @export var taunt_weight: float = 0.0
+## Score for ending a move lined up on the boss with a wind-up ready to declare.
+@export var windup_weight: float = 0.0

@@ -70,4 +70,6 @@ static func path_for(state: BattleState, unit_id: int, target: Vector2i) -> Arra
 ## its move pool plus what its AP buys. Reach and paths both come from this one fill.
 static func movement_flood(state: BattleState, unit: UnitState) -> FloodResult:
 	var budget: int = unit.ap.move_pool + unit.ap.current * unit.move_rate()
+	if unit.statuses.has(Status.ROOTED):
+		budget = 0
 	return Grid.flood(state.board, unit.pos, budget, state.enemy_cells(unit))

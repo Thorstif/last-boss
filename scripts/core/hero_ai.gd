@@ -10,19 +10,24 @@ extends RefCounted
 
 ## A hero never takes more decisions than this in one turn, so a scoring quirk cannot loop.
 const MAX_STEPS: int = 6
+## A healing wind-up is declared only when it would restore at least this much health in total.
+const MIN_WINDUP_HEAL: int = 8
 
 
 ## Plays the active hero's whole turn, including ending it, and returns everything that happened.
 static func play_turn(state: BattleState, rng: RandomNumberGenerator) -> Array[BattleEvent]:
 	var events: Array[BattleEvent] = []
+	var hero_id: int = state.active().id
 	for _step: int in MAX_STEPS:
 		var commands: Array[Command] = decide(state, rng)
 		if commands.is_empty():
 			break
 		for command: Command in commands:
 			events.append_array(Rules.apply(state, command))
-	if state.winner() == Team.NONE:
-		events.append_array(Rules.apply(state, Commands.end_turn(state.active().id)))
+		if state.active().id != hero_id:
+			break  # declaring a wind-up ended the turn
+	if state.winner() == Team.NONE and state.active().id == hero_id:
+		events.append_array(Rules.apply(state, Commands.end_turn(hero_id)))
 	return events
 
 
@@ -32,6 +37,9 @@ static func decide(state: BattleState, rng: RandomNumberGenerator) -> Array[Comm
 	if hero == null or hero.def.ai_profile == null or state.winner() != Team.NONE:
 		return []
 	var profile: HeroProfile = hero.def.ai_profile
+	var declaration: Array[Command] = _windup_declaration(state, hero)
+	if not declaration.is_empty():
+		return declaration
 	var best: Array[Command] = []
 	var best_score: float = score(state, state, [], hero.id) + _noise(profile, rng)
 	var flood: FloodResult = Rules.movement_flood(state, hero)
@@ -51,7 +59,8 @@ static func decide(state: BattleState, rng: RandomNumberGenerator) -> Array[Comm
 				best = move
 		for ability: AbilityDef in hero.def.abilities:
 			var mover: UnitState = moved.unit(hero.id)
-			if mover.cooldowns.get(ability.id, 0) > 0 or not mover.ap.can_afford(ability.ap_cost):
+			if ability.is_windup or mover.cooldowns.get(ability.id, 0) > 0 \
+					or not mover.ap.can_afford(ability.ap_cost):
 				continue
 			for target: Vector2i in Targeting.valid_targets(moved, mover, ability):
 				var cast: Command = Commands.cast(hero.id, ability.id, target)
@@ -102,6 +111,45 @@ static func score(
 	if Grid.has_sight(after.board, nearest.pos, hero.pos) and gap <= _reach(nearest):
 		total -= profile.exposure_weight
 	total -= profile.clump_penalty * _neighbours(after, hero)
+	if _windup_lined_up(after, hero, nearest):
+		total += profile.windup_weight
+	return total
+
+
+## The wind-up rule: with exactly the AP a wind-up costs left (declaring ends the turn, so nothing
+## is wasted), declare one that is off cooldown and would hit the boss where it stands. A healing
+## wind-up is declared when it would restore enough health.
+static func _windup_declaration(state: BattleState, hero: UnitState) -> Array[Command]:
+	for ability: AbilityDef in hero.def.abilities:
+		if not ability.is_windup or hero.has_windup() or hero.ap.current != ability.ap_cost \
+				or hero.cooldowns.get(ability.id, 0) > 0:
+			continue
+		if ability.shape == AbilityDef.Shape.LINE:
+			for foe: UnitState in state.living(Team.BOSS if hero.team == Team.HERO else Team.HERO):
+				if Targeting.is_valid(state, hero, ability, foe.pos):
+					return [Commands.declare_windup(hero.id, ability.id, foe.pos)]
+		elif ability.shape == AbilityDef.Shape.SELF and _heal_value(state, hero, ability) >= MIN_WINDUP_HEAL:
+			return [Commands.declare_windup(hero.id, ability.id, hero.pos)]
+	return []
+
+
+## Whether some ready line wind-up of `hero` would catch `foe` where it stands now.
+static func _windup_lined_up(state: BattleState, hero: UnitState, foe: UnitState) -> bool:
+	for ability: AbilityDef in hero.def.abilities:
+		if ability.is_windup and ability.shape == AbilityDef.Shape.LINE \
+				and hero.cooldowns.get(ability.id, 0) == 0 \
+				and Targeting.is_valid(state, hero, ability, foe.pos):
+			return true
+	return false
+
+
+## Health a healing ability that reaches the whole side would restore right now.
+static func _heal_value(state: BattleState, hero: UnitState, ability: AbilityDef) -> int:
+	var total: int = 0
+	for effect: EffectDef in ability.effects:
+		if effect.kind == EffectDef.Kind.HEAL and effect.to_all_allies:
+			for ally: UnitState in state.living(hero.team):
+				total += mini(effect.amount, ally.def.max_hp - ally.hp)
 	return total
 
 

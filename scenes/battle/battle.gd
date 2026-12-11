@@ -17,10 +17,13 @@ const LAYER_REACH: StringName = &"reach"
 const LAYER_PATH: StringName = &"path"
 const LAYER_TARGETS: StringName = &"targets"
 const LAYER_AREA: StringName = &"area"
+## Tiles a hero has marked for a declared wind-up. Never cleared by previews.
+const LAYER_WINDUP: StringName = &"windup"
 const REACH_COLOR: Color = Color(0.60, 0.30, 1.0, 0.28)
 const PATH_COLOR: Color = Color(0.80, 0.92, 1.0, 0.75)
 const TARGET_COLOR: Color = Color(0.75, 0.92, 1.0, 0.45)
 const AREA_COLOR: Color = Color(1.0, 0.45, 0.20, 0.65)
+const WINDUP_COLOR: Color = Color(0.90, 0.12, 0.10, 0.55)
 ## The boss is always unit 0 (see BattleSetup).
 const BOSS_ID: int = 0
 
@@ -63,6 +66,7 @@ var _ability_buttons: Dictionary[StringName, Button] = {}
 
 
 func _ready() -> void:
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if board == null:
 		push_error("Battle has no BoardDef assigned")
 		board = BoardDef.new()
@@ -162,11 +166,23 @@ func debug_state() -> Dictionary:
 		"encounters": _run.encounter_count(),
 		"boss_carry": _run.boss_hp,
 		"over": _over,
+		"windups": _windups(),
 		"offer": _offer.map(func(u: UpgradeDef) -> String: return String(u.id)),
 		"upgrades": _run.upgrades.map(func(u: UpgradeDef) -> String: return String(u.id)),
 		"run_outcome": Run.Outcome.keys()[_outcome] if _over else "",
 		"animating": _presenter.playing,
 	}
+
+
+func _windups() -> Array:
+	var found: Array = []
+	for unit: UnitState in _state.units:
+		if unit.is_alive() and unit.has_windup():
+			var tiles: Array = []
+			for tile: Vector2i in unit.windup_tiles:
+				tiles.append([tile.x, tile.y])
+			found.append({"unit": unit.id, "ability": String(unit.windup_ability), "tiles": tiles})
+	return found
 
 
 ## Window-pixel size and centre of each action button, so scenarios can tap them and check
@@ -393,6 +409,7 @@ func _on_presenter_finished() -> void:
 		if _outcome == Run.Outcome.CONTINUE:
 			_show_offer(_run.offer(_rng))
 		_input_state = InputState.LOCKED
+		_show_windups()
 		_update_status()
 		return
 	_input_state = InputState.IDLE
@@ -408,10 +425,29 @@ func _cancel_preview() -> void:
 
 func _show_reach() -> void:
 	_clear_highlights()
+	_show_windups()
 	var reach: Array[Vector2i] = []
 	reach.assign(Rules.reachable_tiles(_state, BOSS_ID).keys())
 	_board_view.show_tiles(LAYER_REACH, reach, REACH_COLOR)
 	_update_status()
+
+
+## Lights every tile a hero has marked, until that hero's next turn resolves or cancels it.
+func _show_windups() -> void:
+	var marked: Array[Vector2i] = []
+	for unit: UnitState in _state.units:
+		if unit.is_alive():
+			marked.append_array(unit.windup_tiles)
+	if _state.winner() != Team.NONE:
+		marked = []
+	_board_view.show_tiles(LAYER_WINDUP, marked, WINDUP_COLOR)
+
+
+func _any_windup() -> bool:
+	for unit: UnitState in _state.units:
+		if unit.is_alive() and unit.has_windup():
+			return true
+	return false
 
 
 func _clear_highlights() -> void:
@@ -460,6 +496,8 @@ func _hint(boss: UnitState) -> String:
 			return "%s: pick a target." % _ability.display_name
 		InputState.CAST_PREVIEW:
 			return "%s: %s Tap again to cast." % [_ability.display_name, _cast_summary()]
+	if _any_windup():
+		return "Red tiles are hit on that hero's next turn. Step off, or push or stun the hero."
 	return "Tap a violet tile to move, or pick a spell."
 
 
@@ -468,12 +506,23 @@ func _cast_summary() -> String:
 	var preview: Array[BattleEvent] = Rules.preview(
 		_state, CastCommand.create(BOSS_ID, _ability.id, _cast_target))
 	var hit: PackedStringArray = []
+	var pushed: PackedStringArray = []
 	for event: BattleEvent in preview:
+		var who: String = _state.unit(event.unit_id).def.display_name if event.unit_id >= 0 else ""
 		if event.kind == BattleEvent.Kind.DAMAGE:
-			hit.append("%s -%d" % [_state.unit(event.unit_id).def.display_name, event.amount])
-	if hit.is_empty():
+			hit.append("%s -%d" % [who, event.amount])
+		elif event.kind == BattleEvent.Kind.UNIT_PUSHED:
+			pushed.append("%s pushed %d" % [who, event.amount])
+		elif event.kind == BattleEvent.Kind.WINDUP_CANCELLED:
+			pushed.append("%s's wind-up cancelled" % who)
+	if hit.is_empty() and pushed.is_empty():
 		return "No one is hit." if not _ability.effects.is_empty() and not _has_teleport() else ""
-	return "Hits " + ", ".join(hit) + "."
+	var parts: PackedStringArray = []
+	if not hit.is_empty():
+		parts.append("Hits " + ", ".join(hit) + ".")
+	if not pushed.is_empty():
+		parts.append(", ".join(pushed) + ".")
+	return " ".join(parts)
 
 
 func _has_teleport() -> bool:

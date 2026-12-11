@@ -90,7 +90,9 @@ func test_the_ranger_shoots_the_boss_twice_with_4_ap() -> void:
 		"B....R",
 		"......",
 	])
-	_play(state, 1)
+	_turn_of(state, 1)
+	state.unit(1).cooldowns[&"aimed_shot"] = 3  # Aimed Shot is covered in test_hero_windup_ai
+	HeroAI.play_turn(state, _rng())
 	assert_eq(state.unit(0).hp, 54, "two Shots of 3, no need to move")
 
 

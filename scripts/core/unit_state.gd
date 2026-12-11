@@ -16,6 +16,11 @@ var cooldowns: Dictionary[StringName, int] = {}
 var statuses: Dictionary[StringName, int] = {}
 ## Who taunted this unit, while it is Taunted. -1 otherwise.
 var taunter: int = -1
+## A declared wind-up, resolving at the start of this unit's next turn: the ability, the tile it was
+## aimed at and the tiles it marks. Empty id means none.
+var windup_ability: StringName = &""
+var windup_target: Vector2i = Vector2i.ZERO
+var windup_tiles: Array[Vector2i] = []
 
 
 func _init(
@@ -56,4 +61,11 @@ func clone() -> UnitState:
 	copy.cooldowns = cooldowns.duplicate()
 	copy.statuses = statuses.duplicate()
 	copy.taunter = taunter
+	copy.windup_ability = windup_ability
+	copy.windup_target = windup_target
+	copy.windup_tiles = windup_tiles.duplicate()
 	return copy
+
+
+func has_windup() -> bool:
+	return windup_ability != &""
