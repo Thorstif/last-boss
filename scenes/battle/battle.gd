@@ -130,9 +130,10 @@ func _ready() -> void:
 	_presenter.boss_id = BOSS_ID
 	_presenter.finished.connect(_on_presenter_finished)
 	add_child(_presenter)
-	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed)
-	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
 	_hints = HintBook.new(hints_path)
+	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed, _legends())
+	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
+	_presenter.barks = Barks.new(run_def.lore)
 	_presenter.speed = clampf(float(_hints.setting("hero_speed", 1.0)), 1.0, 3.0)
 	_feel = Feel.from_settings(_hints)
 	_presenter.feel = _feel
@@ -156,6 +157,7 @@ func _ready() -> void:
 	_presenter.banner_shown.connect(_hud.banner.show_text)
 	_presenter.callout_shown.connect(func(text: String) -> void: _hud.banner.stamp(text, SpellFx.GOLD))
 	_presenter.outcome_shown.connect(_on_outcome_shown)
+	_presenter.speech_shown.connect(_hud.subtitle.say)
 	ButtonFx.watch(self)
 	_frame_camera()
 	if resume_offer:
@@ -176,6 +178,7 @@ func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] =
 	_presenter.clear()
 	_grade.reset()
 	_hud.banner.hide_now()
+	_hud.subtitle.hide_now()
 	_frame_camera()
 	_over = false
 	_ability = null
@@ -194,15 +197,16 @@ func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] =
 	for unit: UnitState in _state.units:
 		_spawn_view(unit)
 		_presenter.sync(unit)
+		if unit.hero_name != "":
+			_presenter.heroes[unit.id] = {
+				"title": BattleText.hero_title(unit), "name": unit.hero_name, "legend": unit.legend_fight > 0}
 		for ability: AbilityDef in unit.def.abilities:
 			abilities[ability.id] = ability
 	_presenter.set_abilities(abilities)
 	_input_state = InputState.IDLE
 	if with_notice and show_notices:
-		var party: Array[UnitDef] = []
-		for hero: UnitState in _state.living(Team.HERO):
-			party.append(hero.def)
-		var notice: PackedStringArray = BattleText.notice(_encounter_number, _run.encounter_count(), party)
+		var notice: PackedStringArray = BattleText.notice(
+			_encounter_number, _run.encounter_count(), _state.living(Team.HERO))
 		_hud.show_notice(notice[0], notice[1])
 		_presenter.stage_entrance(_state.living(Team.HERO), board)
 	_show_reach()
@@ -229,6 +233,7 @@ func debug_state() -> Dictionary:
 			"statuses": unit.statuses.duplicate(),
 			"shield": unit.shield,
 			"trait": unit.def.trait_name,
+			"hero_name": unit.hero_name,
 			"label": _presenter.label_of(unit.id),
 		})
 	var boss: UnitState = _state.unit(BOSS_ID)
@@ -293,6 +298,8 @@ func debug_state() -> Dictionary:
 		"waiting_to_enter": _presenter.waiting_to_enter(),
 		"grade": _grade.state(),
 		"effects": _effects_shown(),
+		"subtitle": _hud.subtitle.text(),
+		"legends": _run.legends.duplicate(true),
 	}
 
 
@@ -383,6 +390,14 @@ func debug_set_round(round_number: int) -> void:
 func debug_reset_hints() -> void:
 	_hints.reset()
 	_once_hint = ""
+
+
+## Test hook: forgets the legends a past run left, and starts this run again without them.
+func debug_forget_legends() -> void:
+	_hints.set_setting("legends", [])
+	_run = Run.new(run_def, boss_def, _run.run_seed)
+	_log = RunLog.new(BuildInfo.version(), _run.run_seed)
+	_begin_encounter(false)
 
 
 ## Test hook: with the AI off, heroes pass their turns, so a staged position stays put.
@@ -682,7 +697,7 @@ func _advance_run() -> void:
 	_hud.hide_pick()
 	_hud.hide_summary()
 	if _outcome != Run.Outcome.CONTINUE:
-		_run = Run.new(run_def, boss_def, _run.run_seed + 1)
+		_run = Run.new(run_def, boss_def, _run.run_seed + 1, _legends())
 		_log = RunLog.new(BuildInfo.version(), _run.run_seed)
 	_fade.reveal()
 	_begin_encounter()
@@ -706,21 +721,12 @@ func _on_copy_log() -> void:
 
 ## The run's closing card: how far it got, the upgrades, and who hurt the boss most.
 func _show_summary() -> void:
-	var lines: PackedStringArray = []
-	if _outcome == Run.Outcome.RUN_WON:
-		lines.append("Run won! All %d fights cleared." % _run.encounter_count())
-	else:
-		lines.append("Defeated in fight %d of %d." % [_encounter_number, _run.encounter_count()])
-	var names: PackedStringArray = []
-	for upgrade: UpgradeDef in _run.upgrades:
-		names.append(upgrade.display_name)
-	lines.append("Upgrades: %s." % (", ".join(names) if not names.is_empty() else "none"))
-	var deadliest: String = _log.deadliest_class()
-	if deadliest != "" and deadliest != "burning":
-		lines.append("The %s hurt you most. Deal with it first next time." % deadliest.capitalize())
-	lines.append("Seed %d, build %s." % [_run.run_seed, _log.version])
+	var won: bool = _outcome == Run.Outcome.RUN_WON
+	var survivors: Array[Dictionary] = Run.survivors_of(_state, _encounter_number)  # none after a win
 	_hud.banner.hide_now()
-	_hud.show_summary("\n".join(lines))
+	_hud.subtitle.hide_now()
+	_hud.show_summary(BattleText.run_summary(
+		_run, _log, won, _encounter_number, survivors, _quip(Barks.VICTORY if won else Barks.DEFEAT)))
 
 
 ## Plays every hero turn up to the boss's next one. Each hero decides with the board as it
@@ -753,11 +759,13 @@ func _on_presenter_finished() -> void:
 		_log.last_battle = BattleRecord.capture(_log.version, _setup, _state).to_dict()
 		_outcome = _run.record_result(_state)
 		if _outcome == Run.Outcome.CONTINUE:
-			_show_offer(_run.offer(), "Victory! The Archmage heals to %d/%d. Fight %d is next." % [
-				_run.boss_hp, _run.boss_max_hp(boss_def), _run.index + 1])
+			_show_offer(_run.offer(), "Victory! The Archmage heals to %d/%d. Fight %d is next.%s" % [
+				_run.boss_hp, _run.boss_max_hp(boss_def), _run.index + 1, _quip(Barks.VICTORY)])
 			_save(true)
 		else:
 			_log.outcome = "won" if _outcome == Run.Outcome.RUN_WON else "lost in fight %d" % _encounter_number
+			# Whoever beat the boss comes back next run, by name; a won run leaves none standing.
+			_hints.set_setting("legends", Run.survivors_of(_state, _encounter_number))
 			if autosave:
 				RunSave.clear(save_path)
 			_show_summary()
@@ -950,9 +958,22 @@ func _winner_name() -> String:
 	return ""
 
 
+## The Archmage's word on how the fight went, on a line of its own, or "".
+func _quip(kind: StringName) -> String:
+	var line: String = _presenter.barks.line(kind)
+	return "\n\u201c%s\u201d" % line if line != "" else ""
+
+
+## Heroes who beat the last run, kept in the settings so they outlive the save.
+func _legends() -> Array:
+	var kept: Variant = _hints.setting("legends", [])
+	return kept if kept is Array else []
+
+
 func _spawn_view(unit: UnitState) -> void:
 	var view := UnitView.new()
 	view.setup(unit.id, unit.def.color, unit.def.max_hp, unit.def.trait_name != "", ui_icons.statuses)
+	view.body.floating = unit.team == Team.BOSS
 	_board_view.add_child(view)
 	view.position = _board_view.cell_to_world(unit.pos)
 	_presenter.register(view)

@@ -55,6 +55,8 @@ const SIDE_WIDTH: float = 460.0
 
 ## The "Your turn" / "Heroes' turn" strip over the board.
 var banner: TurnBanner
+## Who said what: last words, the Archmage's remarks.
+var subtitle: Subtitle
 
 var _icons: UiIcons
 var _abilities: Array[AbilityDef] = []
@@ -89,6 +91,8 @@ func _ready() -> void:
 	_end_turn_button.pressed.connect(func() -> void: end_turn_pressed.emit())
 	banner = TurnBanner.new()
 	add_child(banner)
+	subtitle = Subtitle.new()
+	add_child(subtitle)
 	_summary = RunSummary.new()
 	_summary.copy_pressed.connect(func() -> void: copy_log_pressed.emit())
 	add_child(_summary)
@@ -263,6 +267,7 @@ func _apply_layout() -> void:
 		# The summary card stays over the board, clear of the column's New run button.
 		_summary.anchor_right = 1.0 - (SIDE_WIDTH + 40.0) / maxf(visible_size.x, 1.0)
 		banner.anchor_right = 1.0 - SIDE_WIDTH / maxf(visible_size.x, 1.0)
+		subtitle.place(1.0 - SIDE_WIDTH / maxf(visible_size.x, 1.0), 60.0, SIDE_WIDTH - 90.0)
 	else:
 		_action_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		_action_bar.offset_left = 0.0
@@ -274,6 +279,7 @@ func _apply_layout() -> void:
 		_top.offset_right = 0.0
 		_summary.anchor_right = RunSummary.ANCHOR_RIGHT
 		banner.anchor_right = 1.0
+		subtitle.place(0.0, -_action_bar.offset_top + 8.0, 600.0)
 	layout_changed.emit()
 
 

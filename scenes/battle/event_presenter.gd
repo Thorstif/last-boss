@@ -4,7 +4,8 @@ extends Node
 ## the time anything here runs, so this never decides anything. The juice (spell effects,
 ## hit-stop, shake, dodges, death falls, banners, callouts, the fight's result) follows Feel's
 ## decisions and SpellFx's looks. It also shows what the board means between playbacks: the
-## aiming preview on health bars, Taunt tethers, and heroes filing in at a fight's start.
+## aiming preview on health bars, Taunt tethers, and heroes filing in at a fight's start. And
+## who says what: heroes' last words when they fall alone, the Archmage's rare remarks (Barks).
 
 signal finished
 ## A turn banner should show ("Your turn", "Heroes' turn").
@@ -13,6 +14,8 @@ signal banner_shown(text: String)
 signal callout_shown(text: String)
 ## The fight is decided: "Victory!" or "Defeated", and whether the boss won.
 signal outcome_shown(text: String, won: bool)
+## Someone says something: `speaker` ("Brannoc the Knight", "The Archmage") and the line.
+signal speech_shown(speaker: String, line: String, boss: bool)
 
 const CAST_SECONDS: float = 0.25
 const HIT_SECONDS: float = 0.18
@@ -36,6 +39,10 @@ var feel: Feel = Feel.new()
 var boss_id: int = 0
 ## What the latest playback showed, for traces: "fx:fireball", "dodged", "final_blow", ...
 var cues: Array[String] = []
+## The Archmage's remarks and heroes' last words. Without lore nobody speaks.
+var barks: Barks = Barks.new()
+## Unit id -> {"title": "Brannoc the Knight", "name": "Brannoc", "legend": bool} for named heroes.
+var heroes: Dictionary[int, Dictionary] = {}
 ## Playback speed: 1, 2 or 3 times normal. Rules are untouched; only waits and tweens shrink.
 var speed: float = 1.0
 
@@ -59,6 +66,8 @@ var _entering: Dictionary[int, Array] = {}
 var _walking: bool = false
 ## Where the latest death happened, for the victory push-in.
 var _last_death: Vector3 = Vector3.ZERO
+## Indices into the playing events of heroes who fall alone (they get last words).
+var _lone: Array[int] = []
 
 
 func setup(board_view: BoardView, camera: BoardCamera) -> void:
@@ -86,6 +95,8 @@ func clear() -> void:
 	_tethers.clear()
 	_entering.clear()
 	_walking = false
+	heroes.clear()
+	barks.new_fight()
 
 
 ## The aiming preview: `hits` is Feel.hit_preview's answer. Every other bar is cleared.
@@ -147,6 +158,7 @@ func play(events: Array[BattleEvent]) -> void:
 	_finish_entrance()
 	_dodges = Feel.dodged(events, _abilities)
 	_multi = Feel.multi_kills(events, boss_id)
+	_lone = Feel.lone_deaths(events, boss_id)
 	for index: int in events.size():
 		await _play_one(events, index)
 	playing = false
@@ -186,6 +198,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			if _dodges.has(index) and _views.has(boss_id) and not _skipping:
 				_views[boss_id].dodge(speed)
 				_cue("dodged")
+				_bark(Barks.DODGE)
 				await _pause(0.35)
 		BattleEvent.Kind.WINDUP_CANCELLED:
 			view.body.set_charging(false)
@@ -196,6 +209,11 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			view.set_hp(event.result)
 			if not _skipping:
 				_hit(view, event)
+				if event.unit_id == boss_id and event.result > 0:
+					if view.bar.low():
+						_bark(Barks.LOW)
+					elif event.amount >= Feel.BIG_HIT:
+						_bark(Barks.HURT)
 				await _pause(HIT_SECONDS + _hitstop(event.amount))
 		BattleEvent.Kind.HEAL:
 			view.set_hp(event.result)
@@ -208,7 +226,10 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			await _die(view, Feel.is_final_blow(events, index))
 			if _multi.has(index) and not _skipping:
 				_callout(Feel.callout_for(_multi[index]))
+				_bark(Barks.MULTI_KILL)
 				await _pause(CALLOUT_SECONDS)  # its moment, before a result can stamp over it
+			elif not _skipping:
+				_famous_last(event.unit_id, _lone.has(index))
 		BattleEvent.Kind.UNIT_TELEPORTED:
 			await _blink(view, event)
 		BattleEvent.Kind.UNIT_PUSHED:
@@ -360,6 +381,31 @@ func _outcome(won: bool) -> void:
 			SpellFx.burst(_board_view, boss.chest(), SpellFx.GOLD, 30, 2.0)
 		feel.buzz(50)
 	await _pause(OUTCOME_SECONDS)
+
+
+## The Archmage remarks on `kind`, if it has a line left for it this fight.
+func _bark(kind: StringName) -> void:
+	var line: String = barks.line(kind)
+	if line != "":
+		speech_shown.emit("The Archmage", line, true)
+		_cue("bark:%s" % kind)
+
+
+## A named hero has fallen: a legend gets the Archmage's remark, one who fell alone says
+## their last words.
+func _famous_last(unit_id: int, alone: bool) -> void:
+	var hero: Dictionary = heroes.get(unit_id, {})
+	if hero.is_empty():
+		return
+	if hero.get("legend", false):
+		_bark(Barks.LEGEND)
+		return
+	if not alone:
+		return
+	var words: String = barks.last_words(str(hero["name"]))
+	if words != "":
+		speech_shown.emit(str(hero["title"]), words, false)
+		_cue("last_words")
 
 
 func _callout(text: String) -> void:

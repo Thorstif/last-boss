@@ -1,7 +1,9 @@
 class_name BattleText
 extends RefCounted
 ## The battle screen's longer texts, worked out from the state: the hero card, what a previewed
-## cast would do, and the Guild notice. Pure functions, so Battle stays about flow.
+## cast would do, the Guild notice and the tavern's account of a run. Pure functions, so Battle
+## stays about flow. Heroes go by name where they have one ("Brannoc the Knight"); mechanical
+## lines (what a cast hits) keep to the class, which is what the player needs there.
 
 ## One line of the Guild's flavour per fight, in order.
 ## TODO(review): wording and tone are mine (the design's "wry villainy"); see DECISIONS_TO_REVIEW.md.
@@ -22,23 +24,90 @@ const ROLE_LINES: Dictionary[StringName, String] = {
 
 
 ## The notice before fight `number` of `count`: [title, body].
-static func notice(number: int, count: int, party: Array[UnitDef]) -> PackedStringArray:
+static func notice(number: int, count: int, party: Array[UnitState]) -> PackedStringArray:
 	var title: String = "Fight %d of %d" % [number, count]
 	if number == count:
 		title += ": the finale"
 	var lines: PackedStringArray = [NOTICE_LINES[(number - 1) % NOTICE_LINES.size()], ""]
 	lines.append("The party:")
-	for hero: UnitDef in party:
-		var name: String = hero.display_name
-		if hero.trait_name != "":
-			name += " (veteran, %s)" % hero.trait_name
-		lines.append("•  %s: %s" % [name, ROLE_LINES.get(hero.id, "")])
+	for hero: UnitState in party:
+		var name: String = hero_title(hero)
+		if hero.legend_fight > 0:
+			name += " (back: killed you last run)"
+		elif hero.def.trait_name != "":
+			name += " (veteran, %s)" % hero.def.trait_name
+		lines.append("•  %s: %s" % [name, ROLE_LINES.get(hero.def.id, "")])
 	return PackedStringArray([title, "\n".join(lines)])
+
+
+## "Brannoc the Knight", or just "Knight" for a hero without a name.
+static func hero_title(hero: UnitState) -> String:
+	if hero.hero_name == "":
+		return hero.def.display_name
+	return "%s the %s" % [hero.hero_name, hero.def.display_name]
+
+
+## The run's closing card: how it ended (with the Archmage's `quip`), the upgrades, the tavern's
+## account, who hurt the boss most, and the seed and build.
+static func run_summary(
+		run: Run, log: RunLog, won: bool, fight: int, survivors: Array[Dictionary], quip: String) -> String:
+	var lines: PackedStringArray = []
+	if won:
+		lines.append("Run won! All %d fights cleared.%s" % [run.encounter_count(), quip])
+	else:
+		lines.append("Defeated in fight %d of %d.%s" % [fight, run.encounter_count(), quip])
+	var names: PackedStringArray = []
+	for upgrade: UpgradeDef in run.upgrades:
+		names.append(upgrade.display_name)
+	lines.append("Upgrades: %s." % (", ".join(names) if not names.is_empty() else "none"))
+	var tavern: PackedStringArray = tavern_account(
+		run.run_def().lore, won, fight, log.fallen, survivors, run.run_seed)
+	if not tavern.is_empty():
+		lines.append("")
+		lines.append_array(tavern)
+		lines.append("")
+	var deadliest: String = log.deadliest_class()
+	if deadliest != "" and deadliest != "burning":
+		lines.append("The %s hurt you most. Deal with it first next time." % deadliest.capitalize())
+	lines.append("Seed %d, build %s." % [run.run_seed, log.version])
+	return "\n".join(lines)
+
+
+## The tavern's account of a finished run, a few lines: how it went, one of the fallen
+## remembered, and after a loss, who is coming back. `survivors`: Run.survivors_of on a loss.
+static func tavern_account(
+		lore: LoreDef, won: bool, fight: int, fallen: Array[Dictionary], survivors: Array[Dictionary],
+		run_seed: int) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	if lore == null:
+		return lines
+	if won:
+		lines.append(lore.tavern_won % fallen.size())
+	else:
+		var killers: PackedStringArray = []
+		for hero: Dictionary in survivors:
+			killers.append("%s the %s" % [hero["name"], String(hero["class"]).capitalize()])
+		lines.append(lore.tavern_lost % [fight, _and_list(killers) if not killers.is_empty() else "Nobody"])
+	var remembered: Array[Dictionary] = fallen.filter(func(h: Dictionary) -> bool: return str(h.get("bio", "")) != "")
+	if not remembered.is_empty():
+		var hero: Dictionary = remembered[absi(run_seed) % remembered.size()]
+		var who: String = "%s the %s" % [hero["name"], String(hero["class"]).capitalize()]
+		lines.append(lore.tavern_fallen % [who, hero["bio"]])
+	if not won:
+		lines.append(lore.tavern_toll % fallen.size())
+	return lines
+
+
+## "A", "A and B", "A, B and C".
+static func _and_list(names: PackedStringArray) -> String:
+	if names.size() <= 1:
+		return "".join(names)
+	return ", ".join(names.slice(0, -1)) + " and " + names[-1]
 
 
 ## The tapped hero's card: health, shield, statuses, wind-up and what the yellow tiles mean.
 static func info_card(hero: UnitState) -> String:
-	var title: String = hero.def.display_name
+	var title: String = hero_title(hero)
 	if hero.def.trait_name != "":
 		title += " (%s)" % hero.def.trait_name
 	var parts: PackedStringArray = ["%s %d/%d" % [title, hero.hp, hero.def.max_hp]]
@@ -50,7 +119,10 @@ static func info_card(hero: UnitState) -> String:
 		parts.append("winding up %s" % hero.ability(hero.windup_ability).display_name)
 	for status: StringName in hero.immune:
 		parts.append("immune to %s" % String(status).capitalize())
-	return "%s. Yellow: where it can hit next turn." % ", ".join(parts)
+	var who: String = ""
+	if hero.bio != "":
+		who = " %s %s." % [hero.hero_name, hero.bio]
+	return "%s.%s Yellow: where it can hit next turn." % [", ".join(parts), who]
 
 
 ## Who a previewed cast would hit, read from the rules' own preview of the command.

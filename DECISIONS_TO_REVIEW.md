@@ -168,6 +168,29 @@ as you go.
 - [ ] **A reload during an upgrade pick** shows the same offer, then rebuilds the next fight so
   the upgrade is in it.
 
+- [ ] **The game's voice (my draft; rewrite freely).** Every line lives in
+  `data/text/lore.tres`, so you can change the wording without touching code:
+  - **Named heroes:** each hero gets a first name and a line about them ("who owes the tavern
+    forty gold"). Both are drawn from the run seed, so a resumed run meets the same people. The
+    names show on the Guild notice and the hero card. The class stays in the name ("Brannoc the
+    Knight"), so you can still tell what each hero does. Cast previews keep using class names,
+    because that's the information you need when aiming.
+  - **Last words:** a hero who falls alone says one line, picked from their name so it's always
+    the same line for the same name. Heroes killed together with others get the callout
+    instead, and the fight's final blow gets the result.
+  - **The Archmage's remarks:** for a dodge, a big hit, low health, a multi-kill or a returning
+    legend falling. Each kind at most once a fight, and lines take turns across the run. The
+    result gets a remark on the upgrade pick or the run card rather than over the board.
+  - **Subtitles:** spoken lines appear just above the spell bar, not over the board, and fade
+    after 2.2 s. I first tried the lower board, but there it covered the throne.
+  - **The tavern's account:** a lost or won run's card tells how it went, remembers one of the
+    fallen (picked by seed), and after a loss names who beat you.
+  - **Legends:** after a loss, the heroes still standing come back in the next run, by name, as
+    the first hero of their class. The notice says "back: killed you last run" and their card
+    says which fight. They are flavour only, with no stat boost. They're kept in the settings
+    file, so they outlive closing the game. A won run clears them. Should a legend be tougher,
+    say a veteran trait? That's a balance call, so I left it out.
+
 ## Web and build size
 
 - [ ] **Hosting: use a host that compresses files on the fly** (GitHub Pages, Cloudflare Pages

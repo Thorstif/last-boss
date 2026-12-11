@@ -148,6 +148,27 @@ static func multi_kills(events: Array[BattleEvent], boss_id: int) -> Dictionary:
 	return found
 
 
+## Deaths that happen alone: the only fall of their blow (a cast, a wind-up, a turn's start or
+## end), and not the fight's last. Those heroes get to say their last words.
+static func lone_deaths(events: Array[BattleEvent], boss_id: int) -> Array[int]:
+	var found: Array[int] = []
+	var deaths: Array[int] = []
+	for index: int in events.size():
+		var event: BattleEvent = events[index]
+		match event.kind:
+			BattleEvent.Kind.ABILITY_CAST, BattleEvent.Kind.WINDUP_RESOLVED, \
+					BattleEvent.Kind.TURN_STARTED, BattleEvent.Kind.TURN_ENDED:
+				if deaths.size() == 1 and not is_final_blow(events, deaths[0]):
+					found.append(deaths[0])
+				deaths.clear()
+			BattleEvent.Kind.UNIT_DIED:
+				if event.unit_id != boss_id:
+					deaths.append(index)
+	if deaths.size() == 1 and not is_final_blow(events, deaths[0]):
+		found.append(deaths[0])
+	return found
+
+
 ## What a multi-kill is called on screen.
 static func callout_for(kills: int) -> String:
 	match kills:

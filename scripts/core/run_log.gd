@@ -3,7 +3,8 @@ extends RefCounted
 ## One JSON record per run for playtesters to paste back (the systems document's playtest log):
 ## build and seed, and per encounter the party, rounds, health lost, casts per spell, AP left
 ## unspent, wind-ups declared, landed and cancelled, and who hurt the boss. Also the upgrades
-## offered and picked, and how the run ended. Fed with the same events the view animates.
+## offered and picked, and how the run ended. Fed with the same events the view animates. Also
+## remembers every named hero who fell, for the tavern's account of the run.
 
 var version: String = "dev"
 var run_seed: int = 0
@@ -12,6 +13,8 @@ var offers: Array[Dictionary] = []
 var outcome: String = ""
 ## BattleRecord.to_dict() of the latest finished fight, so a tester's bug replays here.
 var last_battle: Dictionary = {}
+## Named heroes the boss has killed this run, in order: {"name", "class", "bio", "fight"} each.
+var fallen: Array[Dictionary] = []
 
 ## Wind-ups resolved but not yet seen to hit, by unit id.
 var _resolving: Dictionary[int, bool] = {}
@@ -64,6 +67,8 @@ func observe(state: BattleState, events: Array[BattleEvent]) -> void:
 					_hurt_boss(state, record, event)
 			BattleEvent.Kind.TURN_ENDED:
 				_resolving.erase(event.unit_id)
+			BattleEvent.Kind.UNIT_DIED:
+				_note_fallen(state.unit(event.unit_id), int(record["encounter"]))
 
 
 ## The boss ended its turn with `ap` left (before banking).
@@ -105,7 +110,7 @@ func deadliest_class() -> String:
 func to_dict() -> Dictionary:
 	return {
 		"version": version, "seed": run_seed, "encounters": encounters, "offers": offers,
-		"outcome": outcome, "last_battle": last_battle,
+		"outcome": outcome, "last_battle": last_battle, "fallen": fallen,
 	}
 
 
@@ -117,10 +122,18 @@ static func from_dict(data: Dictionary) -> RunLog:
 	for offer: Variant in data.get("offers", []):
 		if offer is Dictionary:
 			log.offers.append(offer)
+	for hero: Variant in data.get("fallen", []):
+		if hero is Dictionary:
+			log.fallen.append(hero)
 	log.outcome = str(data.get("outcome", ""))
 	var battle: Variant = data.get("last_battle", {})
 	log.last_battle = battle if battle is Dictionary else {}
 	return log
+
+
+func _note_fallen(unit: UnitState, fight: int) -> void:
+	if unit.team == Team.HERO and unit.hero_name != "":
+		fallen.append({"name": unit.hero_name, "class": String(unit.def.id), "bio": unit.bio, "fight": fight})
 
 
 func _hurt_boss(state: BattleState, record: Dictionary, event: BattleEvent) -> void:

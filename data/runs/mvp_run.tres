@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="RunDef" load_steps=44 format=3]
+[gd_resource type="Resource" script_class="RunDef" load_steps=45 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/run_def.gd" id="1_run"]
+[ext_resource type="Resource" path="res://data/text/lore.tres" id="lore_text"]
 [ext_resource type="Script" path="res://scripts/data/encounter_slot_def.gd" id="2_slot"]
 [ext_resource type="Script" path="res://scripts/data/party_def.gd" id="3_party"]
 [ext_resource type="Script" path="res://scripts/data/unit_def.gd" id="4_unit"]
@@ -93,6 +94,7 @@ compositions = Array[ExtResource("3_party")]([SubResource("party_vKRRC"), SubRes
 
 [resource]
 script = ExtResource("1_run")
+lore = ExtResource("lore_text")
 slots = Array[ExtResource("2_slot")]([SubResource("slot_0"), SubResource("slot_1"), SubResource("slot_2"), SubResource("slot_3"), SubResource("slot_4"), SubResource("slot_5")])
 heal_fraction = 0.3
 upgrade_pool = Array[ExtResource("5_upgrade")]([ExtResource("up_wide_blast"), ExtResource("up_ignite"), ExtResource("up_overcharge"), ExtResource("up_permafrost"), ExtResource("up_quick_blink"), ExtResource("up_deep_reserves"), ExtResource("up_vitality"), ExtResource("up_chain_bolt"), ExtResource("up_piercing_bolt"), ExtResource("up_lingering_flames"), ExtResource("up_glacial"), ExtResource("up_shockwave"), ExtResource("up_gravity_well"), ExtResource("up_afterimage"), ExtResource("up_arcane_ward"), ExtResource("up_soul_siphon"), ExtResource("up_pyromaniac")])

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="LoreDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/lore_def.gd" id="1_lore"]
+
+[resource]
+script = ExtResource("1_lore")
+first_names = Array[String](["Brannoc", "Aldric", "Mira", "Tamsin", "Gorvin", "Elspeth", "Wendel", "Odo", "Yselde", "Hamund", "Petra", "Fenwick", "Rosalind", "Barnaby", "Ingrid", "Cuthbert", "Maelis", "Dunstan", "Ottilie", "Gareth", "Sabine", "Wulfric", "Agnes", "Percival", "Linnet", "Osric", "Bertilde", "Tobias", "Edda", "Florian", "Grisel", "Hob", "Isolde", "Jory", "Kestrel", "Leofric", "Nell", "Quentin", "Ragna", "Sigrun"])
+bios = Array[String](["owes the tavern forty gold", "is a miller's third son, with nothing to inherit but ambition", "was going to retire next week", "brought a packed lunch", "has never lost a fight, mostly by avoiding them", "signed up for the hoard and stayed for the hazard pay", "promised their mother this was the last dungeon", "read one book about wizards and found it sufficient", "still has the receipt for that armour", "joined on a dare", "was the Guild's employee of the month, twice", "is fairly sure wizards can't climb stairs", "bought the extended warranty on their shield", "has a very good feeling about this one", "is mostly here for the commission", "left a note that just says 'back by supper'", "trained for this in a field, against scarecrows", "carries a lucky coin that has never once been lucky", "is doing this for the exposure", "wrote a will on a napkin, just in case", "heard the hoard has a very nice chalice", "was promised this would be a quick one", "has heard you are mostly bark", "is between jobs, and intends to stay that way", "came all this way for a bet"])
+legend_bio = "killed you in fight %d, and has been dining out on it since"
+last_words = Array[String](["Tell my mother... actually, don't.", "I was told there'd be loot.", "Worth it. Probably.", "Not the face!", "I'd like a refund.", "This wasn't in the contract.", "Avenge me! Or don't, it's fine.", "Should've been a baker.", "Ow.", "I regret nothing. Except this.", "My insurance won't cover this.", "Tell the Guild I want my deposit back.", "I had a really good feeling about this.", "Remember me as... taller.", "Wait, I wasn't ready."])
+bark_dodge = Array[String](["Predictable.", "You telegraphed that from the stairs.", "Missed. Shocking.", "I saw that coming. I see most things coming."])
+bark_multi_kill = Array[String](["Wipe your feet next time.", "Fewer for the paperwork.", "Tidy.", "Two birds. One spell."])
+bark_hurt = Array[String](["That was my good robe.", "Rude.", "Noted. And remembered.", "You'll want to apologise for that."])
+bark_low = Array[String](["All part of the plan.", "Merely a flesh wound. Several, actually.", "I'm just getting warmed up. Ow."])
+bark_legend = Array[String](["Welcome back. Goodbye again.", "I remembered your face. Briefly.", "Revenge is a dish best served... now."])
+bark_victory = Array[String](["Next.", "Somebody tidy that up.", "And they call me the monster.", "Another fine Tuesday."])
+bark_defeat = Array[String](["This... changes nothing.", "I'll be back. I live here.", "Fine. Take the chalice."])
+tavern_won = "The Archmage still stands. %d adventurers went in. None came out."
+tavern_lost = "The Archmage fell in fight %d. %s carried the news to the tavern."
+tavern_fallen = "Among the fallen: %s, who %s."
+tavern_toll = "%d adventurers did not come back. The rest will."

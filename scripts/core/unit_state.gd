@@ -25,6 +25,12 @@ var immune: Dictionary[StringName, int] = {}
 var windup_ability: StringName = &""
 var windup_target: Vector2i = Vector2i.ZERO
 var windup_tiles: Array[Vector2i] = []
+## Who this hero is: a name ("Brannoc"), a line about them (read after "who") and, for a legend
+## back from a run they won, the fight they killed the boss in (0 otherwise). Flavour only; the
+## rules never read these.
+var hero_name: String = ""
+var bio: String = ""
+var legend_fight: int = 0
 
 
 func _init(
@@ -70,6 +76,9 @@ func clone() -> UnitState:
 	copy.windup_ability = windup_ability
 	copy.windup_target = windup_target
 	copy.windup_tiles = windup_tiles.duplicate()
+	copy.hero_name = hero_name
+	copy.bio = bio
+	copy.legend_fight = legend_fight
 	return copy
 
 

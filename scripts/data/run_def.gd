@@ -8,3 +8,5 @@ extends Resource
 @export_range(0.0, 1.0) var heal_fraction: float = 0.3
 ## Every upgrade that can be offered between fights. After each win the run offers 3 of the ones still takeable.
 @export var upgrade_pool: Array[UpgradeDef] = []
+## Heroes' names and lines, and the tavern's words. Optional: without it heroes go unnamed.
+@export var lore: LoreDef

@@ -3,7 +3,8 @@ extends RefCounted
 ## One run's progress: which encounter is next, which party was drawn for each slot, and the boss's
 ## health, which carries from fight to fight (with a share restored after each win). Pure rules.
 ## All randomness comes from named streams of the run seed (see Streams), so a seed fixes the
-## whole run and a run resumed from a save rolls exactly what it would have.
+## whole run and a run resumed from a save rolls exactly what it would have. Heroes get names and
+## bios from the lore the same way; legends (heroes who beat the last run) come back by name.
 
 enum Outcome { CONTINUE, RUN_WON, RUN_LOST }
 
@@ -13,6 +14,8 @@ const OFFER_SIZE: int = 3
 ## offered (the design's "1 in 3 becomes 1 in 2").
 ## TODO(review): x2 and the build each upgrade belongs to were my picks; see DECISIONS_TO_REVIEW.md.
 const BUILD_WEIGHT: int = 2
+## Names set aside per fight, so a staged party bigger than the drawn one never reuses a name.
+const NAME_SEATS: int = 5
 
 ## Everything random in the run derives from this.
 var run_seed: int = 0
@@ -22,12 +25,20 @@ var index: int = 0
 var boss_hp: int = 0
 ## Upgrades taken so far, in the order taken.
 var upgrades: Array[UpgradeDef] = []
+## Heroes who beat a past run, back for this one: {"name", "class", "fight"} each.
+## TODO(review): legends are flavour only (no stat boost); see DECISIONS_TO_REVIEW.md.
+var legends: Array[Dictionary] = []
 
 var _def: RunDef
 var _parties: Array[PartyDef] = []
+## The lore's names and bios in this run's order (legends' names left out), dealt out in turn.
+var _names: Array[String] = []
+var _bios: Array[String] = []
+## "encounter/slot" -> the legend that hero is.
+var _legend_slots: Dictionary[String, Dictionary] = {}
 
 
-func _init(run_def: RunDef, boss_def: UnitDef, seed_value: int) -> void:
+func _init(run_def: RunDef, boss_def: UnitDef, seed_value: int, past_legends: Array = []) -> void:
 	_def = run_def
 	run_seed = seed_value
 	boss_hp = boss_def.max_hp
@@ -35,6 +46,11 @@ func _init(run_def: RunDef, boss_def: UnitDef, seed_value: int) -> void:
 		var slot: EncounterSlotDef = run_def.slots[slot_index]
 		var rng: RandomNumberGenerator = Streams.make(run_seed, "party/%d" % slot_index)
 		_parties.append(slot.compositions[rng.randi_range(0, slot.compositions.size() - 1)])
+	for legend: Variant in past_legends:
+		if legend is Dictionary and str(legend.get("name", "")) != "" and str(legend.get("class", "")) != "":
+			legends.append({"name": str(legend["name"]), "class": str(legend["class"]),
+				"fight": int(legend.get("fight", 1))})
+	_deal_lore()
 
 
 ## What a save needs: ids and numbers only, never Resources. The parties are not stored; the
@@ -43,7 +59,7 @@ func to_dict() -> Dictionary:
 	var taken: Array[String] = []
 	for upgrade: UpgradeDef in upgrades:
 		taken.append(String(upgrade.id))
-	return {"seed": run_seed, "index": index, "boss_hp": boss_hp, "upgrades": taken}
+	return {"seed": run_seed, "index": index, "boss_hp": boss_hp, "upgrades": taken, "legends": legends.duplicate(true)}
 
 
 ## A run rebuilt from to_dict(). Upgrade ids no longer in the pool are dropped. Null when the data
@@ -51,7 +67,8 @@ func to_dict() -> Dictionary:
 static func from_dict(data: Dictionary, run_def: RunDef, boss_def: UnitDef) -> Run:
 	if not (data.get("seed") is float or data.get("seed") is int):
 		return null
-	var run := Run.new(run_def, boss_def, int(data["seed"]))
+	var past: Variant = data.get("legends", [])
+	var run := Run.new(run_def, boss_def, int(data["seed"]), past if past is Array else [])
 	run.index = int(data.get("index", 0))
 	if run.index < 0 or run.index >= run.encounter_count():
 		return null
@@ -105,7 +122,17 @@ func new_battle(
 	var state: BattleState = BattleSetup.encounter(
 		board, Upgrades.apply(boss_def, upgrades), heroes, stream("order"))
 	state.unit(0).hp = boss_hp
+	_name_heroes(state)
 	return state
+
+
+## Everyone a lost run should remember: the heroes standing at the end, as legends for the next.
+static func survivors_of(state: BattleState, fight: int) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for unit: UnitState in state.living(Team.HERO):
+		if unit.hero_name != "":
+			found.append({"name": unit.hero_name, "class": String(unit.def.id), "fight": fight})
+	return found
 
 
 ## Records a finished battle. A boss win carries its health forward, heals it, and moves to the
@@ -176,3 +203,58 @@ func take(upgrade: UpgradeDef) -> void:
 ## The boss's maximum health with upgrades applied (what the HUD should show).
 func boss_max_hp(boss_def: UnitDef) -> int:
 	return Upgrades.apply(boss_def, upgrades).max_hp
+
+
+## Shuffles the lore's names and bios with this run's "names" stream, and seats each legend on
+## the first hero of its class in the run (one legend per hero).
+func _deal_lore() -> void:
+	var lore: LoreDef = _def.lore
+	if lore == null:
+		return
+	var taken: Array[String] = []
+	for legend: Dictionary in legends:
+		taken.append(str(legend["name"]))
+	var rng: RandomNumberGenerator = Streams.make(run_seed, "names")
+	_names = _shuffled(lore.first_names.filter(func(n: String) -> bool: return not taken.has(n)), rng)
+	_bios = _shuffled(lore.bios, rng)
+	var waiting: Array[Dictionary] = legends.duplicate()
+	for encounter: int in _parties.size():
+		var heroes: Array[UnitDef] = _parties[encounter].heroes
+		for slot: int in heroes.size():
+			for legend: Dictionary in waiting:
+				if legend["class"] == String(heroes[slot].id):
+					_legend_slots["%d/%d" % [encounter, slot]] = legend
+					waiting.erase(legend)
+					break
+
+
+## Names the current encounter's heroes: a legend where one is seated, otherwise the next name
+## and bio in this run's order.
+func _name_heroes(state: BattleState) -> void:
+	if _def.lore == null or _names.is_empty() or _bios.is_empty():
+		return
+	var dealt: int = index * NAME_SEATS
+	var slot: int = 0
+	for unit: UnitState in state.units:
+		if unit.team != Team.HERO:
+			continue
+		var legend: Dictionary = _legend_slots.get("%d/%d" % [index, slot], {})
+		if not legend.is_empty() and legend["class"] == String(unit.def.id):
+			unit.hero_name = legend["name"]
+			unit.legend_fight = legend["fight"]
+			unit.bio = _def.lore.legend_bio % unit.legend_fight
+		else:
+			unit.hero_name = _names[(dealt + slot) % _names.size()]
+			unit.bio = _bios[(dealt + slot) % _bios.size()]
+		slot += 1
+
+
+static func _shuffled(items: Array, rng: RandomNumberGenerator) -> Array[String]:
+	var order: Array[String] = []
+	order.assign(items)
+	for last: int in range(order.size() - 1, 0, -1):
+		var pick: int = rng.randi_range(0, last)
+		var held: String = order[last]
+		order[last] = order[pick]
+		order[pick] = held
+	return order
