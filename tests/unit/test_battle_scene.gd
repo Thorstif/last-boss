@@ -43,10 +43,10 @@ func test_world_to_cell_maps_a_point_inside_a_cell() -> void:
 	assert_eq(view.world_to_cell(centre + Vector3(0.6, 0.0, 0.0)), Vector2i(6, 6))
 
 
-func test_throne_is_drawn_above_the_door_and_columns_run_left_to_right() -> void:
+func test_throne_is_drawn_below_the_door_and_columns_run_left_to_right() -> void:
 	var throne: Vector2 = _battle.debug_cell_to_screen(4, 2)
 	var door: Vector2 = _battle.debug_cell_to_screen(4, 10)
-	assert_lt(throne.y, door.y, "throne is at the top of the screen")
+	assert_gt(throne.y, door.y, "the boss is at the bottom of the screen, the entrance at the top")
 	assert_almost_eq(throne.x, door.x, 0.5, "same column, same screen x")
 	assert_lt(_battle.debug_cell_to_screen(0, 5).x, _battle.debug_cell_to_screen(8, 5).x)
 

@@ -5,6 +5,10 @@ extends Node3D
 ## the board, it only renders it. The walls are part of the board (the design's lair has
 ## them inside the 9 x 11 grid), so there is nothing drawn outside it.
 ##
+## Board rows are drawn flipped: row 0 (the throne's end) is nearest the camera, so the boss sits
+## at the bottom of the screen and the hero doors at the top. Only this file knows; every other
+## script goes through cell_to_world / world_to_cell.
+##
 ## Layer 0 (cell y = 0) holds floor slabs, with the top face at world y = 0.
 ## Layer 1 (cell y = 1) holds the tall pieces (walls, pillars) standing on that floor.
 
@@ -12,7 +16,7 @@ enum Item { FLOOR_A, FLOOR_B, THRONE, DOOR, WALL, PILLAR, CURB }
 
 const WALL_HEIGHT: float = 1.2
 ## Walls on the row nearest the camera are low curbs: a full wall there would project up
-## the screen and hide the floor row behind it, which holds the hero doors.
+## the screen and hide the floor row behind it.
 const CURB_HEIGHT: float = 0.25
 const PILLAR_HEIGHT: float = 0.8
 const PILLAR_WIDTH: float = 0.7
@@ -36,21 +40,21 @@ func show_board(board: BoardDef) -> void:
 		for x: int in board.width:
 			var cell := Vector2i(x, y)
 			if board.tile_at(cell) != BoardDef.Tile.WALL:  # no floor under walls
-				_grid.set_cell_item(Vector3i(x, 0, y), _floor_item(board, cell))
+				_grid.set_cell_item(Vector3i(x, 0, _row(y)), _floor_item(board, cell))
 			var tall: int = _tall_item(board, cell)
 			if tall >= 0:
-				_grid.set_cell_item(Vector3i(x, 1, y), tall)
+				_grid.set_cell_item(Vector3i(x, 1, _row(y)), tall)
 
 
 ## Centre of a cell on the floor, in world space.
 func cell_to_world(cell: Vector2i) -> Vector3:
-	return _grid.to_global(_grid.map_to_local(Vector3i(cell.x, 0, cell.y)))
+	return _grid.to_global(_grid.map_to_local(Vector3i(cell.x, 0, _row(cell.y))))
 
 
 ## The cell under a world position. May be outside the board; check BoardDef.in_bounds.
 func world_to_cell(world: Vector3) -> Vector2i:
 	var map: Vector3i = _grid.local_to_map(_grid.to_local(world))
-	return Vector2i(map.x, map.z)
+	return Vector2i(map.x, _row(map.z))
 
 
 ## Paints flat coloured quads on `cells`, replacing what that layer showed before. Each layer
@@ -129,7 +133,7 @@ func _floor_item(board: BoardDef, cell: Vector2i) -> int:
 func _tall_item(board: BoardDef, cell: Vector2i) -> int:
 	match board.tile_at(cell):
 		BoardDef.Tile.WALL:
-			return Item.CURB if cell.y == board.height - 1 else Item.WALL
+			return Item.CURB if _row(cell.y) == board.height - 1 else Item.WALL
 		BoardDef.Tile.PILLAR:
 			return Item.PILLAR
 	return -1
@@ -173,3 +177,8 @@ func _add_item(
 	library.set_item_name(id, item_name)
 	library.set_item_mesh(id, mesh)
 	library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(0.0, y_offset, 0.0)))
+
+
+## Board row <-> GridMap row. Its own inverse.
+func _row(y: int) -> int:
+	return _board.height - 1 - y
