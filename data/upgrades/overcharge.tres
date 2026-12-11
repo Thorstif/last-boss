@@ -22,3 +22,4 @@ display_name = "Overcharge"
 description = "Bolt: +3 damage, +1 AP"
 attaches_to = &"arcane_bolt"
 changes = Array[ExtResource("2_change")]([SubResource("Resource_c0"), SubResource("Resource_c1")])
+build = &"arcanist"

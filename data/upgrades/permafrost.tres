@@ -22,3 +22,4 @@ display_name = "Permafrost"
 description = "Nova radius +1, Chilled +1 turn"
 attaches_to = &"frost_nova"
 changes = Array[ExtResource("2_change")]([SubResource("Resource_c0"), SubResource("Resource_c1")])
+build = &"frostbinder"

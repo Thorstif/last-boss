@@ -18,7 +18,8 @@ static func build_order(units: Array[UnitState], rng: RandomNumberGenerator) -> 
 
 
 ## Starts the active unit's turn: it gains its AP allowance plus whatever it banked, its
-## cooldowns tick down and Burning hurts it. A unit that burns to death loses the turn.
+## cooldowns tick down, its shield is restored, ground under it takes hold, Burning hurts it and
+## a declared wind-up resolves. A unit that burns to death loses the turn.
 static func start_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 	var unit: UnitState = state.active()
 	if unit == null:
@@ -32,6 +33,9 @@ static func start_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 	started.amount = state.round_number
 	started.result = unit.ap.current
 	events.append(started)
+	if unit.def.shield_per_turn > unit.shield:
+		Combat.set_shield(unit, unit.def.shield_per_turn, events)
+	Combat.touch_ground(state, unit, unit.pos, events)
 	if unit.statuses.has(Status.BURNING):
 		Combat.damage(unit, Status.BURN_DAMAGE, -1, events)
 	if unit.is_alive() and unit.has_windup():
@@ -58,6 +62,7 @@ static func end_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 			var gone := BattleEvent.make(BattleEvent.Kind.STATUS_REMOVED, ending.id)
 			gone.ref = status
 			events.append(gone)
+	_fade_ground(state, ending, events)
 	var ended := BattleEvent.make(BattleEvent.Kind.TURN_ENDED, ending.id)
 	ended.amount = state.round_number
 	ended.result = ending.ap.banked
@@ -80,11 +85,26 @@ static func _resolve_windup(state: BattleState, unit: UnitState, events: Array[B
 	var target: Vector2i = unit.windup_target
 	unit.windup_ability = &""
 	unit.windup_tiles = []
-	var cast := BattleEvent.make(BattleEvent.Kind.ABILITY_CAST, unit.id)
-	cast.ref = ability.id
-	cast.tiles = tiles
-	events.append(cast)
+	var resolved := BattleEvent.make(BattleEvent.Kind.WINDUP_RESOLVED, unit.id)
+	resolved.ref = ability.id
+	resolved.tiles = tiles
+	events.append(resolved)
 	Effects.apply(state, unit, ability, target, tiles, events)
+
+
+## Ground left by `source` loses one of its turns; spent ground is removed.
+static func _fade_ground(state: BattleState, source: UnitState, events: Array[BattleEvent]) -> void:
+	for tile: Vector2i in state.ground.keys():
+		var ground: GroundEffect = state.ground[tile]
+		if ground.source_id != source.id:
+			continue
+		ground.turns_left -= 1
+		if ground.turns_left <= 0:
+			state.ground.erase(tile)
+			var gone := BattleEvent.make(BattleEvent.Kind.GROUND_REMOVED, source.id)
+			gone.tiles = [tile]
+			gone.ref = ground.status
+			events.append(gone)
 
 
 static func _before(a: Array, b: Array) -> bool:

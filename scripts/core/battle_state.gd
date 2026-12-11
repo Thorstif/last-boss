@@ -10,6 +10,11 @@ var units: Array[UnitState] = []
 var turn_order: Array[int] = []
 var turn_index: int = 0
 var round_number: int = 1
+## Ground effects by tile, such as burning ground.
+var ground: Dictionary[Vector2i, GroundEffect] = {}
+## Every command applied to this state, in order: with the setup, a full replay. Clones start
+## empty, so the AI's look-ahead never pays to copy it.
+var history: Array[Command] = []
 
 
 ## The unit with this id, or null.
@@ -89,4 +94,6 @@ func clone() -> BattleState:
 	copy.turn_order = turn_order.duplicate()
 	copy.turn_index = turn_index
 	copy.round_number = round_number
+	for tile: Vector2i in ground:
+		copy.ground[tile] = ground[tile].clone()
 	return copy

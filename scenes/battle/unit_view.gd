@@ -7,6 +7,8 @@ extends Node3D
 const STEP_SECONDS: float = 0.12
 const BODY_SIZE: Vector3 = Vector3(0.6, 1.0, 0.6)
 const LABEL_HEIGHT: float = 1.45
+## Veterans' labels are gold so encounter 6 reads as different at a glance.
+const VETERAN_COLOR: Color = Color(1.0, 0.82, 0.35)
 ## Short enough that neighbouring units' labels do not run into each other.
 const STATUS_SHORT: Dictionary[StringName, String] = {&"burning": "Burn", &"chilled": "Chill", &"taunted": "Taunt",
 	&"rooted": "Root", &"stunned": "Stun"}
@@ -17,12 +19,13 @@ var unit_id: int = -1
 var _max_hp: int = 1
 var _hp: int = 1
 var _statuses: Array[StringName] = []
+var _shield: int = 0
 var _body: MeshInstance3D
 var _label: Label3D
 var _tween: Tween
 
 
-func setup(id: int, color: Color, max_hp: int) -> void:
+func setup(id: int, color: Color, max_hp: int, veteran: bool = false) -> void:
 	unit_id = id
 	_max_hp = max_hp
 	_hp = max_hp
@@ -42,6 +45,8 @@ func setup(id: int, color: Color, max_hp: int) -> void:
 	_label.font_size = 30
 	_label.outline_size = 8
 	_label.position.y = LABEL_HEIGHT
+	if veteran:
+		_label.modulate = VETERAN_COLOR
 	add_child(_label)
 	_refresh_label()
 
@@ -64,6 +69,11 @@ func teleport_to(point: Vector3) -> void:
 
 func set_hp(hp: int) -> void:
 	_hp = hp
+	_refresh_label()
+
+
+func set_shield(value: int) -> void:
+	_shield = value
 	_refresh_label()
 
 
@@ -97,6 +107,8 @@ func label_text() -> String:
 func _refresh_label() -> void:
 	var text: String = "%d/%d" % [_hp, _max_hp]
 	var tags: PackedStringArray = []
+	if _shield > 0:
+		tags.append("Shield %d" % _shield)
 	for status: StringName in _statuses:
 		tags.append(STATUS_SHORT.get(status, String(status).capitalize().left(5)))
 	if not tags.is_empty():

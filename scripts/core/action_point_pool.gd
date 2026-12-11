@@ -75,6 +75,14 @@ func wasted_if_ended() -> int:
 	return maxi(0, current - bank_max)
 
 
+## Gains AP mid-turn (Soul Siphon), never past the cap. Returns how much was actually gained.
+func gain(amount: int) -> int:
+	var before: int = current
+	current = mini(current + amount, maximum)
+	changed.emit(current, maximum)
+	return current - before
+
+
 ## Top up to the cap. For tests and debug tools; play uses start_turn().
 func refill() -> void:
 	current = maximum

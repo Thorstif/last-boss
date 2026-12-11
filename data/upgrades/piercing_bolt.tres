@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_upgrade"]
+[ext_resource type="Script" path="res://scripts/data/stat_change.gd" id="2_change"]
+[ext_resource type="Script" path="res://scripts/data/effect_def.gd" id="3_effect"]
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"piercing_bolt"
+display_name = "Piercing Bolt"
+description = "Bolt hits a whole line"
+attaches_to = &"arcane_bolt"
+changes = Array[ExtResource("2_change")]([])
+extra_effects = Array[ExtResource("3_effect")]([])
+replace_shape = true
+new_shape = 4
+build = &"arcanist"

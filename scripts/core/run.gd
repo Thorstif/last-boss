@@ -9,6 +9,9 @@ enum Outcome { CONTINUE, RUN_WON, RUN_LOST }
 
 ## How many upgrades each offer shows.
 const OFFER_SIZE: int = 3
+## Once two upgrades of a build are owned, its other upgrades are this many times as likely to be
+## offered (the design's "1 in 3 becomes 1 in 2").
+const BUILD_WEIGHT: int = 2
 
 ## Everything random in the run derives from this.
 var run_seed: int = 0
@@ -50,12 +53,27 @@ func party() -> Array[UnitDef]:
 	return _parties[index].heroes
 
 
+## The current party with any veteran traits applied: a copy of each veteran's data carrying its
+## trait, named on its card. Heroes without a trait are the shared definitions.
+func veterans() -> Array[UnitDef]:
+	var drawn: PartyDef = _parties[index]
+	var heroes: Array[UnitDef] = []
+	for slot: int in drawn.heroes.size():
+		var hero: UnitDef = drawn.heroes[slot]
+		var trait_def: UpgradeDef = drawn.traits[slot] if slot < drawn.traits.size() else null
+		if trait_def != null:
+			hero = Upgrades.apply(hero, [trait_def])
+			hero.trait_name = trait_def.display_name
+		heroes.append(hero)
+	return heroes
+
+
 ## The battle for the current encounter: the drawn party (or `party_override`, for staging tests)
 ## against the boss at its carried-over health, with every upgrade taken applied to
 ## its data. The first turn is not begun.
 func new_battle(
 		board: BoardDef, boss_def: UnitDef, party_override: Array[UnitDef] = []) -> BattleState:
-	var heroes: Array[UnitDef] = party_override if not party_override.is_empty() else party()
+	var heroes: Array[UnitDef] = party_override if not party_override.is_empty() else veterans()
 	var state: BattleState = BattleSetup.encounter(
 		board, Upgrades.apply(boss_def, upgrades), heroes, stream("order"))
 	state.unit(0).hp = boss_hp
@@ -88,8 +106,34 @@ func offer() -> Array[UpgradeDef]:
 			candidates.append(upgrade)
 	var offered: Array[UpgradeDef] = []
 	while offered.size() < OFFER_SIZE and not candidates.is_empty():
-		offered.append(candidates.pop_at(rng.randi_range(0, candidates.size() - 1)))
+		offered.append(candidates.pop_at(_weighted_pick(candidates, rng)))
 	return offered
+
+
+## Index of one candidate, drawn by weight: upgrades of a build already owned twice count double.
+func _weighted_pick(candidates: Array[UpgradeDef], rng: RandomNumberGenerator) -> int:
+	var weights: Array[int] = []
+	var total: int = 0
+	for upgrade: UpgradeDef in candidates:
+		var weight: int = BUILD_WEIGHT if _owned_of_build(upgrade.build) >= 2 else 1
+		weights.append(weight)
+		total += weight
+	var roll: int = rng.randi_range(0, total - 1)
+	for pick: int in weights.size():
+		roll -= weights[pick]
+		if roll < 0:
+			return pick
+	return weights.size() - 1
+
+
+func _owned_of_build(build: StringName) -> int:
+	if build == &"":
+		return 0
+	var count: int = 0
+	for upgrade: UpgradeDef in upgrades:
+		if upgrade.build == build:
+			count += 1
+	return count
 
 
 ## Takes an upgrade. More maximum health also fills in that much of the carried-over health.

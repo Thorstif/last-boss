@@ -16,3 +16,4 @@ display_name = "Quick Blink"
 description = "Blink cooldown -1"
 attaches_to = &"blink"
 changes = Array[ExtResource("2_change")]([SubResource("Resource_c0")])
+build = &"phantom"

@@ -21,7 +21,7 @@ static func is_valid(
 	if ability.shape == AbilityDef.Shape.UNIT:
 		if occupant == null or occupant.team == caster.team:
 			return false
-		return not _taunted_away_from(state, caster, occupant)
+		return not _taunted_away_from(state, caster, ability, occupant)
 	if ability.shape == AbilityDef.Shape.ALLY:
 		return occupant != null and occupant.team == caster.team
 	if ability.must_be_empty:
@@ -84,9 +84,16 @@ static func lane(
 	return tiles
 
 
-## A Taunted caster may only aim single-target abilities at whoever taunted it, while that unit lives.
-static func _taunted_away_from(state: BattleState, caster: UnitState, target: UnitState) -> bool:
+## A Taunted caster may only aim single-target abilities at whoever taunted it, while that unit
+## lives and is itself a valid target. A taunter out of range or sight frees the caster, otherwise
+## Taunt behind a pillar would lock the boss out of its own kit.
+static func _taunted_away_from(
+		state: BattleState, caster: UnitState, ability: AbilityDef, target: UnitState) -> bool:
 	if not caster.statuses.has(Status.TAUNTED):
 		return false
 	var taunter: UnitState = state.unit(caster.taunter)
-	return taunter != null and taunter.is_alive() and taunter != target
+	if taunter == null or not taunter.is_alive() or taunter == target:
+		return false
+	if Grid.distance(caster.pos, taunter.pos) > ability.cast_range:
+		return false
+	return not ability.needs_sight or Grid.has_sight(state.board, caster.pos, taunter.pos)

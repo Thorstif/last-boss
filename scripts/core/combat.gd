@@ -3,11 +3,17 @@ extends RefCounted
 ## Shared outcomes of hits, so abilities and statuses report damage and deaths the same way.
 
 
-## Hurts `target`, reports it, and reports a death if that finished it.
+## Hurts `target` (its shield soaks damage first), reports it, and reports a death if that finished it.
 static func damage(
 		target: UnitState, amount: int, source_id: int, events: Array[BattleEvent]) -> void:
 	if not target.is_alive() or amount <= 0:
 		return
+	if target.shield > 0:
+		var absorbed: int = mini(target.shield, amount)
+		set_shield(target, target.shield - absorbed, events)
+		amount -= absorbed
+		if amount <= 0:
+			return
 	target.hp = maxi(0, target.hp - amount)
 	var hit := BattleEvent.make(BattleEvent.Kind.DAMAGE, target.id)
 	hit.source_id = source_id
@@ -64,3 +70,36 @@ static func cancel_windup(unit: UnitState, events: Array[BattleEvent]) -> void:
 	events.append(cancelled)
 	unit.windup_ability = &""
 	unit.windup_tiles = []
+
+
+## Sets a unit's shield and reports the change.
+static func set_shield(unit: UnitState, value: int, events: Array[BattleEvent]) -> void:
+	if value == unit.shield:
+		return
+	var changed := BattleEvent.make(BattleEvent.Kind.SHIELD_CHANGED, unit.id)
+	changed.amount = value - unit.shield
+	changed.result = value
+	events.append(changed)
+	unit.shield = value
+
+
+## Takes a status off a unit and reports it. Nothing if it does not have it.
+static func remove_status(unit: UnitState, status: StringName, events: Array[BattleEvent]) -> void:
+	if not unit.statuses.has(status):
+		return
+	unit.statuses.erase(status)
+	if status == Status.TAUNTED:
+		unit.taunter = -1
+	var gone := BattleEvent.make(BattleEvent.Kind.STATUS_REMOVED, unit.id)
+	gone.ref = status
+	events.append(gone)
+
+
+## Gives `unit` whatever ground effect lies on `tile`. Returns true if there was one.
+static func touch_ground(
+		state: BattleState, unit: UnitState, tile: Vector2i, events: Array[BattleEvent]) -> bool:
+	if not state.ground.has(tile) or not unit.is_alive():
+		return false
+	var ground: GroundEffect = state.ground[tile]
+	apply_status(unit, ground.status, ground.duration, ground.source_id, events)
+	return true

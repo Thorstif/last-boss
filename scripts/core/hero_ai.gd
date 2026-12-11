@@ -111,6 +111,8 @@ static func score(
 	if Grid.has_sight(after.board, nearest.pos, hero.pos) and gap <= _reach(nearest):
 		total -= profile.exposure_weight
 	total -= profile.clump_penalty * _neighbours(after, hero)
+	if after.ground.has(hero.pos):
+		total -= profile.hazard_penalty
 	if _windup_lined_up(after, hero, nearest):
 		total += profile.windup_weight
 	return total

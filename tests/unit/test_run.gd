@@ -30,11 +30,14 @@ func test_the_run_has_six_encounters_and_the_first_is_always_knight_and_ranger()
 		assert_eq(_names(run.party()), "knight+ranger", "seed %d" % seed_value)
 
 
-func test_the_last_encounter_is_always_the_four_hero_finale() -> void:
+func test_the_last_encounter_is_four_veterans_each_with_a_trait() -> void:
 	for seed_value: int in 30:
 		var run := Run.new(_run_def, _boss, seed_value)
 		run.index = 5
-		assert_eq(_names(run.party()), "knight+ranger+ranger+cleric")
+		var heroes: Array[UnitDef] = run.veterans()
+		assert_eq(heroes.size(), 4)
+		for hero: UnitDef in heroes:
+			assert_ne(hero.trait_name, "", "%s is a veteran" % hero.id)
 
 
 func test_the_same_seed_draws_the_same_run_and_other_seeds_differ() -> void:

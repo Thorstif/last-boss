@@ -16,3 +16,4 @@ display_name = "Wide Blast"
 description = "Fireball radius +1"
 attaches_to = &"fireball"
 changes = Array[ExtResource("2_change")]([SubResource("Resource_c0")])
+build = &"pyromancer"

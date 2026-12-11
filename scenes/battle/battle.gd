@@ -19,11 +19,13 @@ const LAYER_TARGETS: StringName = &"targets"
 const LAYER_AREA: StringName = &"area"
 ## Tiles a hero has marked for a declared wind-up. Never cleared by previews.
 const LAYER_WINDUP: StringName = &"windup"
+const LAYER_GROUND: StringName = &"ground"
 const REACH_COLOR: Color = Color(0.60, 0.30, 1.0, 0.28)
 const PATH_COLOR: Color = Color(0.80, 0.92, 1.0, 0.75)
 const TARGET_COLOR: Color = Color(0.75, 0.92, 1.0, 0.45)
 const AREA_COLOR: Color = Color(1.0, 0.45, 0.20, 0.65)
 const WINDUP_COLOR: Color = Color(0.90, 0.12, 0.10, 0.55)
+const GROUND_COLOR: Color = Color(1.0, 0.30, 0.0, 0.75)
 ## The boss is always unit 0 (see BattleSetup).
 const BOSS_ID: int = 0
 
@@ -131,6 +133,8 @@ func debug_state() -> Dictionary:
 			"cell": [unit.pos.x, unit.pos.y],
 			"hp": unit.hp,
 			"statuses": unit.statuses.duplicate(),
+			"shield": unit.shield,
+			"trait": unit.def.trait_name,
 			"label": _presenter.label_of(unit.id),
 		})
 	var boss: UnitState = _state.unit(BOSS_ID)
@@ -157,6 +161,7 @@ func debug_state() -> Dictionary:
 		},
 		"cooldowns": boss.cooldowns.duplicate(),
 		"units": units,
+		"ground": _state.ground.keys().map(func(t: Vector2i) -> Array: return [t.x, t.y]),
 		"input_state": InputState.keys()[_input_state],
 		"preview": preview,
 		"selected_ability": String(_ability.id) if _ability != null else "",
@@ -229,6 +234,15 @@ func debug_start_party(hero_ids: Array) -> void:
 	for hero_id: String in hero_ids:
 		party.append(load("res://data/units/%s.tres" % hero_id))
 	_begin_encounter(party)
+
+
+## Test hook: jump the run to encounter `encounter_index` (0-based) with these upgrade ids
+## taken, and start it, so a scenario can stage the finale or a late build.
+func debug_jump(encounter_index: int, upgrade_ids: Array) -> void:
+	_run.index = encounter_index
+	for upgrade_id: String in upgrade_ids:
+		_run.take(load("res://data/upgrades/%s.tres" % upgrade_id))
+	_begin_encounter()
 
 
 ## Test hook: with the AI off, heroes pass their turns, so a staged position stays put.
@@ -433,15 +447,20 @@ func _show_reach() -> void:
 	_update_status()
 
 
-## Lights every tile a hero has marked, until that hero's next turn resolves or cancels it.
+## Lights every tile a hero has marked, until that hero's next turn resolves or cancels it, and
+## every tile of burning ground.
 func _show_windups() -> void:
 	var marked: Array[Vector2i] = []
 	for unit: UnitState in _state.units:
 		if unit.is_alive():
 			marked.append_array(unit.windup_tiles)
+	var burning: Array[Vector2i] = []
+	burning.assign(_state.ground.keys())
 	if _state.winner() != Team.NONE:
 		marked = []
+		burning = []
 	_board_view.show_tiles(LAYER_WINDUP, marked, WINDUP_COLOR)
+	_board_view.show_tiles(LAYER_GROUND, burning, GROUND_COLOR)
 
 
 func _any_windup() -> bool:
@@ -513,7 +532,11 @@ func _cast_summary() -> String:
 		if event.kind == BattleEvent.Kind.DAMAGE:
 			hit.append("%s -%d" % [who, event.amount])
 		elif event.kind == BattleEvent.Kind.UNIT_PUSHED:
-			pushed.append("%s pushed %d" % [who, event.amount])
+			pushed.append("%s moved %d" % [who, event.amount])
+		elif event.kind == BattleEvent.Kind.SHIELD_CHANGED and event.amount < 0:
+			hit.append("%s shield %d" % [who, event.amount])
+		elif event.kind == BattleEvent.Kind.AP_CHANGED and event.amount > 0:
+			pushed.append("+%d AP" % event.amount)
 		elif event.kind == BattleEvent.Kind.WINDUP_CANCELLED:
 			pushed.append("%s's wind-up cancelled" % who)
 	if hit.is_empty() and pushed.is_empty():
@@ -562,7 +585,8 @@ func _build_ability_buttons() -> void:
 
 func _spawn_view(unit: UnitState) -> void:
 	var view := UnitView.new()
-	view.setup(unit.id, unit.def.color, unit.def.max_hp)
+	view.setup(unit.id, unit.def.color, unit.def.max_hp, unit.def.trait_name != "")
+	view.set_shield(unit.shield)
 	_board_view.add_child(view)
 	view.position = _board_view.cell_to_world(unit.pos)
 	_presenter.register(view)

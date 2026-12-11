@@ -25,3 +25,5 @@ extends Resource
 @export var taunt_weight: float = 0.0
 ## Score for ending a move lined up on the boss with a wind-up ready to declare.
 @export var windup_weight: float = 0.0
+## Score lost for ending on a ground effect such as burning ground.
+@export var hazard_penalty: float = 1.0

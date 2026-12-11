@@ -1,13 +1,15 @@
 class_name Upgrades
 extends RefCounted
-## Turns the boss's base data plus the upgrades taken into the data a battle uses. The base
-## resources are shared and never changed: every upgraded ability and effect is a copy.
+## Turns a unit's base data plus the upgrades (or veteran traits) it has into the data a battle
+## uses. The base resources are shared and never changed: every upgraded ability and effect is a
+## copy. Order: extra effects and shape swaps first, then every add, then every multiply, then
+## clamps, so the result never depends on the order upgrades were taken.
 
 ## An ability can hold at most this many modifiers. Passives are unlimited.
 const SLOTS_PER_ABILITY: int = 2
 
 
-## A copy of `base` with every upgrade's changes applied, in the order the upgrades were taken.
+## A copy of `base` with every upgrade applied.
 static func apply(base: UnitDef, upgrades: Array[UpgradeDef]) -> UnitDef:
 	var def: UnitDef = base.duplicate()
 	var copies: Array[AbilityDef] = []
@@ -15,8 +17,16 @@ static func apply(base: UnitDef, upgrades: Array[UpgradeDef]) -> UnitDef:
 		copies.append(_copy_ability(ability))
 	def.abilities = copies
 	for upgrade: UpgradeDef in upgrades:
-		for change: StatChange in upgrade.changes:
-			_apply_change(def, change)
+		for ability: AbilityDef in def.abilities:
+			if _attaches(upgrade, ability):
+				for effect: EffectDef in upgrade.extra_effects:
+					ability.effects.append(effect.duplicate())
+				if upgrade.replace_shape:
+					ability.shape = upgrade.new_shape
+	for multiply: bool in [false, true]:
+		for upgrade: UpgradeDef in upgrades:
+			for change: StatChange in upgrade.changes:
+				_apply_change(def, change, multiply)
 	return def
 
 
@@ -37,6 +47,12 @@ static func slots_used(ability_id: StringName, owned: Array[UpgradeDef]) -> int:
 	return used
 
 
+static func _attaches(upgrade: UpgradeDef, ability: AbilityDef) -> bool:
+	if upgrade.attaches_to != &"":
+		return ability.id == upgrade.attaches_to
+	return upgrade.attaches_to_tag != &"" and ability.tags.has(upgrade.attaches_to_tag)
+
+
 static func _copy_ability(source: AbilityDef) -> AbilityDef:
 	var copy: AbilityDef = source.duplicate()
 	var effects: Array[EffectDef] = []
@@ -46,33 +62,55 @@ static func _copy_ability(source: AbilityDef) -> AbilityDef:
 	return copy
 
 
-static func _apply_change(def: UnitDef, change: StatChange) -> void:
+## Adds (first pass) or multiplies (second pass) one stat, then clamps it.
+static func _value(current: int, change: StatChange, multiply: bool) -> int:
+	if multiply:
+		return roundi(current * change.multiplier) if change.multiplier != 1.0 else current
+	return current + change.amount
+
+
+static func _apply_change(def: UnitDef, change: StatChange, multiply: bool) -> void:
 	match change.stat:
 		StatChange.Stat.BOSS_AP_PER_TURN:
-			def.ap_per_turn = maxi(0, def.ap_per_turn + change.amount)
+			def.ap_per_turn = maxi(0, _value(def.ap_per_turn, change, multiply))
 		StatChange.Stat.BOSS_MAX_HP:
-			def.max_hp = maxi(1, def.max_hp + change.amount)
+			def.max_hp = maxi(1, _value(def.max_hp, change, multiply))
+		StatChange.Stat.SHIELD_PER_TURN:
+			def.shield_per_turn = maxi(0, _value(def.shield_per_turn, change, multiply))
+		StatChange.Stat.AP_PER_KILL:
+			def.ap_per_kill = maxi(0, _value(def.ap_per_kill, change, multiply))
 		_:
 			for ability: AbilityDef in def.abilities:
 				if ability.id == change.ability_id:
-					_change_ability(ability, change)
+					_change_ability(ability, change, multiply)
 
 
-static func _change_ability(ability: AbilityDef, change: StatChange) -> void:
+static func _change_ability(ability: AbilityDef, change: StatChange, multiply: bool) -> void:
 	match change.stat:
 		StatChange.Stat.RADIUS:
-			ability.radius = maxi(0, ability.radius + change.amount)
+			ability.radius = maxi(0, _value(ability.radius, change, multiply))
 		StatChange.Stat.COOLDOWN:
-			ability.cooldown = maxi(0, ability.cooldown + change.amount)
+			ability.cooldown = maxi(0, _value(ability.cooldown, change, multiply))
 		StatChange.Stat.AP_COST:
-			ability.ap_cost = maxi(1, ability.ap_cost + change.amount)
+			ability.ap_cost = maxi(1, _value(ability.ap_cost, change, multiply))
 		StatChange.Stat.RANGE:
-			ability.cast_range = maxi(0, ability.cast_range + change.amount)
+			ability.cast_range = maxi(0, _value(ability.cast_range, change, multiply))
+		_:
+			for effect: EffectDef in ability.effects:
+				_change_effect(effect, change, multiply)
+
+
+static func _change_effect(effect: EffectDef, change: StatChange, multiply: bool) -> void:
+	match change.stat:
 		StatChange.Stat.DAMAGE:
-			for effect: EffectDef in ability.effects:
-				if effect.kind == EffectDef.Kind.DAMAGE:
-					effect.amount = maxi(0, effect.amount + change.amount)
+			if effect.kind == EffectDef.Kind.DAMAGE and effect.only_if_status == &"":
+				effect.amount = maxi(0, _value(effect.amount, change, multiply))
 		StatChange.Stat.STATUS_DURATION:
-			for effect: EffectDef in ability.effects:
-				if effect.kind == EffectDef.Kind.APPLY_STATUS:
-					effect.duration = maxi(1, effect.duration + change.amount)
+			if effect.kind in [EffectDef.Kind.APPLY_STATUS, EffectDef.Kind.SPAWN_GROUND]:
+				effect.duration = maxi(1, _value(effect.duration, change, multiply))
+		StatChange.Stat.PUSH_DISTANCE:
+			if effect.kind == EffectDef.Kind.PUSH:
+				effect.amount = _value(effect.amount, change, multiply)
+		StatChange.Stat.BLOCKED_DAMAGE:
+			if effect.kind == EffectDef.Kind.PUSH:
+				effect.blocked_damage = maxi(0, _value(effect.blocked_damage, change, multiply))

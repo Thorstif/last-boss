@@ -60,8 +60,10 @@ func _play_one(event: BattleEvent) -> void:
 			await get_tree().create_timer(HIT_SECONDS).timeout
 		BattleEvent.Kind.UNIT_PUSHED:
 			await _views[event.unit_id].move_along([_board_view.cell_to_world(event.tiles[1])])
-		BattleEvent.Kind.WINDUP_DECLARED:
+		BattleEvent.Kind.WINDUP_DECLARED, BattleEvent.Kind.WINDUP_RESOLVED:
 			await get_tree().create_timer(CAST_SECONDS).timeout
+		BattleEvent.Kind.SHIELD_CHANGED:
+			_views[event.unit_id].set_shield(event.result)
 		BattleEvent.Kind.STATUS_APPLIED:
 			_views[event.unit_id].add_status(event.ref)
 		BattleEvent.Kind.STATUS_REMOVED:

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UpgradeDef" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/upgrade_def.gd" id="1_upgrade"]
+[ext_resource type="Script" path="res://scripts/data/stat_change.gd" id="2_change"]
+[ext_resource type="Script" path="res://scripts/data/effect_def.gd" id="3_effect"]
+
+[sub_resource type="Resource" id="Resource_c0"]
+script = ExtResource("2_change")
+stat = 8
+amount = 3
+
+[resource]
+script = ExtResource("1_upgrade")
+id = &"shield_wall"
+display_name = "Shield Wall"
+description = "Shielded 3 every turn"
+changes = Array[ExtResource("2_change")]([SubResource("Resource_c0")])
+extra_effects = Array[ExtResource("3_effect")]([])

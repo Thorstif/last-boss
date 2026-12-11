@@ -58,3 +58,6 @@ func execute(state: BattleState, events: Array[BattleEvent]) -> void:
 		changed.amount = -spent
 		changed.result = unit.ap.current
 		events.append(changed)
+	for step: Vector2i in path:
+		if Combat.touch_ground(state, unit, step, events):
+			break  # one dose per walk

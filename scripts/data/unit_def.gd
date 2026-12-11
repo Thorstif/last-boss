@@ -17,3 +17,9 @@ extends Resource
 @export var abilities: Array[AbilityDef] = []
 ## How a hero chooses its actions. Null for units the player controls.
 @export var ai_profile: HeroProfile
+## Shield points restored at the start of each of this unit's turns (Shield Wall, Arcane Ward).
+@export var shield_per_turn: int = 0
+## AP refunded each time one of this unit's abilities kills (Soul Siphon).
+@export var ap_per_kill: int = 0
+## A veteran's trait, shown on its card. Empty for ordinary units.
+@export var trait_name: String = ""
