@@ -47,6 +47,18 @@ as you go.
 - [ ] **The three tuning questions are left as they are:** boss 6 AP, initiative order as in the
   unit data, 30% heal between fights. Let playtests decide. Change one knob at a time, boss AP
   first (the doc's order).
+  Simulator results from 2026-12-11, for reference. 20 whole runs per variant, same seeds,
+  random upgrade picks, AI on both sides. Nothing in data was changed.
+
+  | Variant | Runs cleared | Boss health entering fight 6 (par 37) |
+  |---|---|---|
+  | as is: 6 AP, 30% heal, Resolve from round 7 | 45% | 49 |
+  | boss 7 AP (`--boss-ap 7`) | 80% | 52 |
+  | 40% heal (`--heal 0.4`) | 60% | 56 |
+  | Resolve from round 6 | 35% | 52 |
+
+  Boss 7 AP is the strongest single change. The AI boss is a scripted bot, not a person, so
+  these say which way each knob pushes, not where it should sit.
 - [ ] **Taunt frees the boss when the Knight is out of range or sight** (from the implementation
   guide, not one of the open questions, but it changes play). `Targeting._taunted_away_from`.
 
