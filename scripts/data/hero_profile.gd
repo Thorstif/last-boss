@@ -26,4 +26,5 @@ extends Resource
 ## Score for ending a move lined up on the boss with a wind-up ready to declare.
 @export var windup_weight: float = 0.0
 ## Score lost for ending on a ground effect such as burning ground.
+## TODO(review): 1.0 for every role is a guess; see DECISIONS_TO_REVIEW.md.
 @export var hazard_penalty: float = 1.0

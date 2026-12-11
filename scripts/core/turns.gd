@@ -53,12 +53,18 @@ static func end_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 	if ending == null:
 		return
 	ending.ap.end_turn()
+	for status: StringName in ending.immune.keys():
+		ending.immune[status] -= 1
+		if ending.immune[status] <= 0:
+			ending.immune.erase(status)
 	for status: StringName in ending.statuses.keys():
 		ending.statuses[status] -= 1
 		if ending.statuses[status] <= 0:
 			ending.statuses.erase(status)
 			if status == Status.TAUNTED:
 				ending.taunter = -1
+			if Status.CONTROL.has(status):
+				ending.immune[status] = 1  # through this unit's next turn
 			var gone := BattleEvent.make(BattleEvent.Kind.STATUS_REMOVED, ending.id)
 			gone.ref = status
 			events.append(gone)

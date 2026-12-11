@@ -16,3 +16,8 @@ const CHILL_SLOW: int = 1
 const ROOTED: StringName = &"rooted"
 ## Skips its next turn and loses any wind-up.
 const STUNNED: StringName = &"stunned"
+
+## Control statuses: a unit cannot receive one of these again on its turn right after the last
+## one ends, so two Knights cannot chain Taunt and repeat stuns cannot lock a unit out.
+## TODO(review): adopted the design's proposed one-turn immunity rule; see DECISIONS_TO_REVIEW.md.
+const CONTROL: Array[StringName] = [STUNNED, ROOTED, TAUNTED]

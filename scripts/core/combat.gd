@@ -3,6 +3,12 @@ extends RefCounted
 ## Shared outcomes of hits, so abilities and statuses report damage and deaths the same way.
 
 
+## Resolve, the anti-stall rule: from round RESOLVE_ROUND every hero hit deals 1 more for each
+## round past the one before it. Stalling always loses, so the boss has to commit.
+## TODO(review): adopted the design's proposed Resolve rule as written; see DECISIONS_TO_REVIEW.md.
+const RESOLVE_ROUND: int = 7
+
+
 ## Hurts `target` (its shield soaks damage first), reports it, and reports a death if that finished it.
 static func damage(
 		target: UnitState, amount: int, source_id: int, events: Array[BattleEvent]) -> void:
@@ -31,6 +37,12 @@ static func apply_status(
 		target: UnitState, status: StringName, duration: int, source_id: int,
 		events: Array[BattleEvent]) -> void:
 	if not target.is_alive():
+		return
+	if target.immune.has(status):
+		var resisted := BattleEvent.make(BattleEvent.Kind.STATUS_RESISTED, target.id)
+		resisted.source_id = source_id
+		resisted.ref = status
+		events.append(resisted)
 		return
 	target.statuses[status] = maxi(duration, target.statuses.get(status, 0))
 	if status == Status.TAUNTED:
@@ -103,3 +115,8 @@ static func touch_ground(
 	var ground: GroundEffect = state.ground[tile]
 	apply_status(unit, ground.status, ground.duration, ground.source_id, events)
 	return true
+
+
+## The bonus damage heroes deal this round (0 before Resolve starts).
+static func resolve_bonus(state: BattleState) -> int:
+	return maxi(0, state.round_number - (RESOLVE_ROUND - 1))

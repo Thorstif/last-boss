@@ -9,6 +9,7 @@ const MAX_ROUNDS: int = 30
 
 
 ## A copy of `boss_def` that the hero brain can play.
+## TODO(review): this profile's weights are a guess at a sensible boss; see DECISIONS_TO_REVIEW.md.
 static func scripted_boss(boss_def: UnitDef) -> UnitDef:
 	var def: UnitDef = boss_def.duplicate()
 	var profile := HeroProfile.new()

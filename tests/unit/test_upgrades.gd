@@ -60,7 +60,7 @@ func test_permafrost_widens_nova_and_lengthens_chill() -> void:
 func test_the_passives_change_the_boss_itself() -> void:
 	var def := _with(["deep_reserves", "vitality"])
 	assert_eq(def.ap_per_turn, 7)
-	assert_eq(def.max_hp, 75)
+	assert_eq(def.max_hp, 65, "60 + 15 from Vitality - 10, Deep Reserves' cost")
 
 
 func test_two_upgrades_on_one_ability_stack() -> void:

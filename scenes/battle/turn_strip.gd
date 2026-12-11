@@ -4,6 +4,9 @@ extends HBoxContainer
 ## its body colour. The one acting has a white border. Display only; it takes no taps.
 
 const CHIP_SIZE: Vector2 = Vector2(52, 40)
+## How many rounds ahead the Resolve counter appears (the design: from round 5).
+## TODO(review): part of the provisional Resolve rule; see DECISIONS_TO_REVIEW.md.
+const RESOLVE_WARNING: int = 2
 
 
 ## Redraws the strip for `state`. The boss is "You"; heroes show their first letter.
@@ -18,6 +21,35 @@ func show_order(state: BattleState, boss_id: int) -> void:
 		var unit: UnitState = state.unit(order[(start + offset) % order.size()])
 		if unit.is_alive():
 			add_child(_chip(unit, unit.id == boss_id, offset == 0))
+	var warning: String = resolve_text(state)
+	if warning != "":
+		add_child(_resolve_chip(warning))
+
+
+## The Resolve counter: shown from two rounds before it starts, then how strong it is.
+static func resolve_text(state: BattleState) -> String:
+	var bonus: int = Combat.resolve_bonus(state)
+	if bonus > 0:
+		return "Resolve +%d" % bonus
+	var rounds_left: int = Combat.RESOLVE_ROUND - state.round_number
+	return "Resolve in %d" % rounds_left if rounds_left <= RESOLVE_WARNING else ""
+
+
+func _resolve_chip(text: String) -> PanelContainer:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.55, 0.10, 0.08)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(6)
+	var chip := PanelContainer.new()
+	chip.name = "Resolve"
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 20)
+	chip.add_child(label)
+	return chip
 
 
 func _chip(unit: UnitState, is_boss: bool, acting: bool) -> PanelContainer:

@@ -10,6 +10,7 @@ const TEXTS: Dictionary[StringName, String] = {
 	&"clump": "Heroes standing together are a Fireball target.",
 	&"offer": "Each spell holds 2 upgrades. Passives are unlimited.",
 	&"hero_tap": "Tap a hero to see where it can hit you next turn.",
+	&"resolve": "Resolve: from round 7 every hero hit deals +1 more each round. Finish the fight.",
 }
 
 var _path: String

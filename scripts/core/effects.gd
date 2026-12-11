@@ -16,6 +16,7 @@ static func apply(
 	var had: Dictionary[int, Dictionary] = {}
 	for unit: UnitState in state.units:
 		had[unit.id] = unit.statuses.duplicate()
+	var bonus: int = Combat.resolve_bonus(state) if caster.team == Team.HERO else 0
 	var victims: Array[UnitState] = _units_in(state, caster, tiles, false)
 	var friends: Array[UnitState] = _units_in(state, caster, tiles, true)
 	for effect: EffectDef in ability.effects:
@@ -23,7 +24,7 @@ static func apply(
 		match effect.kind:
 			EffectDef.Kind.DAMAGE:
 				for victim: UnitState in hit:
-					Combat.damage(victim, effect.amount, caster.id, events)
+					Combat.damage(victim, effect.amount + bonus, caster.id, events)
 			EffectDef.Kind.APPLY_STATUS:
 				for victim: UnitState in hit:
 					Combat.apply_status(victim, effect.status, effect.duration, caster.id, events)

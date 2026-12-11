@@ -11,6 +11,7 @@ enum Outcome { CONTINUE, RUN_WON, RUN_LOST }
 const OFFER_SIZE: int = 3
 ## Once two upgrades of a build are owned, its other upgrades are this many times as likely to be
 ## offered (the design's "1 in 3 becomes 1 in 2").
+## TODO(review): x2 and the build each upgrade belongs to were my picks; see DECISIONS_TO_REVIEW.md.
 const BUILD_WEIGHT: int = 2
 
 ## Everything random in the run derives from this.
@@ -169,7 +170,7 @@ func take(upgrade: UpgradeDef) -> void:
 	upgrades.append(upgrade)
 	for change: StatChange in upgrade.changes:
 		if change.stat == StatChange.Stat.BOSS_MAX_HP:
-			boss_hp += change.amount
+			boss_hp = maxi(1, boss_hp + change.amount)
 
 
 ## The boss's maximum health with upgrades applied (what the HUD should show).

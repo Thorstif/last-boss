@@ -26,6 +26,7 @@ const THREAT_COLOR: Color = Color(1.0, 0.75, 0.10, 0.45)
 ## Hold an ability button this long for its tooltip instead of arming it.
 const LONG_PRESS_SECONDS: float = 0.5
 ## End turn asks first when more AP than this would be lost.
+## TODO(review): asks every turn it applies, not once per run; see DECISIONS_TO_REVIEW.md.
 const WASTE_WARNING: int = 2
 const REACH_COLOR: Color = Color(0.60, 0.30, 1.0, 0.28)
 const PATH_COLOR: Color = Color(0.80, 0.92, 1.0, 0.75)
@@ -313,6 +314,12 @@ func debug_jump(encounter_index: int, upgrade_ids: Array) -> void:
 	for upgrade_id: String in upgrade_ids:
 		_run.take(load("res://data/upgrades/%s.tres" % upgrade_id))
 	_begin_encounter()
+
+
+## Test hook: jump the battle's round counter (Resolve and its counter read it).
+func debug_set_round(round_number: int) -> void:
+	_state.round_number = round_number
+	_update_status()
 
 
 ## Test hook: forget every once-only hint, so a scenario sees them fresh.
@@ -613,6 +620,8 @@ func _turn_start_hints() -> void:
 		_note_hint(&"taunted")
 	if _heroes_adjacent():
 		_note_hint(&"clump")
+	if TurnStrip.resolve_text(_state) != "":
+		_note_hint(&"resolve")
 	_note_hint(&"hero_tap")
 
 
@@ -752,6 +761,8 @@ func _info_card(hero: UnitState) -> String:
 		parts.append("%s %d" % [String(status).capitalize(), hero.statuses[status]])
 	if hero.has_windup():
 		parts.append("winding up %s" % hero.ability(hero.windup_ability).display_name)
+	for status: StringName in hero.immune:
+		parts.append("immune to %s" % String(status).capitalize())
 	return "%s. Yellow: where it can hit next turn." % ", ".join(parts)
 
 
@@ -769,6 +780,8 @@ func _cast_summary() -> String:
 			pushed.append("%s moved %d" % [who, event.amount])
 		elif event.kind == BattleEvent.Kind.SHIELD_CHANGED and event.amount < 0:
 			hit.append("%s shield %d" % [who, event.amount])
+		elif event.kind == BattleEvent.Kind.STATUS_RESISTED:
+			pushed.append("%s resists %s" % [who, String(event.ref).capitalize()])
 		elif event.kind == BattleEvent.Kind.AP_CHANGED and event.amount > 0:
 			pushed.append("+%d AP" % event.amount)
 		elif event.kind == BattleEvent.Kind.WINDUP_CANCELLED:

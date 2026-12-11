@@ -6,6 +6,7 @@ extends RefCounted
 ## later. Healing and self-only abilities do not.
 
 
+## TODO(review): counts wind-up ranges although they land a turn later; see DECISIONS_TO_REVIEW.md.
 static func tiles(state: BattleState, unit_id: int) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
 	var unit: UnitState = state.unit(unit_id)

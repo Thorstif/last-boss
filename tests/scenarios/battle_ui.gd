@@ -59,6 +59,15 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect((next.get("hint") as String).contains("carry into your next turn"), "with a once-only AP hint")
 	await ctx.step("once-only hint")
 
+	ctx.call_scene(&"debug_set_round", [5])
+	await ctx.wait_frames(2)
+	ctx.expect((ctx.state().get("turn_strip") as Array).has("Resolve in 2"), "round 5 warns of Resolve")
+	ctx.call_scene(&"debug_set_round", [8])
+	await ctx.wait_frames(2)
+	var resolve: Array = ctx.state().get("turn_strip")
+	ctx.expect(resolve.has("Resolve +2"), "round 8 shows Resolve +2 (%s)" % [resolve])
+	await ctx.step("resolve counter")
+
 
 func _idle(ctx: ScenarioContext) -> void:
 	await ctx.wait_until(
