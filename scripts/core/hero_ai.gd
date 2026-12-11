@@ -81,6 +81,9 @@ static func score(
 			total += profile.damage_weight * event.amount
 			if event.result == 0:
 				total += profile.kill_bonus
+		elif event.kind == BattleEvent.Kind.STATUS_APPLIED and event.ref == Status.TAUNTED:
+			if not before.unit(event.unit_id).statuses.has(Status.TAUNTED):
+				total += profile.taunt_weight * _exposed_allies(after, hero, after.unit(event.unit_id))
 		elif event.kind == BattleEvent.Kind.HEAL:
 			total += profile.heal_weight * event.amount
 			var patient: UnitState = before.unit(event.unit_id)
@@ -112,6 +115,15 @@ static func _screening(state: BattleState, hero: UnitState, foe: UnitState) -> f
 		return 0.0
 	var lead: int = Grid.distance(foe.pos, weakest.pos) - Grid.distance(foe.pos, hero.pos)
 	return clampf(float(lead), -3.0, 3.0)
+
+
+## 1.0 if some ally of `hero` stands in `foe`'s sight and reach (someone worth protecting), else 0.
+static func _exposed_allies(state: BattleState, hero: UnitState, foe: UnitState) -> float:
+	for ally: UnitState in state.living(hero.team):
+		if ally != hero and Grid.distance(foe.pos, ally.pos) <= _reach(foe) \
+				and Grid.has_sight(state.board, foe.pos, ally.pos):
+			return 1.0
+	return 0.0
 
 
 static func _fraction(unit: UnitState) -> float:

@@ -14,6 +14,8 @@ var ap: ActionPointPool
 var cooldowns: Dictionary[StringName, int] = {}
 ## Own turns left on each status. Absent means not afflicted.
 var statuses: Dictionary[StringName, int] = {}
+## Who taunted this unit, while it is Taunted. -1 otherwise.
+var taunter: int = -1
 
 
 func _init(
@@ -53,4 +55,5 @@ func clone() -> UnitState:
 	copy.ap = ap.clone()
 	copy.cooldowns = cooldowns.duplicate()
 	copy.statuses = statuses.duplicate()
+	copy.taunter = taunter
 	return copy

@@ -27,6 +27,8 @@ static func apply_status(
 	if not target.is_alive():
 		return
 	target.statuses[status] = maxi(duration, target.statuses.get(status, 0))
+	if status == Status.TAUNTED:
+		target.taunter = source_id
 	var applied := BattleEvent.make(BattleEvent.Kind.STATUS_APPLIED, target.id)
 	applied.source_id = source_id
 	applied.ref = status

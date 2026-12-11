@@ -5,6 +5,8 @@ extends RefCounted
 
 const BURNING: StringName = &"burning"
 const CHILLED: StringName = &"chilled"
+## Single-target abilities must target the taunter. Lasts one of the taunted unit's own turns.
+const TAUNTED: StringName = &"taunted"
 
 ## Damage Burning deals at the start of the unit's turn.
 const BURN_DAMAGE: int = 2

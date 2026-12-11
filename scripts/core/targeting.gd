@@ -17,7 +17,9 @@ static func is_valid(
 		return false
 	var occupant: UnitState = state.unit_at(target)
 	if ability.shape == AbilityDef.Shape.UNIT:
-		return occupant != null and occupant.team != caster.team
+		if occupant == null or occupant.team == caster.team:
+			return false
+		return not _taunted_away_from(state, caster, occupant)
 	if ability.shape == AbilityDef.Shape.ALLY:
 		return occupant != null and occupant.team == caster.team
 	if ability.must_be_empty:
@@ -49,3 +51,11 @@ static func area(
 	if ability.shape == AbilityDef.Shape.SELF:
 		return Grid.square(state.board, caster.pos, ability.radius)
 	return Grid.square(state.board, target, ability.radius)
+
+
+## A Taunted caster may only aim single-target abilities at whoever taunted it, while that unit lives.
+static func _taunted_away_from(state: BattleState, caster: UnitState, target: UnitState) -> bool:
+	if not caster.statuses.has(Status.TAUNTED):
+		return false
+	var taunter: UnitState = state.unit(caster.taunter)
+	return taunter != null and taunter.is_alive() and taunter != target

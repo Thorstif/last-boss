@@ -21,3 +21,5 @@ extends Resource
 @export var clump_penalty: float = 0.0
 ## Half-width of the seeded noise added to every candidate so heroes are not robotic.
 @export var noise: float = 0.3
+## Score for taunting the enemy while an ally stands where it can see and reach them.
+@export var taunt_weight: float = 0.0

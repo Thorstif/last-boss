@@ -210,3 +210,33 @@ func test_a_full_battle_against_a_passive_boss_is_always_legal_and_ends() -> voi
 					seen[unit.pos] = true
 					assert_false(state.board.blocks_move(unit.pos), "seed %d: a unit is inside a wall" % seed_value)
 		assert_eq(state.winner(), Team.HERO, "seed %d: a passive boss loses (round %d)" % [seed_value, state.round_number])
+
+
+# --- taunt -----------------------------------------------------------------------------
+
+
+func test_a_knight_taunts_to_shield_a_ranger_the_boss_can_see() -> void:
+	var state := TestBattles.from_text([
+		"B.....",
+		".K....",
+		"......",
+		"..R...",
+	])
+	var events := _play(state, 1)
+	var taunts := _of_kind(events, BattleEvent.Kind.STATUS_APPLIED)
+	var taunted: bool = false
+	for event: BattleEvent in taunts:
+		taunted = taunted or event.ref == Status.TAUNTED
+	assert_true(taunted, "the Knight taunted the boss")
+
+
+func test_a_knight_with_nobody_to_protect_does_not_waste_ap_on_taunt() -> void:
+	var state := TestBattles.from_text([
+		"B.K",
+	])
+	var events := _play(state, 1)
+	var taunts: int = 0
+	for event: BattleEvent in _of_kind(events, BattleEvent.Kind.STATUS_APPLIED):
+		if event.ref == Status.TAUNTED:
+			taunts += 1
+	assert_eq(taunts, 0, "no ally to protect, so no Taunt")

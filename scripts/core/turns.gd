@@ -49,6 +49,8 @@ static func end_turn(state: BattleState, events: Array[BattleEvent]) -> void:
 		ending.statuses[status] -= 1
 		if ending.statuses[status] <= 0:
 			ending.statuses.erase(status)
+			if status == Status.TAUNTED:
+				ending.taunter = -1
 			var gone := BattleEvent.make(BattleEvent.Kind.STATUS_REMOVED, ending.id)
 			gone.ref = status
 			events.append(gone)
