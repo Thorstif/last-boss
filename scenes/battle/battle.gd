@@ -973,7 +973,7 @@ func _quip(kind: StringName) -> String:
 
 func _spawn_view(unit: UnitState) -> void:
 	var view := UnitView.new()
-	view.setup(unit.id, unit.def.color, unit.def.max_hp, unit.def.trait_name != "", ui_icons.statuses)
+	view.setup(unit.id, unit.def.color, unit.def.max_hp, unit.def.trait_name != "", ui_icons.statuses, unit.def.id)
 	view.body.floating = unit.team == Team.BOSS
 	_board_view.add_child(view)
 	view.position = _board_view.cell_to_world(unit.pos)

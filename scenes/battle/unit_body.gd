@@ -1,12 +1,14 @@
 class_name UnitBody
 extends Node3D
-## A unit's placeholder block and how it moves in place: it hangs off this node, which sits at the
+## A unit's figure (Figure) and how it moves in place: it hangs off this node, which sits at the
 ## unit's feet, so squashes, hops, lunges and topples all pivot from the floor. It never changes
 ## where the unit is (UnitView's position); every pose ends back at rest. Underneath the poses the
-## block never quite stands still: heroes breathe, the boss hovers, and a unit low on health
-## flickers red. That idle motion moves only the block inside this node, so poses never fight it.
+## figure never quite stands still: heroes breathe, the boss hovers, and a unit low on health
+## flickers red. That idle motion moves only the figure inside this node, so poses never fight it.
+## A soft shadow stays on the floor under it through hops and hovering.
 
-const SIZE: Vector3 = Vector3(0.6, 1.0, 0.6)
+## Height of the figures (heroes; the boss's hat pokes a little higher).
+const HEIGHT: float = 1.0
 const HOP_HEIGHT: float = 0.14
 ## How far a lunge reaches toward its target (board units).
 const LUNGE_REACH: float = 0.38
@@ -20,9 +22,22 @@ const HOVER_BOB: float = 0.05
 ## Hovers instead of breathing (the boss).
 var floating: bool = false
 
-var _block: MeshInstance3D
-var _material: StandardMaterial3D
-var _color: Color = Color.WHITE
+## How far toward white the figure is flashed (hits, gathering itself), 0 to 1.
+var flash: float = 0.0:
+	set(value):
+		flash = value
+		_repaint()
+## The figure's opacity (fades out as it dies).
+var fade: float = 1.0:
+	set(value):
+		fade = value
+		_repaint()
+
+var _figure: Figure
+var _shadow: MeshInstance3D
+var _shadow_material: StandardMaterial3D
+var _tint: Color = Color.WHITE
+var _tint_amount: float = 0.0
 ## The pose animation (squash, lunge, rise): one at a time, the newest wins.
 var _pose: Tween
 var _aura: MeshInstance3D
@@ -30,22 +45,14 @@ var _aura_material: StandardMaterial3D
 var _charge_time: float = 0.0
 var _idle_time: float = 0.0
 var _low: bool = false
-## The colour it rests at: its own, or tinted by a status (Chilled).
-var _base: Color = Color.WHITE
 
 
-func setup(color: Color) -> void:
-	_color = color
-	_base = color
-	_material = StandardMaterial3D.new()
-	_material.albedo_color = color
-	var mesh := BoxMesh.new()
-	mesh.size = SIZE
-	_block = MeshInstance3D.new()
-	_block.mesh = mesh
-	_block.material_override = _material
-	_block.position.y = SIZE.y * 0.5
-	add_child(_block)
+## `kind` picks the figure (`UnitDef.id`); `color` is the unit's team colour.
+func setup(color: Color, kind: StringName = &"") -> void:
+	_shadow = _make_shadow()
+	add_child(_shadow)
+	_figure = Figure.build(kind, color)
+	add_child(_figure)
 	_aura = _make_aura()
 	add_child(_aura)
 
@@ -55,20 +62,23 @@ func set_phase(phase: float) -> void:
 	_idle_time = phase
 
 
-## Tints the block toward `tint` by `amount` (0 for its own colour): Chilled turns it icy.
+## Tints the figure toward `tint` by `amount` (0 for its own colours): Chilled turns it icy.
 func set_tint(tint: Color, amount: float) -> void:
-	_color = _base.lerp(tint, amount)
-	if _pose == null or not _pose.is_running():
-		_material.albedo_color = Color(_color, _material.albedo_color.a)
+	_tint = tint
+	_tint_amount = amount
+	_repaint()
 
 
-## Low on health: the block pulses red until healed.
+## Low on health: the figure pulses red until healed.
 func set_low(on: bool) -> void:
 	_low = on
-	_material.emission_enabled = on
-	if on:
-		_material.emission = LOW_COLOR
-		_material.emission_energy_multiplier = 0.0
+	if not on:
+		_figure.warn(0.0)
+
+
+## The figure's parts, for tests.
+func figure() -> Figure:
+	return _figure
 
 
 ## Height of a hop `t` of the way (0 to 1) through a step.
@@ -83,8 +93,9 @@ func rest() -> void:
 	position = Vector3.ZERO
 	rotation = Vector3.ZERO
 	scale = Vector3.ONE
-	_material.albedo_color = _color
-	_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	_figure.set_transparent(false)
+	flash = 0.0
+	fade = 1.0
 
 
 ## Lands or is slammed: squashes to `pose` and springs back over `seconds`.
@@ -99,11 +110,11 @@ func squash(pose: Vector3, seconds: float) -> void:
 func anticipate(speed: float = 1.0) -> void:
 	_new_pose(speed)
 	_pose.tween_property(self, "position:y", 0.16, 0.12).set_ease(Tween.EASE_OUT)
-	_pose.parallel().tween_property(_material, "albedo_color", _color.lerp(Color.WHITE, 0.45), 0.12)
+	_pose.parallel().tween_property(self, "flash", 0.45, 0.12)
 	await _pose.finished
 	_new_pose(speed)
 	_pose.tween_property(self, "position:y", 0.0, 0.16).set_ease(Tween.EASE_IN)
-	_pose.parallel().tween_property(_material, "albedo_color", _color, 0.2)
+	_pose.parallel().tween_property(self, "flash", 0.0, 0.2)
 
 
 ## Lunges toward `target` (a world position); returns at the moment of contact, then steps back.
@@ -135,11 +146,11 @@ func appear(speed: float = 1.0) -> void:
 ## Struck: flashes white and squashes, holds for `hold` seconds (hit-stop), then springs back.
 func impact(hold: float = 0.0, speed: float = 1.0) -> void:
 	_new_pose(speed)
-	_material.albedo_color = Color.WHITE
+	flash = 1.0
 	scale = Vector3(1.22, 0.78, 1.22)
 	if hold > 0.0:
 		_pose.tween_interval(hold)
-	_pose.tween_property(_material, "albedo_color", _color, 0.14)
+	_pose.tween_property(self, "flash", 0.0, 0.14)
 	_pose.parallel().tween_property(self, "scale", Vector3.ONE, 0.2) \
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
@@ -156,11 +167,11 @@ func sidestep(speed: float = 1.0) -> void:
 ## direction it falls (1 or -1).
 func topple(seconds: float, side: float) -> void:
 	_new_pose(1.0)
-	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_figure.set_transparent(true)
 	_pose.tween_property(self, "rotation:z", side * deg_to_rad(88.0), seconds * 0.55) \
 		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	_pose.tween_property(self, "position:y", -0.35, seconds * 0.45)
-	_pose.parallel().tween_property(_material, "albedo_color:a", 0.0, seconds * 0.45)
+	_pose.parallel().tween_property(self, "fade", 0.0, seconds * 0.45)
 	await _pose.finished
 
 
@@ -177,14 +188,18 @@ func charging() -> bool:
 func _process(delta: float) -> void:
 	_idle_time += delta
 	if floating:
-		_block.scale = Vector3.ONE
-		_block.position.y = SIZE.y * 0.5 + HOVER + HOVER_BOB * sin(_idle_time * 2.1)
+		_figure.scale = Vector3.ONE
+		_figure.position.y = HOVER + HOVER_BOB * sin(_idle_time * 2.1)
 	else:
-		var breath: float = 1.0 + BREATH * sin(_idle_time * 2.6)
-		_block.scale = Vector3(1.0, breath, 1.0)
-		_block.position.y = SIZE.y * 0.5 * breath  # the feet stay on the floor
+		_figure.scale = Vector3(1.0, 1.0 + BREATH * sin(_idle_time * 2.6), 1.0)  # feet stay put
+		_figure.position.y = 0.0
+	# The shadow stays on the floor and shrinks the higher the figure rises.
+	var lift: float = maxf(position.y + _figure.position.y, 0.0)
+	_shadow.position.y = 0.004 - position.y
+	_shadow.scale = Vector3.ONE * clampf(1.0 - lift * 0.9, 0.55, 1.0)
+	_shadow.visible = rotation.z == 0.0
 	if _low:
-		_material.emission_energy_multiplier = 0.55 * (0.5 + 0.5 * sin(_idle_time * TAU * 1.3))
+		_figure.warn(0.55 * (0.5 + 0.5 * sin(_idle_time * TAU * 1.3)))
 	if _aura.visible:
 		_charge_time += delta
 		var pulse: float = 0.5 + 0.5 * sin(_charge_time * TAU * 1.4)
@@ -198,6 +213,38 @@ func _new_pose(speed: float) -> void:
 		_pose.kill()
 	_pose = create_tween()
 	_pose.set_speed_scale(speed)
+
+
+func _repaint() -> void:
+	if _figure != null:
+		_figure.paint(_tint, _tint_amount, flash, fade)
+	if _shadow_material != null:
+		_shadow_material.albedo_color.a = fade
+
+
+## A soft dark disc on the floor, fading out to its rim.
+func _make_shadow() -> MeshInstance3D:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0.0, 0.0, 0.0, 0.55))
+	gradient.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(0.5, 0.0)
+	texture.width = 64
+	texture.height = 64
+	_shadow_material = StandardMaterial3D.new()
+	_shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shadow_material.albedo_texture = texture
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(0.86, 0.86)
+	quad.material = _shadow_material
+	var shadow := MeshInstance3D.new()
+	shadow.mesh = quad
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return shadow
 
 
 func _make_aura() -> MeshInstance3D:

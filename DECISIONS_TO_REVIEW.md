@@ -203,6 +203,23 @@ as you go.
   - They are only drawn: they don't block movement or sight.
   - Judge them in `tests/scenarios/trophies.gd`'s screenshots (fight 3 with a pile, a hero's
     threat shown, and a Fireball aimed). To remove them, revert this commit.
+- [ ] **Stand-in art until KayKit arrives (my look; swap freely).** No art was downloaded:
+  everything below is built from primitive shapes in code.
+  - Units are tabletop miniatures on round bases (`scenes/battle/figure.gd`). Knight: helmet
+    with a crest, sword and shield. Ranger: hood, bow and quiver. Cleric: robe, belt, halo and
+    sun staff. Archmage: robe, beard, pointed hat and a glowing staff.
+  - Each figure keeps its team colour, so it still matches its turn-strip chip. Every figure
+    faces the camera, and each one has a soft shadow that stays on the floor when it hops or
+    hovers.
+  - The board (`board_view.gd`): thin slabs over a dark bed, so the grout shows the grid both
+    ways. A few slabs are a shade off. Walls have a lighter cap, and the pillars are round
+    columns. The board's layout and sizes are unchanged.
+  - The lair (`lair_dressing.gd`) has six wall torches that flicker and a stone arch over the
+    doors. Their light is faked with glows, not real lights, to stay cheap on phones. Nothing
+    stands on a tile you can walk on.
+  - The light is a little more directional: ambient 0.55 instead of 0.7, sun 1.15 and warm.
+  - When real art arrives, `Figure.build` and `BoardView._make_library` are the two places to
+    swap.
 
 ## Web and build size
 

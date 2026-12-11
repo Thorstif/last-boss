@@ -175,6 +175,7 @@ func summary_text() -> String:
 func show_pick(offer: Array[UpgradeDef], base: UnitDef, owned: Array[UpgradeDef], heading: String) -> void:
 	_pick.show_offer(offer, base, owned, heading, _icons)
 	_action_bar.visible = false
+	subtitle.hide_now()  # the quip is on the heading; a line left under the dim is just noise
 
 
 func hide_pick() -> void:

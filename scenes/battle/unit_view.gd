@@ -1,8 +1,8 @@
 class_name UnitView
 extends Node3D
-## A unit on the board: a placeholder block with a health bar and a status label above it. It only
+## A unit on the board: a figure (by `kind`, the UnitDef id) with a health bar and a status label above it. It only
 ## draws and animates; where the unit really is lives in the BattleState. The origin sits on
-## the floor under the unit. The block itself is `body` (UnitBody), which poses in place: hops,
+## the floor under the unit. The figure itself is `body` (UnitBody), which poses in place: hops,
 ## lunges, squashes, topples. Presenters call it directly for those, and `bar` (HealthBar) for
 ## the aiming preview. Statuses and shields also show on the board itself (StatusFx).
 
@@ -31,7 +31,7 @@ const STATUS_SHORT: Dictionary[StringName, String] = {&"burning": "Burn", &"chil
 
 ## Which unit this draws.
 var unit_id: int = -1
-## The block, posing in place.
+## The figure, posing in place.
 var body: UnitBody
 ## The health bar, with the aiming preview.
 var bar: HealthBar
@@ -48,31 +48,34 @@ var _veteran: bool = false
 var _status_icons: Dictionary[StringName, Texture2D] = {}
 var _icon_row: Node3D
 var _tween: Tween
+## How much higher than usual the bar, label and icons sit, over a tall figure.
+var _lift: float = 0.0
 
 
 func setup(
 		id: int, color: Color, max_hp: int, veteran: bool = false,
-		status_icons: Dictionary[StringName, Texture2D] = {}) -> void:
+		status_icons: Dictionary[StringName, Texture2D] = {}, kind: StringName = &"") -> void:
 	unit_id = id
 	_status_icons = status_icons
 	_max_hp = max_hp
 	_hp = max_hp
 	body = UnitBody.new()
 	add_child(body)
-	body.setup(color)
+	body.setup(color, kind)
+	_lift = maxf(body.figure().top - 1.0, 0.0)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
 	_label.pixel_size = 0.01
 	_label.font_size = 30
 	_label.outline_size = 8
-	_label.position.y = LABEL_HEIGHT
+	_label.position.y = LABEL_HEIGHT + _lift
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM  # extra lines grow up, off the bar
 	if veteran:
 		_label.modulate = VETERAN_COLOR
 	add_child(_label)
 	bar = HealthBar.new()
-	bar.position.y = BAR_HEIGHT
+	bar.position.y = BAR_HEIGHT + _lift
 	add_child(bar)
 	bar.setup(max_hp)
 	bar.preview_changed.connect(_refresh_label)
@@ -81,7 +84,7 @@ func setup(
 	_status_fx = StatusFx.new()
 	add_child(_status_fx)
 	_icon_row = Node3D.new()
-	_icon_row.position.y = ICON_HEIGHT
+	_icon_row.position.y = ICON_HEIGHT + _lift
 	add_child(_icon_row)
 	_refresh_label()
 
@@ -167,7 +170,7 @@ func pop_text(text: String, color: Color, size: int = 44) -> void:
 	pop.outline_size = 10
 	pop.text = text
 	pop.modulate = color
-	var base: float = POP_HEIGHT + POP_STACK * _pops_alive
+	var base: float = POP_HEIGHT + _lift + POP_STACK * _pops_alive
 	pop.position = Vector3(0.12 * (_pops_alive % 2), base, 0.0)
 	pop.scale = Vector3.ONE * 1.6
 	_pops_alive += 1

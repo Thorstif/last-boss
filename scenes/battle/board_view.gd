@@ -1,6 +1,6 @@
 class_name BoardView
 extends Node3D
-## Draws a BoardDef as a GridMap of placeholder tiles and owns the ONE conversion between
+## Draws a BoardDef as a GridMap of stand-in stone pieces and owns the ONE conversion between
 ## grid cells and world space. Nothing else may do that maths. Pure view: it never changes
 ## the board, it only renders it. The walls are part of the board (the design's lair has
 ## them inside the 9 x 11 grid), so there is nothing drawn outside it.
@@ -12,7 +12,7 @@ extends Node3D
 ## Layer 0 (cell y = 0) holds floor slabs, with the top face at world y = 0.
 ## Layer 1 (cell y = 1) holds the tall pieces (walls, pillars) standing on that floor.
 
-enum Item { FLOOR_A, FLOOR_B, THRONE, DOOR, WALL, PILLAR, CURB }
+enum Item { FLOOR_A, FLOOR_B, THRONE, DOOR, WALL, PILLAR, CURB, FLOOR_A_WORN, FLOOR_B_WORN }
 ## How a highlight layer fills its tiles. Layers that mean danger differ by pattern as well as
 ## colour, so they stay apart for colour-blind players: wind-ups are striped, burning ground is
 ## dotted, a hero's threat range is outlined.
@@ -24,7 +24,18 @@ const WALL_HEIGHT: float = 1.2
 const CURB_HEIGHT: float = 0.25
 const PILLAR_HEIGHT: float = 0.8
 const PILLAR_WIDTH: float = 0.7
-const SLAB_HEIGHT: float = 0.2
+## Thin, over a dark bed, so the gaps between slabs show in both directions from the tilted camera.
+const SLAB_HEIGHT: float = 0.04
+const BED_DEPTH: float = 0.08
+const BED_COLOR: Color = Color(0.08, 0.075, 0.1)
+## Floor slabs are a little smaller than their cell: the dark gaps read as grout and make
+## tiles easy to count.
+const SLAB_SIZE: float = 0.94
+## The lighter band on top of walls and curbs, so their edges stand out from the floor.
+const CAP_HEIGHT: float = 0.07
+const STONE: Color = Color(0.62, 0.55, 0.48)
+const WALL_COLOR: Color = Color(0.13, 0.13, 0.17)
+const WALL_CAP: Color = Color(0.21, 0.2, 0.26)
 const HIGHLIGHT_SIZE: float = 0.92
 const HIGHLIGHT_LIFT: float = 0.01
 ## Side of the generated pattern textures, in pixels.
@@ -35,6 +46,8 @@ var _layers: Dictionary[StringName, MultiMeshInstance3D] = {}
 ## Layers that throb (danger that is about to go off), and the clock driving them.
 var _pulsing: Array[StringName] = []
 var _pulse_time: float = 0.0
+## Torches and the door arch.
+var _dressing: LairDressing
 
 @onready var _grid: GridMap = %Grid
 
@@ -53,6 +66,16 @@ func show_board(board: BoardDef) -> void:
 			var tall: int = _tall_item(board, cell)
 			if tall >= 0:
 				_grid.set_cell_item(Vector3i(x, 1, _row(y)), tall)
+	if _dressing == null:
+		_dressing = LairDressing.new()
+		_dressing.name = "Dressing"
+		add_child(_dressing)
+	_dressing.dress(board, cell_to_world)
+
+
+## How many torches light the room. For traces.
+func torch_count() -> int:
+	return _dressing.torch_count() if _dressing != null else 0
 
 
 ## Centre of a cell on the floor, in world space.
@@ -157,7 +180,11 @@ func _floor_item(board: BoardDef, cell: Vector2i) -> int:
 		return Item.THRONE
 	if board.doors.has(cell):
 		return Item.DOOR
-	return Item.FLOOR_A if (cell.x + cell.y) % 2 == 0 else Item.FLOOR_B
+	# Some slabs are a shade off, in a fixed scatter, so the floor is not a perfect checkerboard.
+	var worn: bool = (cell.x * 7 + cell.y * 13) % 5 == 0
+	if (cell.x + cell.y) % 2 == 0:
+		return Item.FLOOR_A_WORN if worn else Item.FLOOR_A
+	return Item.FLOOR_B_WORN if worn else Item.FLOOR_B
 
 
 ## The tall piece on a cell, or -1 for none.
@@ -174,40 +201,87 @@ func _make_library() -> MeshLibrary:
 	var library := MeshLibrary.new()
 	_add_slab(library, Item.FLOOR_A, "floor_a", Color(0.36, 0.34, 0.40))
 	_add_slab(library, Item.FLOOR_B, "floor_b", Color(0.30, 0.28, 0.34))
+	_add_slab(library, Item.FLOOR_A_WORN, "floor_a_worn", Color(0.39, 0.36, 0.41))
+	_add_slab(library, Item.FLOOR_B_WORN, "floor_b_worn", Color(0.27, 0.26, 0.32))
 	_add_slab(library, Item.THRONE, "throne", Color(0.85, 0.68, 0.20))
 	_add_slab(library, Item.DOOR, "door", Color(0.50, 0.30, 0.16))
-	_add_tall(library, Item.WALL, "wall", Vector3(1.0, WALL_HEIGHT, 1.0), Color(0.20, 0.20, 0.26))
-	_add_tall(library, Item.CURB, "curb", Vector3(1.0, CURB_HEIGHT, 1.0), Color(0.20, 0.20, 0.26))
-	_add_tall(
-		library, Item.PILLAR, "pillar",
-		Vector3(PILLAR_WIDTH, PILLAR_HEIGHT, PILLAR_WIDTH), Color(0.62, 0.55, 0.48)
-	)
+	_add_capped(library, Item.WALL, "wall", WALL_HEIGHT)
+	_add_capped(library, Item.CURB, "curb", CURB_HEIGHT)
+	_add_pillar(library)
 	return library
 
 
 func _add_slab(library: MeshLibrary, id: int, item_name: String, color: Color) -> void:
 	# Cell y = 0 has its origin at world y = 0, so lower the slab until its top face is at 0.
-	_add_item(library, id, item_name, Vector3(1.0, SLAB_HEIGHT, 1.0), color, -SLAB_HEIGHT * 0.5)
+	var mesh: ArrayMesh = stack([
+		[_box(Vector3(SLAB_SIZE, SLAB_HEIGHT, SLAB_SIZE)), Vector3(0.0, -SLAB_HEIGHT * 0.5, 0.0), color],
+		[_box(Vector3(1.0, BED_DEPTH, 1.0)), Vector3(0.0, -SLAB_HEIGHT - BED_DEPTH * 0.5, 0.0), BED_COLOR],
+	])
+	_add_item(library, id, item_name, mesh)
 
 
-func _add_tall(
-		library: MeshLibrary, id: int, item_name: String, size: Vector3, color: Color) -> void:
-	# Cell y = 1 has its origin at world y = 1, so drop the box until its base is at y = 0.
-	_add_item(library, id, item_name, size, color, size.y * 0.5 - 1.0)
+## A wall block with a lighter cap. Cell y = 1 has its origin at world y = 1, so everything on
+## layer 1 is dropped by 1 to stand on the floor.
+func _add_capped(library: MeshLibrary, id: int, item_name: String, height: float) -> void:
+	var body: float = height - CAP_HEIGHT
+	var mesh: ArrayMesh = stack([
+		[_box(Vector3(1.0, body, 1.0)), Vector3(0.0, body * 0.5 - 1.0, 0.0), WALL_COLOR],
+		[_box(Vector3(1.0, CAP_HEIGHT, 1.0)), Vector3(0.0, height - CAP_HEIGHT * 0.5 - 1.0, 0.0), WALL_CAP],
+	])
+	_add_item(library, id, item_name, mesh)
 
 
-func _add_item(
-		library: MeshLibrary, id: int, item_name: String,
-		size: Vector3, color: Color, y_offset: float) -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.material = material
+## A stone column: square plinth, round shaft, a round cap, PILLAR_HEIGHT tall in all.
+func _add_pillar(library: MeshLibrary) -> void:
+	var plinth: float = 0.14
+	var cap: float = 0.08
+	var shaft_height: float = PILLAR_HEIGHT - plinth - cap
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = PILLAR_WIDTH * 0.36
+	shaft.bottom_radius = PILLAR_WIDTH * 0.4
+	shaft.height = shaft_height
+	shaft.radial_segments = 16
+	var top := CylinderMesh.new()
+	top.top_radius = PILLAR_WIDTH * 0.43
+	top.bottom_radius = PILLAR_WIDTH * 0.43
+	top.height = cap
+	top.radial_segments = 16
+	var mesh: ArrayMesh = stack([
+		[_box(Vector3(PILLAR_WIDTH, plinth, PILLAR_WIDTH)), Vector3(0.0, plinth * 0.5 - 1.0, 0.0), STONE.darkened(0.2)],
+		[shaft, Vector3(0.0, plinth + shaft_height * 0.5 - 1.0, 0.0), STONE],
+		[top, Vector3(0.0, PILLAR_HEIGHT - cap * 0.5 - 1.0, 0.0), STONE.lightened(0.12)],
+	])
+	_add_item(library, Item.PILLAR, "pillar", mesh)
+
+
+func _add_item(library: MeshLibrary, id: int, item_name: String, mesh: Mesh) -> void:
 	library.create_item(id)
 	library.set_item_name(id, item_name)
 	library.set_item_mesh(id, mesh)
-	library.set_item_mesh_transform(id, Transform3D(Basis.IDENTITY, Vector3(0.0, y_offset, 0.0)))
+
+
+func _box(size: Vector3) -> BoxMesh:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return mesh
+
+
+## One mesh from several primitive pieces, each `[PrimitiveMesh, offset: Vector3, colour]`,
+## one surface (and material) per piece.
+static func stack(pieces: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for piece: Array in pieces:
+		var arrays: Array = (piece[0] as PrimitiveMesh).get_mesh_arrays()
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var offset: Vector3 = piece[1]
+		for index: int in vertices.size():
+			vertices[index] += offset
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = piece[2]
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	return mesh
 
 
 ## Board row <-> GridMap row. Its own inverse.
