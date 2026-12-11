@@ -227,7 +227,7 @@ func _refresh_icons() -> void:
 ## One layer of the health bar: a camera-facing strip whose left edge stays put as it shrinks.
 func _bar_sprite(color: Color, priority: int) -> Sprite3D:
 	if _bar_texture == null:
-		var image := Image.create(BAR_SIZE.x, BAR_SIZE.y, false, Image.FORMAT_RGBA8)
+		var image := Image.create_empty(BAR_SIZE.x, BAR_SIZE.y, false, Image.FORMAT_RGBA8)
 		image.fill(Color.WHITE)
 		_bar_texture = ImageTexture.create_from_image(image)
 	var bar := Sprite3D.new()

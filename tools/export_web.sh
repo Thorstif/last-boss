@@ -21,6 +21,16 @@ stamp="$hash $(date -u +%Y-%m-%d)"
 printf '{"version": "%s"}\n' "$stamp" > "$ROOT/build_info.json"
 trap 'rm -f "$ROOT/build_info.json"' EXIT
 
+# The preset exports with the trimmed engine in build/templates/ (tools/build_web_template.py).
+# Without it (a fresh checkout), export once with Godot's official template instead.
+template="build/templates/web_release_trimmed.zip"
+if [[ ! -f "$template" ]]; then
+  echo "export: no $template, using the official (larger) template. See tools/build_web_template.py."
+  cp export_presets.cfg "$ROOT/.export_presets.cfg.bak"
+  trap 'rm -f "$ROOT/build_info.json"; mv -f "$ROOT/.export_presets.cfg.bak" "$ROOT/export_presets.cfg"' EXIT
+  sed -i 's|^custom_template/release=.*|custom_template/release=""|' export_presets.cfg
+fi
+
 out="$("$GODOT" --headless --path "$ROOT" --export-release "Web" build/web/index.html 2>&1)"
 code=$?
 echo "$out" | tail -20

@@ -99,15 +99,25 @@ as you go.
   or Netlify). The download is then about 10.3 MB instead of 39.7 MB, inside the 20 MB target.
   For phone tests on your own network, keep using `python tools/serve_https.py`. The repo has no
   git remote yet, so I set up no deploy workflow.
-- [ ] **No custom engine template for now.** It needs Emscripten and SCons (new dependencies),
-  and with compression the build already meets the target. Revisit before an itch.io release,
-  because itch.io does not compress:
-  - English-only text server
-  - no 2D, no physics, no advanced controls
-  - unused modules off
-  - link-time optimisation
+- [ ] **Web export uses a trimmed engine** (you approved building it). It is 18.4 MB raw and
+  5.4 MB gzipped, against 39.5 MB and 10.1 MB for the stock engine. Built by
+  `tools/build_web_template.py` into the git-ignored `build/templates/`. What it leaves out:
+  - advanced GUI controls
+  - 2D physics and the 3D physics engine
+  - navigation and XR
+  - deprecated APIs
+  - every module except GDScript, GridMap, the fallback text server, FreeType, SVG and WebP
 
-  The game uses none of the features these remove.
+  Two things to know:
+  - **The 3D physics server stays in.** Godot 4.7.2's GridMap does not compile without it, so the
+    browser console shows a harmless "dummy PhysicsServer3D" warning. Setting
+    `physics/3d/physics_engine` to Dummy in project.godot would silence it; I did not change
+    project.godot.
+  - **It found a bug.** `Image.create` is deprecated, so the trimmed engine rejected it; fixed to
+    `Image.create_empty`. Future code that uses a removed feature fails only in the web build,
+    so test the export in a browser after using a new engine feature.
+
+  A fresh checkout without the template exports with the stock engine.
 - [ ] **PWA settings.** On, locked to portrait, with cross-origin isolation headers off (threads
   are off). The service worker could not be tested in the in-app browser. Check that an iPhone
   picks up a new build: the build stamp is on the title screen and in the battle's corner.

@@ -196,7 +196,7 @@ func _row(y: int) -> int:
 
 ## A white texture whose alpha draws the pattern; the layer's colour tints it.
 static func pattern_texture(pattern: Pattern) -> ImageTexture:
-	var image := Image.create(PATTERN_SIZE, PATTERN_SIZE, false, Image.FORMAT_RGBA8)
+	var image := Image.create_empty(PATTERN_SIZE, PATTERN_SIZE, false, Image.FORMAT_RGBA8)
 	var edge: int = 6
 	for y: int in PATTERN_SIZE:
 		for x: int in PATTERN_SIZE:

@@ -52,10 +52,10 @@ Godot's export and butler both run headless, so nothing else changes.
 
 ## Things to know
 
-- **Download size:** the engine file is about 40 MB uncompressed and 10 MB zipped. I have not
-  checked whether itch.io's CDN compresses it in transit; open the browser's network tab on the
-  live page to see. A trimmed engine build (see DECISIONS_TO_REVIEW.md) would cut it to an
-  estimated 4–5 MB compressed.
+- **Download size:** the export uses a trimmed engine (`tools/build_web_template.py`): about 18 MB
+  uncompressed and 5.4 MB gzipped, against 40 MB and 10 MB for Godot's stock engine. I have not
+  checked whether itch.io compresses it in transit; open the browser's network tab on the live
+  page to see.
 - **Saves:** the save (`user://run.json`) lives in the browser's storage for the itch.io game
   domain, so it survives reloads and new uploads on the same page.
 - **The PWA service worker** registers inside itch.io's frame and caches the game. Each upload
