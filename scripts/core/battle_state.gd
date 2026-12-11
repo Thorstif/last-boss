@@ -86,6 +86,18 @@ func _cells_where(unit: UnitState, enemies: bool) -> Dictionary:
 	return cells
 
 
+## One number for the whole position: each unit's id, tile, health, shield and AP, in id order,
+## plus the round. Two states that differ in any of those differ here (golden replays).
+func checksum() -> int:
+	var ordered: Array[UnitState] = units.duplicate()
+	ordered.sort_custom(func(a: UnitState, b: UnitState) -> bool: return a.id < b.id)
+	var sum: int = round_number
+	for unit: UnitState in ordered:
+		for value: int in [unit.id, unit.pos.x, unit.pos.y, unit.hp, unit.shield, unit.ap.current]:
+			sum = (sum * 1_000_003 + value) % 2_147_483_647
+	return sum
+
+
 func clone() -> BattleState:
 	var copy := BattleState.new()
 	copy.board = board

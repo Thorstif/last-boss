@@ -61,6 +61,8 @@ func run(ctx: ScenarioContext) -> void:
 			var log: Dictionary = won.get("log")
 			ctx.expect_eq((log.get("encounters") as Array).size(), 6, "the log holds all six fights")
 			ctx.expect_eq((log.get("offers") as Array).size(), 5, "and the five picks")
+			var record: Dictionary = log.get("last_battle", {})
+			ctx.expect((record.get("commands", []) as Array).size() > 0, "and the last fight's replay record")
 			if buttons.has("CopyLogButton"):
 				var copy: Array = buttons["CopyLogButton"]["center"]
 				await ctx.tap(Vector2(copy[0], copy[1]))

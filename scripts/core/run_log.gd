@@ -10,6 +10,8 @@ var run_seed: int = 0
 var encounters: Array[Dictionary] = []
 var offers: Array[Dictionary] = []
 var outcome: String = ""
+## BattleRecord.to_dict() of the latest finished fight, so a tester's bug replays here.
+var last_battle: Dictionary = {}
 
 ## Wind-ups resolved but not yet seen to hit, by unit id.
 var _resolving: Dictionary[int, bool] = {}
@@ -103,7 +105,7 @@ func deadliest_class() -> String:
 func to_dict() -> Dictionary:
 	return {
 		"version": version, "seed": run_seed, "encounters": encounters, "offers": offers,
-		"outcome": outcome,
+		"outcome": outcome, "last_battle": last_battle,
 	}
 
 
@@ -116,6 +118,8 @@ static func from_dict(data: Dictionary) -> RunLog:
 		if offer is Dictionary:
 			log.offers.append(offer)
 	log.outcome = str(data.get("outcome", ""))
+	var battle: Variant = data.get("last_battle", {})
+	log.last_battle = battle if battle is Dictionary else {}
 	return log
 
 

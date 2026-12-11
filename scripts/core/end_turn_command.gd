@@ -9,6 +9,10 @@ static func create(ender_id: int) -> EndTurnCommand:
 	return command
 
 
+func to_dict() -> Dictionary:
+	return {"kind": "end_turn", "unit": unit_id}
+
+
 func illegal_reason(state: BattleState) -> String:
 	var unit: UnitState = state.unit(unit_id)
 	if unit == null or not unit.is_alive():

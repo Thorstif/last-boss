@@ -87,6 +87,8 @@ var _hold_token: int = 0
 var _tooltip: String = ""
 var _swallow_press: bool = false
 var _log: RunLog
+## The run as it stood when this fight began: the setup half of its BattleRecord.
+var _setup: Dictionary = {}
 ## True while the events being played include the heroes' turns (after End turn).
 var _hero_turns_playing: bool = false
 var _summary: RunSummary
@@ -153,6 +155,7 @@ func _begin_encounter(party_override: Array[UnitDef] = []) -> void:
 	_ability = null
 	_preview_path = []
 	_encounter_number = _run.index + 1
+	_setup = _run.to_dict()
 	_state = _run.new_battle(board, boss_def, party_override)
 	_ai_rng = _run.stream("ai")
 	var opening: Array[BattleEvent] = Rules.begin(_state)
@@ -577,6 +580,7 @@ func _on_presenter_finished() -> void:
 	if _state.winner() != Team.NONE:
 		_over = true
 		_log.end_encounter(_state)
+		_log.last_battle = BattleRecord.capture(_log.version, _setup, _state).to_dict()
 		_outcome = _run.record_result(_state)
 		_last_taken = null
 		if _outcome == Run.Outcome.CONTINUE:

@@ -15,6 +15,10 @@ static func create(caster_id: int, ability: StringName, target_tile: Vector2i) -
 	return command
 
 
+func to_dict() -> Dictionary:
+	return {"kind": "windup", "unit": unit_id, "ability": String(ability_id), "target": [target.x, target.y]}
+
+
 func illegal_reason(state: BattleState) -> String:
 	var unit: UnitState = state.unit(unit_id)
 	if unit == null or not unit.is_alive():

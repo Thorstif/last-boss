@@ -13,6 +13,13 @@ static func create(mover_id: int, steps: Array[Vector2i]) -> MoveCommand:
 	return command
 
 
+func to_dict() -> Dictionary:
+	var steps: Array = []
+	for step: Vector2i in path:
+		steps.append([step.x, step.y])
+	return {"kind": "move", "unit": unit_id, "path": steps}
+
+
 func illegal_reason(state: BattleState) -> String:
 	var unit: UnitState = state.unit(unit_id)
 	if unit == null or not unit.is_alive():

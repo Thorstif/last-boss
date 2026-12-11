@@ -23,6 +23,8 @@ Run these yourself; never ask the human to press Play to check something you cou
 | Smoke: load every scene | `tools/scenario.sh smoke_all_scenes` | After any `.tscn`/`.tres` edit, and before saying "done" |
 | Visual scenario with screenshots | `tools/scenario.sh <name>` | For UI, camera, layout or flow changes |
 | Web build | `tools/export_web.sh` | Before declaring a milestone done |
+| Balance simulator (AI plays both sides) | `godot --headless -s tools/sim.gd -- --battles 40` or `-- --runs 100` | Comparing a balance change |
+| Golden replay refresh | `godot --headless -s tools/make_golden.gd` | Only when a rules change moves `test_replay`'s checksum on purpose |
 | Drive a running game | `godot --path . -- --dev-bridge` then `python3 tools/bridge.py <op> ...` | Interactive debugging |
 
 `tools/scenario.sh` writes traces to `.test_traces/<scenario>/`. Read `summary.md` first, then open the PNG of any failed step with your image viewer. **Look at the screenshots** for anything visual. A passing scenario with a wrong-looking screenshot is a failure.
