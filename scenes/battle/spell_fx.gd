@@ -16,6 +16,8 @@ const HEAL: Color = Color(0.55, 1.0, 0.6)
 const ARROW_COLOR: Color = Color(1.0, 0.95, 0.82)
 const TAUNT_COLOR: Color = Color(1.0, 0.36, 0.3)
 const DUST: Color = Color(0.75, 0.7, 0.62)
+const REFUSED: Color = Color(1.0, 0.3, 0.28)
+const GOLD: Color = Color(1.0, 0.84, 0.4)
 ## Height above the floor that bolts fly at (about chest height on a unit).
 const FLY_HEIGHT: float = 0.6
 ## Abilities whose tags alone do not say how they look.
@@ -83,12 +85,12 @@ static func fly(
 		ball.radius = radius
 		ball.height = radius * 2.0
 		shot.mesh = ball
-	shot.material_override = _glow(color)
+	shot.material_override = glow(color)
 	parent.add_child(shot)
 	shot.global_position = from
 	if arrow and not from.is_equal_approx(to):
 		shot.look_at(to, Vector3.UP)
-	var trail := _particles(color, 18, 0.28, radius * 0.5)
+	var trail := particles(color, 18, 0.28, radius * 0.5)
 	trail.one_shot = false
 	trail.explosiveness = 0.0
 	trail.local_coords = false
@@ -102,7 +104,7 @@ static func fly(
 
 ## A one-off spray of sparks at `at`.
 static func burst(parent: Node3D, at: Vector3, color: Color, amount: int = 24, speed: float = 2.2) -> void:
-	var sparks := _particles(color, amount, 0.5, 0.2)
+	var sparks := particles(color, amount, 0.5, 0.2)
 	sparks.initial_velocity_min = speed * 0.5
 	sparks.initial_velocity_max = speed
 	parent.add_child(sparks)
@@ -122,7 +124,7 @@ static func ring(
 	torus.ring_segments = 6
 	var band := MeshInstance3D.new()
 	band.mesh = torus
-	var material := _glow(color)
+	var material := glow(color)
 	band.material_override = material
 	parent.add_child(band)
 	band.global_position = at + Vector3.UP * 0.08
@@ -155,7 +157,7 @@ static func column(parent: Node3D, at: Vector3, color: Color, seconds: float, ri
 	shaft.radial_segments = 12
 	var beam := MeshInstance3D.new()
 	beam.mesh = shaft
-	var material := _glow(color)
+	var material := glow(color)
 	material.albedo_color.a = 0.75
 	beam.material_override = material
 	parent.add_child(beam)
@@ -169,7 +171,7 @@ static func column(parent: Node3D, at: Vector3, color: Color, seconds: float, ri
 
 ## Little dust puff where something lands or slams.
 static func dust(parent: Node3D, at: Vector3) -> void:
-	var puff := _particles(DUST, 14, 0.45, 0.18)
+	var puff := particles(DUST, 14, 0.45, 0.18)
 	puff.direction = Vector3.UP
 	puff.spread = 80.0
 	puff.initial_velocity_min = 0.6
@@ -189,7 +191,29 @@ static func _heals(ability: AbilityDef) -> bool:
 
 
 ## An unshaded, see-through material: effects glow without lights or post-processing.
-static func _glow(color: Color) -> StandardMaterial3D:
+## A red cross flashed on a tile that cannot be used: the tap was heard, but refused.
+static func cross(parent: Node3D, at: Vector3) -> void:
+	var mark := Node3D.new()
+	var material: StandardMaterial3D = glow(REFUSED)
+	for angle: float in [45.0, -45.0]:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.72, 0.04, 0.13)
+		var stroke := MeshInstance3D.new()
+		stroke.mesh = box
+		stroke.material_override = material
+		stroke.rotation_degrees.y = angle
+		mark.add_child(stroke)
+	mark.position = at + Vector3.UP * 0.08
+	mark.scale = Vector3.ONE * 0.5
+	parent.add_child(mark)
+	var tween: Tween = mark.create_tween()
+	tween.tween_property(mark, "scale", Vector3.ONE, 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tween.tween_interval(0.2)
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.25)
+	tween.tween_callback(mark.queue_free)
+
+
+static func glow(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -198,7 +222,7 @@ static func _glow(color: Color) -> StandardMaterial3D:
 	return material
 
 
-static func _particles(color: Color, amount: int, lifetime: float, size: float) -> CPUParticles3D:
+static func particles(color: Color, amount: int, lifetime: float, size: float) -> CPUParticles3D:
 	if _particle_mesh == null:
 		_particle_mesh = SphereMesh.new()
 		_particle_mesh.radius = 0.5

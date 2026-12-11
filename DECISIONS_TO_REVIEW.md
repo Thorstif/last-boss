@@ -138,6 +138,33 @@ as you go.
     title screen, both on by default. There is no in-battle settings menu yet.
   - **Cost:** each cast now takes about 0.2–0.4 s longer at 1x speed. Hero turns at 2x and 3x
     shrink it to match.
+- [ ] **Game feel, second pass.** Again, all sizes and timings are guesses:
+  - **Aiming preview:** while a spell is aimed, each target's bar blinks the chunk it would lose.
+    Its health text turns red and shows the loss ("-5", with shield loss in brackets), and a skull
+    marks a kill. I tried the number beside the bar and then "30 → 25"; both overlapped
+    neighbours on a phone.
+  - **Health bars:** a pale trail drains down 0.28 s after a hit, over 0.35 s.
+  - **Refused input:** a spell you cannot cast wiggles, buzzes and says why. A tile out of reach
+    flashes a red cross, but only when there is no preview to back out of.
+  - **Status looks:** embers for Burning, frost flakes and an icy tint for Chilled, circling stars
+    for Stunned, roots for Rooted, and a red tether from a Taunted unit to its taunter. A shield
+    is a bubble that flickers when hit and shatters when it breaks.
+  - **Idle motion:** heroes breathe and the boss hovers. Units at 30% health or less pulse red.
+  - **Entrances:** at a fight's start, heroes wait outside the door while the Guild notice is
+    up, then file in once it closes. This plays only in the real game, not in scenarios that load
+    the battle directly. Taps work during the walk, and any action snaps them into place.
+  - **Callouts:** "Double kill!", "Triple kill!" and "Party wiped!" when one of the boss's casts
+    kills several heroes. Burn ticks don't count.
+  - **Results:** a win stamps "Victory!", pushes the camera in on the last fall and sparkles round
+    the boss. A loss shatters the boss and drains the colour. Either way the board holds 0.6 s
+    longer before the pick or the summary. A Frost Nova killing a party of four now plays for
+    about 5 s at 1x.
+  - **Resolve tension:** the room warms and its edges darken from round 6 (when the Resolve
+    warning shows), peaking at round 11.
+  - **Menus:** upgrade cards deal in and the selected one lifts. The taken card's picture flies
+    to its spell, which flashes gold once the next fight is on screen. Screens fade up from black
+    (title to fight, fight to fight). Every button squashes when pressed, and the acting
+    turn-order chip pulses.
 - [ ] **A reload during an upgrade pick** shows the same offer, then rebuilds the next fight so
   the upgrade is in it.
 

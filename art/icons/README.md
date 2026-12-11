@@ -9,6 +9,7 @@ path in the resource below), then run `godot --headless --import`.
 | `arcane_bolt.svg`, `fireball.svg`, `frost_nova.svg`, `blink.svg`, `force_wave.svg` | `icon` in `data/abilities/<id>.tres`: the spell buttons, and upgrade cards for that spell |
 | `end_turn.svg`, `cancel.svg`, `speed.svg` | `data/ui/icons.tres` (`UiIcons`): the HUD buttons |
 | `burning.svg`, `chilled.svg`, `taunted.svg`, `rooted.svg`, `stunned.svg` | `statuses` in `data/ui/icons.tres`: drawn under each unit's health bar |
+| `lethal.svg` | Preloaded by `scenes/battle/health_bar.gd`: the skull over a unit an aimed spell would kill |
 | `passive.svg` | `passive` in `data/ui/icons.tres`: upgrade cards for upgrades that change no spell |
 | `arcane_bolt.svg` (again) | the title screen's emblem (`Emblem` in `scenes/title/title.tscn`); point it at a logo when there is one |
 

@@ -41,6 +41,7 @@ func run(ctx: ScenarioContext) -> void:
 			var offer: Array = won.get("offer")
 			ctx.expect_eq(offer.size(), 3, "three upgrades are offered after fight %d" % fight)
 			ctx.expect(won.get("picking"), "the pick screen is up")
+			await ctx.wait_seconds(0.5)  # the cards deal in
 			await ctx.step("fight %d won, upgrades offered" % fight)
 			await _tap_button(ctx, "Upgrade_%s" % offer[0])
 			ctx.expect_eq((ctx.state().get("upgrades") as Array).size(), fight - 1, "a first tap only selects")
@@ -119,10 +120,11 @@ func _boss_hp(state: Dictionary) -> int:
 	return -1
 
 
+## A Nova killing a party of four plays every fall, a callout and the victory: give it time.
 func _idle(ctx: ScenarioContext) -> void:
 	await ctx.wait_until(
 		func() -> bool: return ctx.state().get("input_state") in ["IDLE", "LOCKED"] \
-			and not ctx.state().get("animating", true), "the animation to finish")
+			and not ctx.state().get("animating", true), "the animation to finish", 10.0)
 
 
 func _tap_button(ctx: ScenarioContext, button: String) -> void:

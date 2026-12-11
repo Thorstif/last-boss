@@ -1,13 +1,18 @@
 class_name TurnStrip
 extends HBoxContainer
 ## The turn-order strip across the top: every living unit from the one acting now onwards, in
-## its body colour. The one acting has a white border. Display only; it takes no taps.
+## its body colour. The one acting has a gold border and gently pulses. Display only; it takes
+## no taps.
 
 const CHIP_SIZE: Vector2 = Vector2(56, 48)
 const ACTING_RIM: Color = Color(1.0, 0.80, 0.36)
 ## How many rounds ahead the Resolve counter appears (the design: from round 5).
 ## TODO(review): part of the provisional Resolve rule; see DECISIONS_TO_REVIEW.md.
 const RESOLVE_WARNING: int = 2
+const PULSE_GLOW: float = 0.3
+
+var _acting: Control
+var _time: float = 0.0
 
 
 ## Redraws the strip for `state`. The boss is "You"; heroes show their first letter.
@@ -21,10 +26,19 @@ func show_order(state: BattleState, boss_id: int) -> void:
 	for offset: int in order.size():
 		var unit: UnitState = state.unit(order[(start + offset) % order.size()])
 		if unit.is_alive():
-			add_child(_chip(unit, unit.id == boss_id, offset == 0))
+			var chip: PanelContainer = _chip(unit, unit.id == boss_id, offset == 0)
+			add_child(chip)
+			if offset == 0:
+				_acting = chip
 	var warning: String = resolve_text(state)
 	if warning != "":
 		add_child(_resolve_chip(warning))
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if is_instance_valid(_acting):
+		_acting.self_modulate = Color.WHITE * (1.0 + PULSE_GLOW * (0.5 + 0.5 * sin(_time * 4.0)))
 
 
 ## The Resolve counter: shown from two rounds before it starts, then how strong it is.

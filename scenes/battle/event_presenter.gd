@@ -2,11 +2,17 @@ class_name EventPresenter
 extends Node
 ## Plays what the rules reported, in order, as animation. The rules have long finished by
 ## the time anything here runs, so this never decides anything. The juice (spell effects,
-## hit-stop, shake, dodges, death falls, banners) follows Feel's decisions and SpellFx's looks.
+## hit-stop, shake, dodges, death falls, banners, callouts, the fight's result) follows Feel's
+## decisions and SpellFx's looks. It also shows what the board means between playbacks: the
+## aiming preview on health bars, Taunt tethers, and heroes filing in at a fight's start.
 
 signal finished
 ## A turn banner should show ("Your turn", "Heroes' turn").
 signal banner_shown(text: String)
+## A multi-kill callout ("Double kill!") should be stamped.
+signal callout_shown(text: String)
+## The fight is decided: "Victory!" or "Defeated", and whether the boss won.
+signal outcome_shown(text: String, won: bool)
 
 const CAST_SECONDS: float = 0.25
 const HIT_SECONDS: float = 0.18
@@ -16,6 +22,12 @@ const FINAL_DEATH_SECONDS: float = 1.0
 const FINAL_HOLD_SECONDS: float = 0.35
 ## Kept for traces: the cues of the latest playback, oldest first, at most this many.
 const MAX_CUES: int = 40
+## Heroes filing in: they queue outside the door, the first this many tiles out and each next one
+## a tile further back, and set off this far apart.
+const ENTER_STAGGER: float = 0.1
+const ENTER_OUTSIDE: int = 2
+const OUTCOME_SECONDS: float = 0.6
+const CALLOUT_SECONDS: float = 0.6
 
 var playing: bool = false
 ## The player's game-feel settings.
@@ -37,6 +49,16 @@ var _abilities: Dictionary = {}
 ## Indices into the playing events of wind-ups that hit nobody.
 var _dodges: Array[int] = []
 var _banner: String = ""
+## Last-death index -> heroes killed, for the playing events' multi-kills.
+var _multi: Dictionary = {}
+## Taunted unit id -> its tether to the taunter.
+var _tethers: Dictionary[int, Tether] = {}
+## Heroes waiting to file in, or filing in: unit id -> the walk, door to their tile.
+var _entering: Dictionary[int, Array] = {}
+## The staged heroes have set off (their walks stay listed so a playback can snap them).
+var _walking: bool = false
+## Where the latest death happened, for the victory push-in.
+var _last_death: Vector3 = Vector3.ZERO
 
 
 func setup(board_view: BoardView, camera: BoardCamera) -> void:
@@ -59,13 +81,72 @@ func clear() -> void:
 	for view: UnitView in _views.values():
 		view.queue_free()
 	_views.clear()
+	for tether: Tether in _tethers.values():
+		tether.queue_free()
+	_tethers.clear()
+	_entering.clear()
+	_walking = false
+
+
+## The aiming preview: `hits` is Feel.hit_preview's answer. Every other bar is cleared.
+func preview_hits(hits: Dictionary) -> void:
+	for id: int in _views:
+		var hit: Dictionary = hits.get(id, {})
+		if hit.is_empty():
+			_views[id].bar.clear_preview()
+		else:
+			_views[id].bar.preview(hit["damage"], hit["shield"], hit["lethal"])
+
+
+## Puts `heroes` outside the door, ready to file in to where they stand. `enter` starts them.
+func stage_entrance(heroes: Array[UnitState], board: BoardDef) -> void:
+	_entering.clear()
+	_walking = false
+	for index: int in heroes.size():
+		var hero: UnitState = heroes[index]
+		var walk: Array[Vector2i] = Feel.entrance_walk(board, hero.pos, ENTER_OUTSIDE + index)
+		var points: Array[Vector3] = []
+		for tile: Vector2i in walk:
+			points.append(_board_view.cell_to_world(tile))
+		_entering[hero.id] = points
+		_views[hero.id].teleport_to(points[0])
+
+
+## The staged heroes walk in, one after another. Any playback or sync snaps them into place.
+func enter() -> void:
+	if _walking:
+		return
+	_walking = true
+	var order: int = 0
+	for id: int in _entering:
+		var points: Array[Vector3] = []
+		points.assign(_entering[id])
+		_views[id].move_along(points.slice(1), 1.0, order * ENTER_STAGGER)
+		order += 1
+	if not _entering.is_empty():
+		_cue("entrance")
+
+
+## Heroes still waiting outside the door, for traces.
+func waiting_to_enter() -> int:
+	return 0 if _walking else _entering.size()
+
+
+## Each tether as [taunted, taunter], for traces.
+func tethers() -> Array:
+	var ends: Array = []
+	for tether: Tether in _tethers.values():
+		ends.append(tether.ends())
+	return ends
 
 
 func play(events: Array[BattleEvent]) -> void:
 	playing = true
 	_skipping = false
 	cues.clear()
+	_finish_entrance()
 	_dodges = Feel.dodged(events, _abilities)
+	_multi = Feel.multi_kills(events, boss_id)
 	for index: int in events.size():
 		await _play_one(events, index)
 	playing = false
@@ -123,7 +204,11 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 				SpellFx.burst(_board_view, view.chest(), SpellFx.HEAL, 14, 1.4)
 			await _pause(HIT_SECONDS)
 		BattleEvent.Kind.UNIT_DIED:
+			_untether(event.unit_id)
 			await _die(view, Feel.is_final_blow(events, index))
+			if _multi.has(index) and not _skipping:
+				_callout(Feel.callout_for(_multi[index]))
+				await _pause(CALLOUT_SECONDS)  # its moment, before a result can stamp over it
 		BattleEvent.Kind.UNIT_TELEPORTED:
 			await _blink(view, event)
 		BattleEvent.Kind.UNIT_PUSHED:
@@ -137,10 +222,16 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			view.set_shield(event.result)
 		BattleEvent.Kind.STATUS_APPLIED:
 			view.add_status(event.ref)
+			if event.ref == Status.TAUNTED:
+				_tether(event.unit_id, event.source_id)
 		BattleEvent.Kind.STATUS_REMOVED:
 			view.remove_status(event.ref)
+			if event.ref == Status.TAUNTED:
+				_untether(event.unit_id)
 		BattleEvent.Kind.TURN_STARTED:
 			await _turn_banner(event)
+		BattleEvent.Kind.BATTLE_ENDED:
+			await _outcome(event.result == Team.BOSS)
 		_:
 			pass
 
@@ -230,10 +321,15 @@ func _hitstop(amount: int) -> float:
 
 
 func _die(view: UnitView, final: bool) -> void:
+	_last_death = view.global_position
 	if _skipping:
 		view.die()
 		return
 	var feet: Vector3 = view.global_position
+	if view.unit_id == boss_id:
+		# The Archmage crumbles: shards of its magic scatter as it falls.
+		SpellFx.burst(_board_view, view.chest(), SpellFx.ARCANE, 40, 2.8)
+		SpellFx.ring(_board_view, feet, SpellFx.ARCANE, 0.3, 1.6, 0.5)
 	if final:
 		_cue("final_blow")
 		_shake(0.6)
@@ -246,6 +342,60 @@ func _die(view: UnitView, final: bool) -> void:
 	_vibrate(30)
 	await view.die(DEATH_SECONDS / speed)
 	SpellFx.dust(_board_view, feet)
+
+
+## The fight is decided. Victory: the view pushes in on the last fall and sparkles ring the boss.
+## Defeat: the world drains of colour (Battle's job, on the signal).
+func _outcome(won: bool) -> void:
+	_cue("victory" if won else "defeat")
+	outcome_shown.emit("Victory!" if won else "Defeated", won)
+	if _skipping:
+		return
+	if won:
+		if _camera != null:
+			_camera.push_in(_last_death)
+		var boss: UnitView = _views.get(boss_id)
+		if boss != null:
+			SpellFx.ring(_board_view, boss.global_position, SpellFx.GOLD, 0.3, 1.4, 0.5)
+			SpellFx.burst(_board_view, boss.chest(), SpellFx.GOLD, 30, 2.0)
+		feel.buzz(50)
+	await _pause(OUTCOME_SECONDS)
+
+
+func _callout(text: String) -> void:
+	if text == "":
+		return
+	callout_shown.emit(text)
+	_cue("callout:%s" % text)
+	_shake(0.35)
+	_vibrate(60)
+
+
+func _tether(taunted: int, taunter: int) -> void:
+	_untether(taunted)
+	if not _views.has(taunted) or not _views.has(taunter):
+		return
+	var tether := Tether.new()
+	_board_view.add_child(tether)
+	tether.setup(_views[taunted], _views[taunter])
+	_tethers[taunted] = tether
+
+
+## Drops the tether from `unit_id`, and any tether to it.
+func _untether(unit_id: int) -> void:
+	for taunted: int in _tethers.keys():
+		if taunted == unit_id or _tethers[taunted].ends().has(unit_id) or _tethers[taunted].ends().is_empty():
+			_tethers[taunted].queue_free()
+			_tethers.erase(taunted)
+
+
+## Heroes still filing in jump to where they stand.
+func _finish_entrance() -> void:
+	for id: int in _entering:
+		var points: Array = _entering[id]
+		_views[id].teleport_to(points[-1])
+	_entering.clear()
+	_walking = false
 
 
 func _blink(view: UnitView, event: BattleEvent) -> void:
@@ -301,6 +451,16 @@ func label_of(unit_id: int) -> String:
 	return _views[unit_id].label_text()
 
 
+## What a unit's health bar previews ("-7 KO"), for traces.
+func preview_text(unit_id: int) -> String:
+	return _views[unit_id].bar.preview_text()
+
+
+## The status looks drawn on a unit, for traces.
+func effects_of(unit_id: int) -> Array[String]:
+	return _views[unit_id].shown_effects()
+
+
 ## Test-hook helpers: change a view without playing an event.
 func teleport(unit_id: int, point: Vector3) -> void:
 	_views[unit_id].teleport_to(point)
@@ -312,6 +472,7 @@ func set_hp(unit_id: int, hp: int) -> void:
 
 ## Puts a unit's view exactly where the state says, with no animation (undo, staging).
 func sync(unit: UnitState) -> void:
+	_entering.erase(unit.id)
 	var view: UnitView = _views[unit.id]
 	view.teleport_to(_board_view.cell_to_world(unit.pos))
 	view.set_hp(unit.hp)
@@ -320,6 +481,10 @@ func sync(unit: UnitState) -> void:
 	view.body.rest()
 	view.body.set_charging(unit.is_alive() and unit.has_windup())
 	view.visible = unit.is_alive()
+	if unit.is_alive() and unit.statuses.has(Status.TAUNTED) and unit.taunter >= 0:
+		_tether(unit.id, unit.taunter)
+	elif _tethers.has(unit.id):
+		_untether(unit.id)
 
 
 ## How a unit's view differs from the state, or "" when it matches. Debug builds check this

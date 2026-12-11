@@ -17,6 +17,7 @@ var shake_enabled: bool = true
 
 var _trauma: float = 0.0
 var _time: float = 0.0
+var _push: Tween
 
 
 ## Jolts the view; `strength` 0 to 1 adds up, so hits in a row shake harder. Only the lens
@@ -26,6 +27,18 @@ func shake(strength: float) -> void:
 		return
 	_trauma = clampf(_trauma + strength, 0.0, 1.0)
 	set_process(true)
+
+
+## Pushes in on `point` (a world position): the view slides part of the way toward it and zooms
+## by `zoom` (0.8 = 20% closer) over `seconds`. The next `frame` puts it back.
+func push_in(point: Vector3, zoom: float = 0.82, seconds: float = 0.5) -> void:
+	var toward: Vector3 = point - _look_point()
+	if _push != null:
+		_push.kill()
+	_push = create_tween().set_parallel()
+	_push.tween_property(self, "size", size * zoom, seconds).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_push.tween_property(self, "position", position + toward * 0.35, seconds) \
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
 ## How shaken the view is right now (0 when still), for traces.
@@ -59,6 +72,8 @@ func _process(delta: float) -> void:
 func frame(
 		centre: Vector3, board_size: Vector2, max_height: float, aspect: float,
 		top_inset: float = 0.0, bottom_inset: float = 0.0, right_inset: float = 0.0) -> void:
+	if _push != null:
+		_push.kill()
 	var pitch: float = deg_to_rad(PITCH_DEGREES)
 	projection = Camera3D.PROJECTION_ORTHOGONAL
 	keep_aspect = Camera3D.KEEP_HEIGHT
@@ -78,3 +93,11 @@ func frame(
 	position += global_basis.x * (right_inset * 0.5 * size * aspect)
 	near = 0.05
 	far = DISTANCE * 3.0
+
+
+## Where the view's centre line meets the floor.
+func _look_point() -> Vector3:
+	var forward: Vector3 = -global_basis.z
+	if absf(forward.y) < 0.001:
+		return global_position
+	return global_position + forward * (-global_position.y / forward.y)

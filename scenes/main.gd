@@ -10,9 +10,13 @@ const BATTLE_SCENE: PackedScene = preload("res://scenes/battle/battle.tscn")
 
 var _title: Title
 var _battle: Battle
+var _fade: ScreenFade
 
 
 func _ready() -> void:
+	ButtonFx.watch(self)
+	_fade = ScreenFade.new()
+	add_child(_fade)
 	_title = TITLE_SCENE.instantiate() as Title
 	add_child(_title)
 	_title.setup(_saved_fight())
@@ -23,9 +27,9 @@ func _ready() -> void:
 
 ## What scenario traces record: whichever screen is showing.
 func debug_state() -> Dictionary:
-	if _battle != null:
-		return _battle.debug_state()
-	return _title.debug_state()
+	var state: Dictionary = _battle.debug_state() if _battle != null else _title.debug_state()
+	state["animating"] = bool(state.get("animating", false)) or _fade.fading()
+	return state
 
 
 ## Test hook: use another save file, so scenarios never touch a player's run.
@@ -71,6 +75,7 @@ func _start(resume: bool) -> void:
 	_title = null
 	_battle = battle
 	add_child(battle)
+	_fade.reveal()
 
 
 ## The fight a saved run would continue from (1-based), or 0 when there is no save.

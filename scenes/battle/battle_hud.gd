@@ -11,6 +11,8 @@ extends Control
 signal ability_pressed(ability_id: StringName)
 ## A long press on a spell button: show its tooltip.
 signal ability_held(ability_id: StringName)
+## A tap on a spell that cannot be cast now (too little AP, cooling down).
+signal ability_refused(ability_id: StringName)
 signal cancel_pressed
 signal end_turn_pressed
 signal speed_pressed
@@ -60,6 +62,8 @@ var _ability_buttons: Dictionary[StringName, Button] = {}
 var _held: StringName = &""
 var _hold_token: int = 0
 var _swallow_press: bool = false
+## The last refresh said nothing can be pressed (playback, fight over).
+var _locked: bool = false
 var _landscape: bool = false
 var _summary: RunSummary
 var _pick: UpgradePick
@@ -89,7 +93,7 @@ func _ready() -> void:
 	_summary.copy_pressed.connect(func() -> void: copy_log_pressed.emit())
 	add_child(_summary)
 	_pick = UpgradePick.new()
-	_pick.chosen.connect(func(upgrade: UpgradeDef) -> void: upgrade_chosen.emit(upgrade))
+	_pick.chosen.connect(_on_upgrade_taken)
 	add_child(_pick)
 	_notice = GuildNotice.new()
 	_notice.closed.connect(func() -> void: notice_closed.emit())
@@ -102,9 +106,9 @@ func _ready() -> void:
 func setup(abilities: Array[AbilityDef], icons: UiIcons, version: String) -> void:
 	_icons = icons if icons != null else UiIcons.new()
 	_abilities = abilities
-	dress_button(_end_turn_button, _icons.end_turn)
-	dress_button(_cancel_button, _icons.cancel)
-	dress_button(_speed_button, _icons.speed, 40)
+	ButtonFx.dress(_end_turn_button, _icons.end_turn)
+	ButtonFx.dress(_cancel_button, _icons.cancel)
+	ButtonFx.dress(_speed_button, _icons.speed, 40)
 	_version_label.text = "build %s" % version
 	for ability: AbilityDef in abilities:
 		var button := Button.new()
@@ -112,7 +116,7 @@ func setup(abilities: Array[AbilityDef], icons: UiIcons, version: String) -> voi
 		button.custom_minimum_size = Vector2(0, 132)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 18)
-		dress_button(button, ability.icon, 60)
+		ButtonFx.dress(button, ability.icon, 60)
 		button.pressed.connect(_on_ability_pressed.bind(ability.id))
 		button.gui_input.connect(_on_ability_gui_input.bind(ability.id))
 		_ability_grid.add_child(button)
@@ -132,6 +136,7 @@ func refresh(state: BattleState, boss_id: int, model: Model) -> void:
 	_cancel_button.disabled = not model.cancel_enabled
 	_end_turn_button.text = model.end_text
 	_end_turn_button.disabled = not model.end_enabled
+	_locked = model.locked
 	for ability: AbilityDef in _abilities:
 		var button: Button = _ability_buttons[ability.id]
 		var cooldown: int = model.cooldowns.get(ability.id, 0)
@@ -237,15 +242,9 @@ func debug_buttons() -> Dictionary:
 	return found
 
 
-## Puts an icon on a button, above its text. No icon: the button stays text-only.
-static func dress_button(button: Button, icon: Texture2D, icon_size: int = 44) -> void:
-	if icon == null:
-		return
-	button.icon = icon
-	button.expand_icon = true
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	button.add_theme_constant_override("icon_max_width", icon_size)
+## A spell's button, to animate (a refused press, a fresh upgrade).
+func ability_button(ability_id: StringName) -> Button:
+	return _ability_buttons.get(ability_id)
 
 
 func _apply_layout() -> void:
@@ -278,6 +277,37 @@ func _apply_layout() -> void:
 	layout_changed.emit()
 
 
+## A card is taken: the battle moves on at once, and the card's picture flies to the spell it
+## changes.
+func _on_upgrade_taken(upgrade: UpgradeDef) -> void:
+	var picture: Dictionary = _pick.card_icon_at(upgrade.id)
+	upgrade_chosen.emit(upgrade)
+	var target: Button = _ability_buttons.get(upgrade.attaches_to)
+	if target == null:
+		for ability: AbilityDef in _abilities:
+			if upgrade.attaches_to_tag != &"" and ability.tags.has(upgrade.attaches_to_tag):
+				target = _ability_buttons[ability.id]
+				break
+	if picture.is_empty() or target == null or not target.is_visible_in_tree():
+		return
+	var rect: Rect2 = picture["rect"]
+	var ghost := TextureRect.new()
+	ghost.texture = picture["texture"]
+	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.size = rect.size
+	ghost.pivot_offset = rect.size * 0.5
+	ghost.global_position = rect.position
+	add_child(ghost)
+	var landing: Vector2 = target.get_global_rect().get_center() - rect.size * 0.5
+	var flight: Tween = ghost.create_tween().set_parallel()
+	flight.tween_property(ghost, "global_position", landing, 0.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	flight.tween_property(ghost, "scale", Vector2.ONE * 0.45, 0.5).set_ease(Tween.EASE_IN)
+	flight.tween_property(ghost, "modulate:a", 0.0, 0.15).set_delay(0.42)
+	flight.chain().tween_callback(ghost.queue_free)
+
+
 func _on_ability_pressed(ability_id: StringName) -> void:
 	if _swallow_press:
 		return
@@ -297,6 +327,10 @@ func _on_ability_gui_input(event: InputEvent, ability_id: StringName) -> void:
 	_held = &""
 	if _swallow_press:
 		_end_swallow.call_deferred()
+		return
+	var button: Button = _ability_buttons[ability_id]
+	if button.disabled and not _locked and button.get_global_rect().has_point(click.global_position):
+		ability_refused.emit(ability_id)
 
 
 func _on_hold_elapsed(token: int) -> void:

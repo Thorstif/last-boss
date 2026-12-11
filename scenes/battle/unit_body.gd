@@ -2,13 +2,23 @@ class_name UnitBody
 extends Node3D
 ## A unit's placeholder block and how it moves in place: it hangs off this node, which sits at the
 ## unit's feet, so squashes, hops, lunges and topples all pivot from the floor. It never changes
-## where the unit is (UnitView's position); every pose ends back at rest.
+## where the unit is (UnitView's position); every pose ends back at rest. Underneath the poses the
+## block never quite stands still: heroes breathe, the boss hovers, and a unit low on health
+## flickers red. That idle motion moves only the block inside this node, so poses never fight it.
 
 const SIZE: Vector3 = Vector3(0.6, 1.0, 0.6)
 const HOP_HEIGHT: float = 0.14
 ## How far a lunge reaches toward its target (board units).
 const LUNGE_REACH: float = 0.38
 const CHARGE_COLOR: Color = Color(1.0, 0.4, 0.25)
+const LOW_COLOR: Color = Color(1.0, 0.1, 0.05)
+## Idle motion: how much heroes breathe (fraction of height) and how high the boss hovers.
+const BREATH: float = 0.03
+const HOVER: float = 0.07
+const HOVER_BOB: float = 0.05
+
+## Hovers instead of breathing (the boss).
+var floating: bool = false
 
 var _block: MeshInstance3D
 var _material: StandardMaterial3D
@@ -18,10 +28,15 @@ var _pose: Tween
 var _aura: MeshInstance3D
 var _aura_material: StandardMaterial3D
 var _charge_time: float = 0.0
+var _idle_time: float = 0.0
+var _low: bool = false
+## The colour it rests at: its own, or tinted by a status (Chilled).
+var _base: Color = Color.WHITE
 
 
 func setup(color: Color) -> void:
 	_color = color
+	_base = color
 	_material = StandardMaterial3D.new()
 	_material.albedo_color = color
 	var mesh := BoxMesh.new()
@@ -33,7 +48,27 @@ func setup(color: Color) -> void:
 	add_child(_block)
 	_aura = _make_aura()
 	add_child(_aura)
-	set_process(false)
+
+
+## A different starting point for each unit's idle motion, so they do not move in step.
+func set_phase(phase: float) -> void:
+	_idle_time = phase
+
+
+## Tints the block toward `tint` by `amount` (0 for its own colour): Chilled turns it icy.
+func set_tint(tint: Color, amount: float) -> void:
+	_color = _base.lerp(tint, amount)
+	if _pose == null or not _pose.is_running():
+		_material.albedo_color = Color(_color, _material.albedo_color.a)
+
+
+## Low on health: the block pulses red until healed.
+func set_low(on: bool) -> void:
+	_low = on
+	_material.emission_enabled = on
+	if on:
+		_material.emission = LOW_COLOR
+		_material.emission_energy_multiplier = 0.0
 
 
 ## Height of a hop `t` of the way (0 to 1) through a step.
@@ -133,7 +168,6 @@ func topple(seconds: float, side: float) -> void:
 func set_charging(on: bool) -> void:
 	_aura.visible = on
 	_charge_time = 0.0
-	set_process(on)
 
 
 func charging() -> bool:
@@ -141,11 +175,22 @@ func charging() -> bool:
 
 
 func _process(delta: float) -> void:
-	_charge_time += delta
-	var pulse: float = 0.5 + 0.5 * sin(_charge_time * TAU * 1.4)
-	var size: float = 0.42 + 0.08 * pulse
-	_aura.scale = Vector3(size, 0.1, size)
-	_aura_material.albedo_color.a = 0.45 + 0.45 * pulse
+	_idle_time += delta
+	if floating:
+		_block.scale = Vector3.ONE
+		_block.position.y = SIZE.y * 0.5 + HOVER + HOVER_BOB * sin(_idle_time * 2.1)
+	else:
+		var breath: float = 1.0 + BREATH * sin(_idle_time * 2.6)
+		_block.scale = Vector3(1.0, breath, 1.0)
+		_block.position.y = SIZE.y * 0.5 * breath  # the feet stay on the floor
+	if _low:
+		_material.emission_energy_multiplier = 0.55 * (0.5 + 0.5 * sin(_idle_time * TAU * 1.3))
+	if _aura.visible:
+		_charge_time += delta
+		var pulse: float = 0.5 + 0.5 * sin(_charge_time * TAU * 1.4)
+		var size: float = 0.42 + 0.08 * pulse
+		_aura.scale = Vector3(size, 0.1, size)
+		_aura_material.albedo_color.a = 0.45 + 0.45 * pulse
 
 
 func _new_pose(speed: float) -> void:

@@ -3,19 +3,12 @@ extends Node3D
 ## A unit on the board: a placeholder block with a health bar and a status label above it. It only
 ## draws and animates; where the unit really is lives in the BattleState. The origin sits on
 ## the floor under the unit. The block itself is `body` (UnitBody), which poses in place: hops,
-## lunges, squashes, topples. Presenters call it directly for those.
+## lunges, squashes, topples. Presenters call it directly for those, and `bar` (HealthBar) for
+## the aiming preview. Statuses and shields also show on the board itself (StatusFx).
 
 const STEP_SECONDS: float = 0.12
 const LABEL_HEIGHT: float = 1.4
 const BAR_HEIGHT: float = 1.3
-## The bar texture's size in pixels; `BAR_PIXEL` turns it into board units (0.8 x 0.11).
-const BAR_SIZE: Vector2i = Vector2i(100, 14)
-const BAR_PIXEL: float = 0.008
-const BAR_BACK: Color = Color(0.05, 0.04, 0.09, 0.9)
-const BAR_FULL: Color = Color(0.35, 0.85, 0.45)
-const BAR_HURT: Color = Color(1.0, 0.75, 0.25)
-const BAR_LOW: Color = Color(0.95, 0.28, 0.25)
-const BAR_SHIELD: Color = Color(0.45, 0.85, 1.0)
 const DAMAGE_COLOR: Color = Color(1.0, 0.42, 0.32)
 const HEAL_COLOR: Color = Color(0.45, 1.0, 0.55)
 const POP_SECONDS: float = 0.8
@@ -24,6 +17,8 @@ const POP_HEIGHT: float = 1.8
 const POP_STACK: float = 0.38
 const DODGE_COLOR: Color = Color(1.0, 0.86, 0.4)
 const BURN_COLOR: Color = Color(1.0, 0.62, 0.2)
+## The health text while a spell is aimed at the unit: what it would lose ("-5").
+const PREVIEW_COLOR: Color = Color(1.0, 0.5, 0.42)
 ## Status icons: a row just under the health bar, this wide apart (board units).
 const ICON_HEIGHT: float = 1.08
 const ICON_SPACING: float = 0.46
@@ -34,13 +29,12 @@ const VETERAN_COLOR: Color = Color(1.0, 0.82, 0.35)
 const STATUS_SHORT: Dictionary[StringName, String] = {&"burning": "Burn", &"chilled": "Chill", &"taunted": "Taunt",
 	&"rooted": "Root", &"stunned": "Stun"}
 
-## One white strip shared by every health bar.
-static var _bar_texture: ImageTexture
-
 ## Which unit this draws.
 var unit_id: int = -1
 ## The block, posing in place.
 var body: UnitBody
+## The health bar, with the aiming preview.
+var bar: HealthBar
 
 var _max_hp: int = 1
 var _hp: int = 1
@@ -48,8 +42,8 @@ var _statuses: Array[StringName] = []
 var _shield: int = 0
 var _pops_alive: int = 0
 var _label: Label3D
-var _bar_fill: Sprite3D
-var _bar_shield: Sprite3D
+var _status_fx: StatusFx
+var _veteran: bool = false
 ## Status id -> icon. A status with an icon is drawn as one; the rest stay words in the label.
 var _status_icons: Dictionary[StringName, Texture2D] = {}
 var _icon_row: Node3D
@@ -77,11 +71,15 @@ func setup(
 	if veteran:
 		_label.modulate = VETERAN_COLOR
 	add_child(_label)
-	add_child(_bar_sprite(BAR_BACK, 0))
-	_bar_fill = _bar_sprite(BAR_FULL, 1)
-	add_child(_bar_fill)
-	_bar_shield = _bar_sprite(BAR_SHIELD, 2)
-	add_child(_bar_shield)
+	bar = HealthBar.new()
+	bar.position.y = BAR_HEIGHT
+	add_child(bar)
+	bar.setup(max_hp)
+	bar.preview_changed.connect(_refresh_label)
+	_veteran = veteran
+	body.set_phase(id * 1.7)
+	_status_fx = StatusFx.new()
+	add_child(_status_fx)
 	_icon_row = Node3D.new()
 	_icon_row.position.y = ICON_HEIGHT
 	add_child(_icon_row)
@@ -89,12 +87,14 @@ func setup(
 
 
 ## Walks through `points` (floor positions) one after another at `speed` times normal, with a
-## little hop per tile, then returns.
-func move_along(points: Array[Vector3], speed: float = 1.0) -> void:
+## little hop per tile, then returns. `delay`: seconds to wait first (heroes filing in).
+func move_along(points: Array[Vector3], speed: float = 1.0, delay: float = 0.0) -> void:
 	if _tween != null:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.set_speed_scale(speed)
+	if delay > 0.0:
+		_tween.tween_interval(delay)
 	var from: Vector3 = position
 	for point: Vector3 in points:
 		_tween.tween_method(_hop.bind(from, point), 0.0, 1.0, STEP_SECONDS)
@@ -224,6 +224,11 @@ func label_text() -> String:
 	return _compose(false)
 
 
+## The statuses and shield drawn on the board right now, for traces.
+func shown_effects() -> Array[String]:
+	return _status_fx.shown()
+
+
 ## The statuses drawn as icons right now, for traces.
 func shown_icons() -> Array[StringName]:
 	var shown: Array[StringName] = []
@@ -234,11 +239,17 @@ func shown_icons() -> Array[StringName]:
 
 
 func _refresh_label() -> void:
-	var ratio: float = clampf(float(_hp) / maxf(_max_hp, 1), 0.0, 1.0)
-	_set_bar(_bar_fill, ratio)
-	_bar_fill.modulate = BAR_FULL if ratio > 0.6 else (BAR_HURT if ratio > 0.3 else BAR_LOW)
-	_set_bar(_bar_shield, clampf(float(_shield) / maxf(_max_hp, 1), 0.0, 1.0))
+	bar.set_values(_hp, _shield)
+	body.set_low(bar.low())
+	body.set_tint(StatusFx.FROST, 0.45 if _statuses.has(&"chilled") else 0.0)
+	_status_fx.show_state(_statuses, _shield)
 	_label.text = _compose(true)
+	var loss: String = bar.preview_text().trim_suffix("KO").strip_edges()
+	if loss != "":
+		# The loss replaces the health line: as narrow as it, so neighbours never overlap.
+		var rest: int = _label.text.find("\n")
+		_label.text = loss + (_label.text.substr(rest) if rest >= 0 else "")
+	_label.modulate = PREVIEW_COLOR if loss != "" else (VETERAN_COLOR if _veteran else Color.WHITE)
 	_refresh_icons()
 
 
@@ -273,30 +284,3 @@ func _refresh_icons() -> void:
 		sprite.pixel_size = ICON_WORLD_SIZE / maxf(icon.get_width(), 1.0)
 		sprite.position.x = (index - (shown.size() - 1) * 0.5) * ICON_SPACING
 		_icon_row.add_child(sprite)
-
-
-## One layer of the health bar: a camera-facing strip whose left edge stays put as it shrinks.
-func _bar_sprite(color: Color, priority: int) -> Sprite3D:
-	if _bar_texture == null:
-		var image := Image.create_empty(BAR_SIZE.x, BAR_SIZE.y, false, Image.FORMAT_RGBA8)
-		image.fill(Color.WHITE)
-		_bar_texture = ImageTexture.create_from_image(image)
-	var bar := Sprite3D.new()
-	bar.texture = _bar_texture
-	bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	bar.no_depth_test = true
-	bar.shaded = false
-	bar.render_priority = priority
-	bar.pixel_size = BAR_PIXEL
-	bar.centered = false
-	bar.offset = Vector2(-BAR_SIZE.x * 0.5, -BAR_SIZE.y * 0.5)
-	bar.region_enabled = true
-	bar.region_rect = Rect2(Vector2.ZERO, BAR_SIZE)
-	bar.modulate = color
-	bar.position.y = BAR_HEIGHT
-	return bar
-
-
-static func _set_bar(bar: Sprite3D, ratio: float) -> void:
-	bar.visible = ratio > 0.0
-	bar.region_rect = Rect2(0, 0, maxf(BAR_SIZE.x * ratio, 1.0), BAR_SIZE.y)

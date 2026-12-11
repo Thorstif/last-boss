@@ -3,7 +3,7 @@ extends Control
 ## The upgrade pick after a win: three cards over a dimmed board. Each card shows the spell it
 ## changes (icon), the name, which build it belongs to, its one-line effect and the numbers it
 ## changes, before and after. A tap selects a card and a second tap on it takes it, so a stray
-## tap never commits.
+## tap never commits. The cards deal in one after another, and the selected one lifts.
 
 signal chosen(upgrade: UpgradeDef)
 
@@ -12,10 +12,13 @@ const ICON_SIZE: float = 96.0
 ## The cards' width: the phone's width less its margins, and no wider on a desktop.
 const COLUMN_WIDTH: float = 640.0
 const NUMBERS_COLOR: Color = Color(0.62, 0.86, 1.0)
+const DEAL_STAGGER: float = 0.09
+const LIFT: float = 1.04
 
 var _offer: Array[UpgradeDef] = []
 var _selected: StringName = &""
 var _cards: Dictionary[StringName, Button] = {}
+var _icons: Dictionary[StringName, TextureRect] = {}
 var _heading: Label
 var _footer: Label
 var _list: VBoxContainer
@@ -77,12 +80,14 @@ func show_offer(
 		_cards[upgrade.id] = card
 	_refresh()
 	visible = not offer.is_empty()
+	_deal()
 
 
 func close() -> void:
 	for card: Button in _cards.values():
 		card.queue_free()
 	_cards.clear()
+	_icons.clear()
 	_offer = []
 	_selected = &""
 	visible = false
@@ -90,6 +95,15 @@ func close() -> void:
 
 func selected() -> StringName:
 	return _selected
+
+
+## The picture on `upgrade_id`'s card and where it is on screen, for the take animation:
+## {"texture", "rect"}, or empty.
+func card_icon_at(upgrade_id: StringName) -> Dictionary:
+	var icon: TextureRect = _icons.get(upgrade_id)
+	if icon == null or icon.texture == null:
+		return {}
+	return {"texture": icon.texture, "rect": icon.get_global_rect()}
 
 
 func _on_card_pressed(upgrade: UpgradeDef) -> void:
@@ -100,9 +114,27 @@ func _on_card_pressed(upgrade: UpgradeDef) -> void:
 	_refresh()
 
 
+## The cards come in one after another: each fades in and springs up to size.
+func _deal() -> void:
+	var order: int = 0
+	for card: Button in _cards.values():
+		card.modulate.a = 0.0
+		card.scale = Vector2.ONE * 0.9
+		var tween: Tween = card.create_tween().set_parallel()
+		tween.tween_property(card, "modulate:a", 1.0, 0.18).set_delay(order * DEAL_STAGGER)
+		tween.tween_property(card, "scale", Vector2.ONE, 0.3).set_delay(order * DEAL_STAGGER) \
+			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		order += 1
+
+
 func _refresh() -> void:
 	for id: StringName in _cards:
-		_cards[id].theme_type_variation = &"ArmedButton" if id == _selected else &""
+		var card: Button = _cards[id]
+		card.theme_type_variation = &"ArmedButton" if id == _selected else &""
+		if card.modulate.a >= 1.0:  # not while dealing in
+			var lift: Tween = card.create_tween()
+			lift.tween_property(card, "scale", Vector2.ONE * (LIFT if id == _selected else 1.0), 0.14) \
+				.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	if _selected == &"":
 		_footer.text = "Tap a card to look at it, tap it again to take it."
 	else:
@@ -116,6 +148,8 @@ func _card(upgrade: UpgradeDef, base: UnitDef, owned: Array[UpgradeDef], icons: 
 	card.name = "Upgrade_%s" % upgrade.id
 	card.custom_minimum_size = Vector2(0, CARD_HEIGHT)
 	card.pressed.connect(_on_card_pressed.bind(upgrade))
+	card.set_meta(ButtonFx.OWN_MOTION, true)
+	card.resized.connect(func() -> void: card.pivot_offset = card.size * 0.5)
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.offset_left = 20
@@ -133,6 +167,7 @@ func _card(upgrade: UpgradeDef, base: UnitDef, owned: Array[UpgradeDef], icons: 
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
+	_icons[upgrade.id] = icon
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.alignment = BoxContainer.ALIGNMENT_CENTER

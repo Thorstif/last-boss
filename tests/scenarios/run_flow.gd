@@ -38,10 +38,14 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect(not fight.get("feel", {}).get("shake", true), "with screen shake off, as chosen")
 	ctx.expect(FileAccess.file_exists(SAVE), "and the run is saved")
 	ctx.expect((fight.get("notice") as String).begins_with("Fight 1 of 6"), "the Guild notice names the fight")
+	await _settled(ctx)
+	ctx.expect_eq(ctx.state().get("waiting_to_enter"), 2, "the party waits outside the door")
 	await ctx.step("guild notice")
 	await _tap_battle_button(ctx, "NoticeButton")
 	ctx.expect_eq(ctx.state().get("notice"), "", "Begin closes the notice")
-	await ctx.step("fight 1")
+	await ctx.wait_seconds(0.35)
+	ctx.expect_eq(ctx.state().get("waiting_to_enter"), 0, "and walks in once the notice is closed")
+	await ctx.step("fight 1, heroes filing in")
 
 	# Win: heroes on 3 health beside the boss, then Frost Nova.
 	var slot: int = 0
@@ -69,6 +73,7 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(picking.get("encounter"), 2, "resumed at fight 2")
 	ctx.expect_eq(picking.get("offer"), offer, "with the same offer waiting")
 	ctx.expect((picking.get("hint") as String).contains("Choose an upgrade"), "and it asks for the pick")
+	await _settled(ctx)
 	await ctx.step("resumed on the pick")
 
 	await _tap_battle_button(ctx, "Upgrade_%s" % offer[0])
@@ -76,6 +81,7 @@ func run(ctx: ScenarioContext) -> void:
 	await _tap_battle_button(ctx, "Upgrade_%s" % offer[0])
 	var picked: Dictionary = ctx.state()
 	ctx.expect((picked.get("notice") as String).begins_with("Fight 2 of 6"), "the next notice follows the pick")
+	await _settled(ctx)
 	await ctx.step("notice for fight 2")
 	await _tap_battle_button(ctx, "NoticeButton")
 	ctx.expect_eq(picked.get("upgrades"), [offer[0]], "the pick is taken")
@@ -92,6 +98,7 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(again.get("upgrades"), [offer[0]], "with the upgrade kept")
 	ctx.expect_eq(again.get("offer"), [], "and no offer")
 	ctx.expect_eq(((again.get("log") as Dictionary).get("offers") as Array).size(), 1, "the log kept the pick")
+	await _settled(ctx)
 	await ctx.step("resumed fight 2")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
@@ -125,3 +132,9 @@ func _tap_battle_button(ctx: ScenarioContext, button: String) -> void:
 	var centre: Array = buttons[button]["center"]
 	await ctx.tap(Vector2(centre[0], centre[1]))
 	await ctx.wait_frames(2)
+
+
+## Fades and dealing cards finish before a screenshot.
+func _settled(ctx: ScenarioContext) -> void:
+	await ctx.wait_until(func() -> bool: return not ctx.state().get("animating", false), "the screen to settle")
+	await ctx.wait_seconds(0.4)

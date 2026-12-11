@@ -98,6 +98,14 @@ var _hero_turns_playing: bool = false
 var _undo: Array[Dictionary] = []
 ## The player's screen shake and vibration settings.
 var _feel: Feel
+## What the aimed spell would do to each unit (Feel.hit_preview), while one is aimed.
+var _hit_preview: Dictionary = {}
+## Why the latest tap was refused ("Need 3 AP", "Out of reach"), for traces.
+var _refused: String = ""
+## The upgrade just taken: its spell's button flashes once the next fight is on screen.
+var _fresh_upgrade: UpgradeDef
+var _grade: ScreenGrade
+var _fade: ScreenFade
 
 @onready var _board_view: BoardView = %BoardView
 @onready var _camera: BoardCamera = %Camera
@@ -130,6 +138,10 @@ func _ready() -> void:
 	_presenter.feel = _feel
 	_camera.shake_enabled = _feel.shake
 	_board_view.pulse(LAYER_WINDUP, true)
+	_grade = ScreenGrade.new()
+	add_child(_grade)
+	_fade = ScreenFade.new()
+	add_child(_fade)
 	_hud.setup(boss_def.abilities, ui_icons, BuildInfo.version())
 	_hud.ability_pressed.connect(_on_ability_pressed)
 	_hud.ability_held.connect(_on_ability_held)
@@ -138,9 +150,13 @@ func _ready() -> void:
 	_hud.speed_pressed.connect(_on_speed_pressed)
 	_hud.upgrade_chosen.connect(_on_upgrade_chosen)
 	_hud.copy_log_pressed.connect(_on_copy_log)
-	_hud.notice_closed.connect(_update_status)
+	_hud.notice_closed.connect(_on_notice_closed)
+	_hud.ability_refused.connect(_on_ability_refused)
 	_hud.layout_changed.connect(_frame_camera)
 	_presenter.banner_shown.connect(_hud.banner.show_text)
+	_presenter.callout_shown.connect(func(text: String) -> void: _hud.banner.stamp(text, SpellFx.GOLD))
+	_presenter.outcome_shown.connect(_on_outcome_shown)
+	ButtonFx.watch(self)
 	_frame_camera()
 	if resume_offer:
 		# Reloaded while choosing an upgrade: the pick comes first, then the fight it was for.
@@ -158,6 +174,9 @@ func _ready() -> void:
 ## battle with the boss at its carried-over health, and the heroes' opening turns.
 func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] = []) -> void:
 	_presenter.clear()
+	_grade.reset()
+	_hud.banner.hide_now()
+	_frame_camera()
 	_over = false
 	_ability = null
 	_preview_path = []
@@ -185,6 +204,7 @@ func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] =
 			party.append(hero.def)
 		var notice: PackedStringArray = BattleText.notice(_encounter_number, _run.encounter_count(), party)
 		_hud.show_notice(notice[0], notice[1])
+		_presenter.stage_entrance(_state.living(Team.HERO), board)
 	_show_reach()
 
 
@@ -261,13 +281,39 @@ func debug_state() -> Dictionary:
 		"offer": _offer.map(func(u: UpgradeDef) -> String: return String(u.id)),
 		"upgrades": _run.upgrades.map(func(u: UpgradeDef) -> String: return String(u.id)),
 		"run_outcome": Run.Outcome.keys()[_outcome] if _over else "",
-		"animating": _presenter.playing,
+		"animating": _presenter.playing or _fade.fading(),
 		"speed": _presenter.speed,
 		"cues": _presenter.cues.duplicate(),
 		"banner": _hud.banner.text(),
 		"charging": _charging(),
 		"feel": {"shake": _feel.shake, "vibration": _feel.vibration},
+		"hit_preview": _preview_texts(),
+		"refused": _refused,
+		"tethers": _presenter.tethers(),
+		"waiting_to_enter": _presenter.waiting_to_enter(),
+		"grade": _grade.state(),
+		"effects": _effects_shown(),
 	}
+
+
+## What each unit's health bar previews right now, by unit id (only those with something).
+func _preview_texts() -> Dictionary:
+	var texts: Dictionary = {}
+	for unit: UnitState in _state.units:
+		var text: String = _presenter.preview_text(unit.id)
+		if text != "":
+			texts[str(unit.id)] = text
+	return texts
+
+
+## The status looks on the board, by unit id (only units showing any).
+func _effects_shown() -> Dictionary:
+	var shown: Dictionary = {}
+	for unit: UnitState in _state.units:
+		var effects: Array[String] = _presenter.effects_of(unit.id)
+		if not effects.is_empty():
+			shown[str(unit.id)] = effects
+	return shown
 
 
 ## Units whose wind-up aura is showing, for traces.
@@ -368,8 +414,11 @@ func debug_windup(unit_id: int, ability_id: String, x: int, y: int) -> void:
 	_show_reach()
 
 
-func debug_add_status(unit_id: int, status: String, turns: int) -> void:
+## `source`: who caused it (for Taunt, the unit taunting).
+func debug_add_status(unit_id: int, status: String, turns: int, source: int = -1) -> void:
 	_state.unit(unit_id).statuses[StringName(status)] = turns
+	if StringName(status) == Status.TAUNTED:
+		_state.unit(unit_id).taunter = source
 	_presenter.sync(_state.unit(unit_id))
 	_update_status()
 
@@ -422,6 +471,8 @@ func _dismiss_info() -> void:
 
 func _on_move_tapped(cell: Vector2i) -> void:
 	if not Rules.reachable_tiles(_state, BOSS_ID).has(cell):
+		if _input_state == InputState.IDLE and cell != _state.unit(BOSS_ID).pos:
+			_refuse_tile(cell)
 		_cancel_preview()
 		return
 	if _input_state == InputState.MOVE_PREVIEW and cell == _preview_target:
@@ -432,6 +483,14 @@ func _on_move_tapped(cell: Vector2i) -> void:
 	_input_state = InputState.MOVE_PREVIEW
 	_board_view.show_tiles(LAYER_PATH, _preview_path, PATH_COLOR)
 	_update_status()
+
+
+## A tap on a tile the boss cannot walk to, with nothing to back out of: a red cross and a buzz,
+## so the tap was clearly heard.
+func _refuse_tile(cell: Vector2i) -> void:
+	_refused = "Out of reach" if not board.blocks_move(cell) else "Blocked"
+	SpellFx.cross(_board_view, _board_view.cell_to_world(cell))
+	_feel.buzz(20)
 
 
 func _on_target_tapped(cell: Vector2i) -> void:
@@ -478,7 +537,53 @@ func _preview_cast(target: Vector2i) -> void:
 	_input_state = InputState.CAST_PREVIEW
 	var boss: UnitState = _state.unit(BOSS_ID)
 	_board_view.show_tiles(LAYER_AREA, Targeting.area(_state, boss, _ability, target), AREA_COLOR)
+	_hit_preview = Feel.hit_preview(Rules.preview(_state, CastCommand.create(BOSS_ID, _ability.id, target)))
+	_presenter.preview_hits(_hit_preview)
 	_update_status()
+
+
+## The notice is dismissed: the heroes file in, and a fresh upgrade's spell flashes.
+func _on_notice_closed() -> void:
+	_presenter.enter()
+	_flash_fresh_upgrade()
+	_update_status()
+
+
+## A spell that cannot be cast now was tapped: say why, wiggle it and buzz.
+func _on_ability_refused(ability_id: StringName) -> void:
+	if _input_state == InputState.LOCKED:
+		return
+	var ability: AbilityDef = _state.unit(BOSS_ID).ability(ability_id)
+	var cooldown: int = _state.unit(BOSS_ID).cooldowns.get(ability_id, 0)
+	if cooldown > 0:
+		_refused = "%s recharges in %d turn%s." % [ability.display_name, cooldown, "" if cooldown == 1 else "s"]
+	else:
+		_refused = "%s needs %d AP; you have %d." % [
+			ability.display_name, ability.ap_cost, _state.unit(BOSS_ID).ap.current]
+	_dismiss_info()
+	_tooltip = _refused
+	ButtonFx.wiggle(_hud.ability_button(ability_id))
+	_feel.buzz(25)
+	_update_status()
+
+
+## The fight is decided: stamp the result, and on a defeat drain the colour.
+func _on_outcome_shown(text: String, won: bool) -> void:
+	_hud.banner.stamp(text, SpellFx.GOLD if won else SpellFx.REFUSED, true)
+	if not won:
+		_grade.drain()
+
+
+func _flash_fresh_upgrade() -> void:
+	if _fresh_upgrade == null:
+		return
+	for ability: AbilityDef in _state.unit(BOSS_ID).def.abilities:
+		var changed: bool = ability.id == _fresh_upgrade.attaches_to \
+			or (_fresh_upgrade.attaches_to_tag != &"" and ability.tags.has(_fresh_upgrade.attaches_to_tag))
+		var button: Button = _hud.ability_button(ability.id)
+		if changed and button != null:
+			ButtonFx.flash(button)
+	_fresh_upgrade = null
 
 
 func _confirm_move() -> void:
@@ -549,10 +654,12 @@ func _show_offer(offer: Array[UpgradeDef], heading: String) -> void:
 	if offer.is_empty():
 		return
 	_note_hint(&"offer")
+	_hud.banner.hide_now()  # the pick's own heading says "Victory!"
 	_hud.show_pick(offer, boss_def, _run.upgrades, heading)
 
 
 func _on_upgrade_chosen(upgrade: UpgradeDef) -> void:
+	_fresh_upgrade = upgrade
 	_log.note_offer(_offer, upgrade)
 	_run.take(upgrade)
 	_offer = []
@@ -564,6 +671,8 @@ func _on_upgrade_chosen(upgrade: UpgradeDef) -> void:
 		# A resumed pick: build the fight it was waiting on again so the upgrade is in it. The
 		# seed's streams make it the same party and the same opening.
 		_begin_encounter()
+	if not _hud.notice_showing():
+		_flash_fresh_upgrade()
 	_update_status()
 
 
@@ -575,6 +684,7 @@ func _advance_run() -> void:
 	if _outcome != Run.Outcome.CONTINUE:
 		_run = Run.new(run_def, boss_def, _run.run_seed + 1)
 		_log = RunLog.new(BuildInfo.version(), _run.run_seed)
+	_fade.reveal()
 	_begin_encounter()
 
 
@@ -609,6 +719,7 @@ func _show_summary() -> void:
 	if deadliest != "" and deadliest != "burning":
 		lines.append("The %s hurt you most. Deal with it first next time." % deadliest.capitalize())
 	lines.append("Seed %d, build %s." % [_run.run_seed, _log.version])
+	_hud.banner.hide_now()
 	_hud.show_summary("\n".join(lines))
 
 
@@ -742,6 +853,9 @@ func _any_windup() -> bool:
 func _clear_highlights() -> void:
 	for layer: StringName in [LAYER_REACH, LAYER_PATH, LAYER_TARGETS, LAYER_AREA, LAYER_THREAT]:
 		_board_view.clear_tiles(layer)
+	if not _hit_preview.is_empty():
+		_hit_preview = {}
+		_presenter.preview_hits({})
 
 
 func _update_status() -> void:
@@ -771,6 +885,8 @@ func _update_status() -> void:
 	model.locked = locked
 	model.cooldowns = boss.cooldowns
 	_hud.refresh(_state, BOSS_ID, model)
+	if _state.winner() == Team.NONE:
+		_grade.set_tension(Feel.tension(_state.round_number))
 
 
 ## The AP the current preview would spend, for the amber pips.

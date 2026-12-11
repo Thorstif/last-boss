@@ -29,6 +29,7 @@ func run(ctx: ScenarioContext) -> void:
 		ctx.expect(float(size[0]) >= 48.0 and float(size[1]) >= 48.0, "Upgrade_%s is at least 48 px" % id)
 	ctx.expect(won.get("picking"), "the pick covers the board")
 	ctx.expect(not buttons.has("Ability_fireball"), "the spell buttons make way for the offer")
+	await ctx.wait_seconds(0.5)  # the cards deal in
 	await ctx.step("three upgrades offered")
 
 	var chosen: String = offer[0]
