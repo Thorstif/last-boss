@@ -24,10 +24,26 @@ as you go.
   suggests. Watch its pick rate in run logs. Where: `data/upgrades/deep_reserves.tres`.
 - [ ] **Wind-up numbers kept as built:** Aimed Shot, Charge and Prayer cost 2 AP, cooldown 2;
   Aimed Shot range 8 and 8 damage; Charge range 5, 6 damage plus Rooted 1; Prayer heals all
-  allies 5. Force Wave (boss): 2 AP, cooldown 2, push 2, 3 damage if blocked. Heroes declare
-  only with exactly 2 AP left. Why: no evidence yet to change them. The simulator shows few
-  wind-ups declared per fight. Check the landed/declared numbers in real run logs against the
-  target of about 1 in 3. Where: `data/abilities/*.tres`, `HeroAI._windup_declaration`.
+  allies 5. Force Wave (boss): 2 AP, cooldown 2, push 2, 3 damage if blocked. Why: no evidence
+  yet to change them. Check the landed/declared numbers in real run logs against the target of
+  about 1 in 3. Where: `data/abilities/*.tres`.
+- [ ] **Heroes wind up more often** (AI only, no data changed). They used to declare only with
+  exactly 2 AP left. Now they also declare in two more cases:
+  - a hero with nothing to attack or heal from any tile it can reach walks into line and
+    declares, instead of only walking;
+  - a hero about to end its turn with AP to spare declares rather than wasting it.
+
+  A declaration is valued at half its damage or healing (`HeroAI.WINDUP_DISCOUNT`), because it
+  lands a round later and the boss can dodge.
+
+  In the simulator (10 fights per party), declarations went from 29 to 44 and landed wind-ups
+  from 12 to 24. The boss's win rates moved by 10 points at most in either direction, which is
+  noise at that sample size.
+
+  Not done: a hero with a target in reach still attacks rather than winding up. The AI scores
+  one action at a time, so it cannot see that 4 AP buys two attacks; letting it prefer wind-ups
+  there made Rangers give up two Shots for one Aimed Shot. Fixing that means planning whole
+  turns. Where: `HeroAI.decide`, `HeroAI._windups_from`.
 - [ ] **The three tuning questions are left as they are:** boss 6 AP, initiative order as in the
   unit data, 30% heal between fights. Let playtests decide. Change one knob at a time, boss AP
   first (the doc's order).

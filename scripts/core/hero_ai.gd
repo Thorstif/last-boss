@@ -12,6 +12,10 @@ extends RefCounted
 const MAX_STEPS: int = 6
 ## A healing wind-up is declared only when it would restore at least this much health in total.
 const MIN_WINDUP_HEAL: int = 8
+## What a declared wind-up is worth against doing the same now: it lands a round later, and the
+## boss sees the marked tiles and can step off them (or stun the hero).
+## TODO(review): a guess; the simulator lands about half of them. See DECISIONS_TO_REVIEW.md.
+const WINDUP_DISCOUNT: float = 0.5
 
 
 ## Plays the active hero's whole turn, including ending it, and returns everything that happened.
@@ -40,23 +44,30 @@ static func decide(state: BattleState, rng: RandomNumberGenerator) -> Array[Comm
 	var declaration: Array[Command] = _windup_declaration(state, hero)
 	if not declaration.is_empty():
 		return declaration
+	var stay_score: float = score(state, state, [], hero.id)
 	var best: Array[Command] = []
-	var best_score: float = score(state, state, [], hero.id) + _noise(profile, rng)
+	var best_score: float = stay_score + _noise(profile, rng)
+	var could_act: bool = false
+	var declarations: Array[Array] = []  # [move, score, declare command]
 	var flood: FloodResult = Rules.movement_flood(state, hero)
 	var tiles: Array[Vector2i] = [hero.pos]
 	tiles.append_array(Grid.stoppable(flood, state.ally_cells(hero)))
 	for tile: Vector2i in tiles:
 		var moved: BattleState = state
 		var move: Array[Command] = []
+		var here: float = stay_score
 		if tile != hero.pos:
 			var move_command: Command = Commands.move(hero.id, Grid.path_to(flood, tile))
 			moved = state.clone()
 			var move_events: Array[BattleEvent] = Rules.apply(moved, move_command)
 			move.append(move_command)
-			var move_score: float = score(state, moved, move_events, hero.id) + _noise(profile, rng)
+			here = score(state, moved, move_events, hero.id)
+			var move_score: float = here + _noise(profile, rng)
 			if move_score > best_score:
 				best_score = move_score
 				best = move
+		for option: Array in _windups_from(moved, moved.unit(hero.id)):
+			declarations.append([move, here + option[1], option[0]])
 		for ability: AbilityDef in hero.def.abilities:
 			var mover: UnitState = moved.unit(hero.id)
 			if ability.is_windup or mover.cooldowns.get(ability.id, 0) > 0 \
@@ -66,6 +77,7 @@ static func decide(state: BattleState, rng: RandomNumberGenerator) -> Array[Comm
 				var cast: Command = Commands.cast(hero.id, ability.id, target)
 				if Rules.illegal_reason(moved, cast) != "":
 					continue  # e.g. a Rooted caster's teleport: targetable, but refused
+				could_act = true
 				var after: BattleState = moved.clone()
 				var events: Array[BattleEvent] = Rules.apply(after, cast)
 				var total: float = score(state, after, events, hero.id) + _noise(profile, rng)
@@ -73,6 +85,19 @@ static func decide(state: BattleState, rng: RandomNumberGenerator) -> Array[Comm
 					best_score = total
 					best = move.duplicate()
 					best.append(cast)
+	if not could_act:
+		# Nobody to attack or heal from any reachable tile this step: rather than only walking,
+		# walk into line and wind up. (With a target in reach the hero attacks, which also beats
+		# winding up when its AP buys two attacks; one-step scoring cannot see that.)
+		for option: Array in declarations:
+			var declared: float = float(option[1]) + _noise(profile, rng)
+			if declared > best_score:
+				best_score = declared
+				best = (option[0] as Array[Command]).duplicate()
+				best.append(option[2])
+	if best.is_empty():
+		# About to end the turn with AP to spare: a wind-up uses it rather than wasting it.
+		return _windup_declaration(state, hero, true)
 	return best
 
 
@@ -120,13 +145,17 @@ static func score(
 	return total
 
 
-## The wind-up rule: with exactly the AP a wind-up costs left (declaring ends the turn, so nothing
-## is wasted), declare one that is off cooldown and would hit the boss where it stands. A healing
-## wind-up is declared when it would restore enough health.
-static func _windup_declaration(state: BattleState, hero: UnitState) -> Array[Command]:
+## The wind-up rule: declare one that is off cooldown and would hit the boss where it stands (a
+## healing wind-up: would restore enough health). Declaring ends the turn, so it is declared with
+## exactly its cost left, or, with `spare_ap`, whenever the hero would otherwise end its turn.
+static func _windup_declaration(
+		state: BattleState, hero: UnitState, spare_ap: bool = false) -> Array[Command]:
 	for ability: AbilityDef in hero.def.abilities:
-		if not ability.is_windup or hero.has_windup() or hero.ap.current != ability.ap_cost \
-				or hero.cooldowns.get(ability.id, 0) > 0:
+		if not ability.is_windup or hero.has_windup() or hero.cooldowns.get(ability.id, 0) > 0:
+			continue
+		var affordable: bool = hero.ap.can_afford(ability.ap_cost) if spare_ap \
+				else hero.ap.current == ability.ap_cost
+		if not affordable:
 			continue
 		if ability.shape == AbilityDef.Shape.LINE:
 			for foe: UnitState in state.living(Team.BOSS if hero.team == Team.HERO else Team.HERO):
@@ -135,6 +164,53 @@ static func _windup_declaration(state: BattleState, hero: UnitState) -> Array[Co
 		elif ability.shape == AbilityDef.Shape.SELF and _heal_value(state, hero, ability) >= MIN_WINDUP_HEAL:
 			return [Commands.declare_windup(hero.id, ability.id, hero.pos)]
 	return []
+
+
+## Every wind-up `hero` could declare where it stands, as [command, value] pairs: what it would
+## do, discounted for landing later or not at all. Only those that leave less than a whole
+## attack's or heal's AP unspent, since declaring ends the turn.
+static func _windups_from(state: BattleState, hero: UnitState) -> Array[Array]:
+	var found: Array[Array] = []
+	var profile: HeroProfile = hero.def.ai_profile
+	if hero.has_windup():
+		return found
+	for ability: AbilityDef in hero.def.abilities:
+		if not ability.is_windup or hero.cooldowns.get(ability.id, 0) > 0 \
+				or not hero.ap.can_afford(ability.ap_cost):
+			continue
+		var left: int = hero.ap.current - ability.ap_cost
+		if left >= _cheapest_action(hero):
+			continue  # never declare away the AP for a whole attack or heal
+		if ability.shape == AbilityDef.Shape.LINE:
+			for foe: UnitState in state.living(Team.BOSS if hero.team == Team.HERO else Team.HERO):
+				if Targeting.is_valid(state, hero, ability, foe.pos):
+					found.append([Commands.declare_windup(hero.id, ability.id, foe.pos),
+						WINDUP_DISCOUNT * profile.damage_weight * _damage_of(ability)])
+					break
+		elif ability.shape == AbilityDef.Shape.SELF:
+			var healed: int = _heal_value(state, hero, ability)
+			if healed >= MIN_WINDUP_HEAL:
+				found.append([Commands.declare_windup(hero.id, ability.id, hero.pos),
+					WINDUP_DISCOUNT * profile.heal_weight * healed])
+	return found
+
+
+## The AP cost of the cheapest ready ability that is not a wind-up (a large number if none is).
+static func _cheapest_action(hero: UnitState) -> int:
+	var cheapest: int = 1_000
+	for ability: AbilityDef in hero.def.abilities:
+		if not ability.is_windup and hero.cooldowns.get(ability.id, 0) == 0:
+			cheapest = mini(cheapest, ability.ap_cost)
+	return cheapest
+
+
+## The damage an ability's unconditional damage effects deal to one target.
+static func _damage_of(ability: AbilityDef) -> int:
+	var total: int = 0
+	for effect: EffectDef in ability.effects:
+		if effect.kind == EffectDef.Kind.DAMAGE and effect.only_if_status == &"":
+			total += effect.amount
+	return total
 
 
 ## Whether some ready line wind-up of `hero` would catch `foe` where it stands now.
