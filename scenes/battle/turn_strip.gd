@@ -1,0 +1,45 @@
+class_name TurnStrip
+extends HBoxContainer
+## The turn-order strip across the top: every living unit from the one acting now onwards, in
+## its body colour. The one acting has a white border. Display only; it takes no taps.
+
+const CHIP_SIZE: Vector2 = Vector2(52, 40)
+
+
+## Redraws the strip for `state`. The boss is "You"; heroes show their first letter.
+func show_order(state: BattleState, boss_id: int) -> void:
+	for child: Node in get_children():
+		child.queue_free()
+	var order: Array[int] = state.turn_order
+	if order.is_empty():
+		return
+	var start: int = maxi(0, order.find(state.active().id))
+	for offset: int in order.size():
+		var unit: UnitState = state.unit(order[(start + offset) % order.size()])
+		if unit.is_alive():
+			add_child(_chip(unit, unit.id == boss_id, offset == 0))
+
+
+func _chip(unit: UnitState, is_boss: bool, acting: bool) -> PanelContainer:
+	var style := StyleBoxFlat.new()
+	style.bg_color = unit.def.color.darkened(0.25)
+	style.set_corner_radius_all(6)
+	if acting:
+		style.set_border_width_all(3)
+		style.border_color = Color.WHITE
+	var chip := PanelContainer.new()
+	chip.name = "Turn_%d" % unit.id
+	chip.custom_minimum_size = CHIP_SIZE
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.text = "You" if is_boss else unit.def.display_name.left(1)
+	if unit.def.trait_name != "":
+		label.text += "*"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 6)
+	chip.add_child(label)
+	return chip

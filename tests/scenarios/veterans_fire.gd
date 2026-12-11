@@ -54,6 +54,9 @@ func _tap_button(ctx: ScenarioContext, button: String) -> void:
 	var centre: Array = buttons[button]["center"]
 	await ctx.tap(Vector2(centre[0], centre[1]))
 	await ctx.wait_frames(2)
+	if button == "EndTurnButton" and ctx.state().get("confirm_end", false):
+		await ctx.tap(Vector2(centre[0], centre[1]))  # confirm losing the spare AP
+		await ctx.wait_frames(2)
 
 
 func _tap_cell(ctx: ScenarioContext, x: int, y: int) -> void:

@@ -20,6 +20,13 @@ const LAYER_AREA: StringName = &"area"
 ## Tiles a hero has marked for a declared wind-up. Never cleared by previews.
 const LAYER_WINDUP: StringName = &"windup"
 const LAYER_GROUND: StringName = &"ground"
+## Where a tapped hero could hit next turn.
+const LAYER_THREAT: StringName = &"threat"
+const THREAT_COLOR: Color = Color(1.0, 0.75, 0.10, 0.45)
+## Hold an ability button this long for its tooltip instead of arming it.
+const LONG_PRESS_SECONDS: float = 0.5
+## End turn asks first when more AP than this would be lost.
+const WASTE_WARNING: int = 2
 const REACH_COLOR: Color = Color(0.60, 0.30, 1.0, 0.28)
 const PATH_COLOR: Color = Color(0.80, 0.92, 1.0, 0.75)
 const TARGET_COLOR: Color = Color(0.75, 0.92, 1.0, 0.45)
@@ -35,6 +42,8 @@ const BOSS_ID: int = 0
 @export var run_def: RunDef
 ## Seeds the tie-breaks in turn order; all battle randomness comes from this.
 @export var rng_seed: int = 1
+## Where the once-only hints remember what they have shown.
+@export var hints_path: String = "user://settings.json"
 
 var _state: BattleState
 var _input_state: InputState = InputState.IDLE
@@ -56,6 +65,18 @@ var _outcome: Run.Outcome = Run.Outcome.CONTINUE
 var _encounter_number: int = 1
 ## The upgrades on offer after a win, until one is picked.
 var _offer: Array[UpgradeDef] = []
+## The hero whose info card and threat range are showing, or -1.
+var _inspected: int = -1
+var _hints: HintBook
+## A once-only hint, shown under the regular one until the boss next acts.
+var _once_hint: String = ""
+## End turn was pressed once with AP to lose; the next press ends the turn.
+var _confirm_end: bool = false
+## Long-press tracking for the ability buttons.
+var _held: StringName = &""
+var _hold_token: int = 0
+var _tooltip: String = ""
+var _swallow_press: bool = false
 var _offer_buttons: Dictionary[StringName, Button] = {}
 var _last_taken: UpgradeDef
 var _ability_buttons: Dictionary[StringName, Button] = {}
@@ -63,6 +84,7 @@ var _ability_buttons: Dictionary[StringName, Button] = {}
 @onready var _board_view: BoardView = %BoardView
 @onready var _camera: BoardCamera = %Camera
 @onready var _status: Label = %StatusLabel
+@onready var _turn_strip: TurnStrip = %TurnStrip
 @onready var _ability_row: HBoxContainer = %AbilityRow
 @onready var _cancel_button: Button = %CancelButton
 @onready var _end_turn_button: Button = %EndTurnButton
@@ -89,6 +111,7 @@ func _ready() -> void:
 		push_error("Battle has no RunDef assigned")
 		run_def = RunDef.new()
 	_run = Run.new(run_def, boss_def, rng_seed)
+	_hints = HintBook.new(hints_path)
 	_build_ability_buttons()
 	_cancel_button.pressed.connect(_cancel_preview)
 	_end_turn_button.pressed.connect(_on_end_turn_pressed)
@@ -161,6 +184,12 @@ func debug_state() -> Dictionary:
 		},
 		"cooldowns": boss.cooldowns.duplicate(),
 		"units": units,
+		"confirm_end": _confirm_end,
+		"inspected": _inspected,
+		"threat": _board_view.layer_cells(LAYER_THREAT).size(),
+		"turn_strip": _turn_strip.get_children().filter(
+			func(chip: Node) -> bool: return not chip.is_queued_for_deletion()).map(
+			func(chip: Node) -> String: return (chip.get_child(0) as Label).text),
 		"ground": _state.ground.keys().map(func(t: Vector2i) -> Array: return [t.x, t.y]),
 		"input_state": InputState.keys()[_input_state],
 		"preview": preview,
@@ -245,6 +274,12 @@ func debug_jump(encounter_index: int, upgrade_ids: Array) -> void:
 	_begin_encounter()
 
 
+## Test hook: forget every once-only hint, so a scenario sees them fresh.
+func debug_reset_hints() -> void:
+	_hints.reset()
+	_once_hint = ""
+
+
 ## Test hook: with the AI off, heroes pass their turns, so a staged position stays put.
 func debug_set_hero_ai(enabled: bool) -> void:
 	_hero_ai = enabled
@@ -272,13 +307,35 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_cell_tapped(cell: Vector2i) -> void:
+	if _input_state == InputState.LOCKED:
+		return
+	_dismiss_info()
 	match _input_state:
-		InputState.LOCKED:
-			return
 		InputState.TARGETING, InputState.CAST_PREVIEW:
 			_on_target_tapped(cell)
 		_:
-			_on_move_tapped(cell)
+			var occupant: UnitState = _state.unit_at(cell)
+			if occupant != null and occupant.team == Team.HERO and occupant.is_alive():
+				_inspect(occupant)
+			else:
+				_on_move_tapped(cell)
+
+
+## Info card and threat range for a tapped hero.
+func _inspect(hero: UnitState) -> void:
+	_cancel_preview()
+	_inspected = hero.id
+	_board_view.clear_tiles(LAYER_REACH)
+	_board_view.show_tiles(LAYER_THREAT, Threat.tiles(_state, hero.id), THREAT_COLOR)
+	_update_status()
+
+
+## Clears the info card, the tooltip and a pending End turn confirmation.
+func _dismiss_info() -> void:
+	_inspected = -1
+	_tooltip = ""
+	_confirm_end = false
+	_board_view.clear_tiles(LAYER_THREAT)
 
 
 func _on_move_tapped(cell: Vector2i) -> void:
@@ -307,8 +364,9 @@ func _on_target_tapped(cell: Vector2i) -> void:
 
 
 func _on_ability_pressed(ability_id: StringName) -> void:
-	if _input_state == InputState.LOCKED:
+	if _input_state == InputState.LOCKED or _swallow_press:
 		return
+	_dismiss_info()
 	var ability: AbilityDef = _state.unit(BOSS_ID).ability(ability_id)
 	if ability == _ability and _input_state == InputState.CAST_PREVIEW:
 		_confirm_cast()
@@ -334,11 +392,13 @@ func _preview_cast(target: Vector2i) -> void:
 
 
 func _confirm_move() -> void:
+	_once_hint = ""
 	var events: Array[BattleEvent] = Rules.apply(_state, MoveCommand.create(BOSS_ID, _preview_path))
 	_lock_and_play(events)
 
 
 func _confirm_cast() -> void:
+	_once_hint = ""
 	var command := CastCommand.create(BOSS_ID, _ability.id, _cast_target)
 	var events: Array[BattleEvent] = Rules.apply(_state, command)
 	_lock_and_play(events)
@@ -350,6 +410,17 @@ func _on_end_turn_pressed() -> void:
 		return
 	if _input_state == InputState.LOCKED:
 		return
+	var boss: UnitState = _state.unit(BOSS_ID)
+	if boss.ap.wasted_if_ended() > WASTE_WARNING and not _confirm_end:
+		_dismiss_info()
+		_cancel_preview()
+		_confirm_end = true
+		_update_status()
+		return
+	_dismiss_info()
+	_once_hint = ""
+	if boss.ap.current > 0:
+		_note_hint(&"ap_left")
 	var events: Array[BattleEvent] = Rules.apply(_state, EndTurnCommand.create(BOSS_ID))
 	_pass_hero_turns(events)
 	_lock_and_play(events)
@@ -358,6 +429,8 @@ func _on_end_turn_pressed() -> void:
 ## Swaps the spell buttons for the upgrade choices (nothing happens if there are none to offer).
 func _show_offer(offer: Array[UpgradeDef]) -> void:
 	_offer = offer
+	if not offer.is_empty():
+		_note_hint(&"offer")
 	for upgrade: UpgradeDef in offer:
 		var button := Button.new()
 		button.name = "Upgrade_%s" % upgrade.id
@@ -428,7 +501,36 @@ func _on_presenter_finished() -> void:
 		_update_status()
 		return
 	_input_state = InputState.IDLE
+	_turn_start_hints()
 	_show_reach()
+
+
+## Once-only hints for what the boss faces as its turn starts, one at a time.
+func _turn_start_hints() -> void:
+	if _any_windup():
+		_note_hint(&"windup")
+	if _state.unit(BOSS_ID).statuses.has(Status.TAUNTED):
+		_note_hint(&"taunted")
+	if _heroes_adjacent():
+		_note_hint(&"clump")
+	_note_hint(&"hero_tap")
+
+
+## Shows a once-only hint unless another is already showing (that one waits for next time).
+func _note_hint(id: StringName) -> void:
+	if _once_hint == "" or id == &"offer":
+		var text: String = _hints.once(id)
+		if text != "":
+			_once_hint = text
+
+
+func _heroes_adjacent() -> bool:
+	var heroes: Array[UnitState] = _state.living(Team.HERO)
+	for first: int in heroes.size():
+		for second: int in range(first + 1, heroes.size()):
+			if Grid.distance(heroes[first].pos, heroes[second].pos) <= 1:
+				return true
+	return false
 
 
 func _cancel_preview() -> void:
@@ -471,7 +573,7 @@ func _any_windup() -> bool:
 
 
 func _clear_highlights() -> void:
-	for layer: StringName in [LAYER_REACH, LAYER_PATH, LAYER_TARGETS, LAYER_AREA]:
+	for layer: StringName in [LAYER_REACH, LAYER_PATH, LAYER_TARGETS, LAYER_AREA, LAYER_THREAT]:
 		_board_view.clear_tiles(layer)
 
 
@@ -483,11 +585,16 @@ func _update_status() -> void:
 	if boss.ap.move_pool > 0:
 		text += "   free steps %d" % boss.ap.move_pool
 	text += "\n" + _hint(boss)
+	if _once_hint != "" and _tooltip == "" and _inspected < 0:
+		text += "\n" + _once_hint
 	_status.text = text
+	_turn_strip.show_order(_state, BOSS_ID)
 	var locked: bool = _input_state == InputState.LOCKED
 	_cancel_button.disabled = _input_state == InputState.IDLE or locked
 	_end_turn_button.disabled = (locked and not _over) or not _offer.is_empty()
 	_end_turn_button.text = _end_turn_text()
+	if _confirm_end:
+		_end_turn_button.text = "Lose %d AP?" % boss.ap.wasted_if_ended()
 	for ability: AbilityDef in boss.def.abilities:
 		var button: Button = _ability_buttons[ability.id]
 		var cooldown: int = boss.cooldowns.get(ability.id, 0)
@@ -508,6 +615,13 @@ func _hint(boss: UnitState) -> String:
 			return "Victory!%s The Archmage heals to %d/%d." % [taken, _run.boss_hp, _run.boss_max_hp(boss_def)]
 		"heroes":
 			return "Defeat in fight %d. The run is over." % _encounter_number
+	if _tooltip != "":
+		return _tooltip
+	if _inspected >= 0:
+		return _info_card(_state.unit(_inspected))
+	if _confirm_end:
+		return "You would lose %d AP (only 2 carry over). Tap again to end the turn." \
+			% boss.ap.wasted_if_ended()
 	match _input_state:
 		InputState.MOVE_PREVIEW:
 			var cost: int = boss.ap.move_cost(_preview_path.size(), boss.move_rate())
@@ -519,6 +633,21 @@ func _hint(boss: UnitState) -> String:
 	if _any_windup():
 		return "Red tiles are hit on that hero's next turn. Step off, or push or stun the hero."
 	return "Tap a violet tile to move, or pick a spell."
+
+
+## The tapped hero's card: health, shield, statuses, wind-up and what the yellow tiles mean.
+func _info_card(hero: UnitState) -> String:
+	var title: String = hero.def.display_name
+	if hero.def.trait_name != "":
+		title += " (%s)" % hero.def.trait_name
+	var parts: PackedStringArray = ["%s %d/%d" % [title, hero.hp, hero.def.max_hp]]
+	if hero.shield > 0:
+		parts.append("shield %d" % hero.shield)
+	for status: StringName in hero.statuses:
+		parts.append("%s %d" % [String(status).capitalize(), hero.statuses[status]])
+	if hero.has_windup():
+		parts.append("winding up %s" % hero.ability(hero.windup_ability).display_name)
+	return "%s. Yellow: where it can hit next turn." % ", ".join(parts)
 
 
 ## Who the previewed cast would hit, read from the rules' own preview of the command.
@@ -579,8 +708,38 @@ func _build_ability_buttons() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 22)
 		button.pressed.connect(_on_ability_pressed.bind(ability.id))
+		button.gui_input.connect(_on_ability_gui_input.bind(ability.id))
 		_ability_row.add_child(button)
 		_ability_buttons[ability.id] = button
+
+
+## Long-press: holding a button shows its tooltip, and the release that follows does not arm it.
+func _on_ability_gui_input(event: InputEvent, ability_id: StringName) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if click.pressed:
+		_held = ability_id
+		_hold_token += 1
+		get_tree().create_timer(LONG_PRESS_SECONDS).timeout.connect(_on_hold_elapsed.bind(_hold_token))
+		return
+	_held = &""
+	if _swallow_press:
+		_end_swallow.call_deferred()
+
+
+func _on_hold_elapsed(token: int) -> void:
+	if token != _hold_token or _held == &"":
+		return
+	var ability: AbilityDef = _state.unit(BOSS_ID).ability(_held)
+	_dismiss_info()
+	_tooltip = AbilityText.describe(ability, _run.upgrades)
+	_swallow_press = true
+	_update_status()
+
+
+func _end_swallow() -> void:
+	_swallow_press = false
 
 
 func _spawn_view(unit: UnitState) -> void:

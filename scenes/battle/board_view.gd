@@ -66,6 +66,17 @@ func show_tiles(layer: StringName, cells: Array[Vector2i], color: Color) -> void
 		multi.set_instance_color(index, color)
 
 
+## How many cells a layer is showing (0 for a layer never used). For traces.
+func layer_cells(layer: StringName) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if not _layers.has(layer):
+		return cells
+	var multi: MultiMesh = (_layers[layer] as MultiMeshInstance3D).multimesh
+	for index: int in multi.instance_count:
+		cells.append(world_to_cell(multi.get_instance_transform(index).origin))
+	return cells
+
+
 func clear_tiles(layer: StringName) -> void:
 	if _layers.has(layer):
 		var instance: MultiMeshInstance3D = _layers[layer]

@@ -36,6 +36,9 @@ func _end_turn(ctx: ScenarioContext) -> void:
 	var centre: Array = buttons["EndTurnButton"]["center"]
 	await ctx.tap(Vector2(centre[0], centre[1]))
 	await ctx.wait_frames(2)
+	if ctx.state().get("confirm_end", false):
+		await ctx.tap(Vector2(centre[0], centre[1]))  # confirm losing the spare AP
+		await ctx.wait_frames(2)
 	await ctx.wait_until(
 		func() -> bool: return ctx.state().get("input_state") in ["IDLE", "LOCKED"] \
 			and not ctx.state().get("animating", true), "the heroes to finish their turns")

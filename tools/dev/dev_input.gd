@@ -8,7 +8,7 @@ extends RefCounted
 ## _unhandled_input and GUI controls exactly like real input.
 
 
-static func tap(tree: SceneTree, screen_pos: Vector2) -> void:
+static func tap(tree: SceneTree, screen_pos: Vector2, hold_seconds: float = 0.0) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = screen_pos
 	motion.global_position = screen_pos
@@ -22,6 +22,8 @@ static func tap(tree: SceneTree, screen_pos: Vector2) -> void:
 		click.global_position = screen_pos
 		Input.parse_input_event(click)
 		await tree.process_frame
+		if pressed and hold_seconds > 0.0:
+			await tree.create_timer(hold_seconds).timeout
 
 
 static func press_action(tree: SceneTree, action: StringName) -> void:

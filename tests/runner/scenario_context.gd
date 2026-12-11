@@ -96,6 +96,11 @@ func tap(screen_pos: Vector2) -> void:
 	await DevInput.tap(tree, screen_pos)
 
 
+## Presses at `screen_pos`, holds for `seconds`, then releases: a long-press.
+func long_press(screen_pos: Vector2, seconds: float = 0.8) -> void:
+	await DevInput.tap(tree, screen_pos, seconds)
+
+
 func press_action(action: StringName) -> void:
 	await DevInput.press_action(tree, action)
 
