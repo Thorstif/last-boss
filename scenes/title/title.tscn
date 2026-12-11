@@ -1,6 +1,17 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scenes/title/title.gd" id="1_title"]
+[ext_resource type="Theme" path="res://data/ui/game_theme.tres" id="2_theme"]
+[ext_resource type="Texture2D" path="res://art/icons/arcane_bolt.svg" id="3_emblem"]
+
+[sub_resource type="Gradient" id="Gradient_glow"]
+colors = PackedColorArray(0.32, 0.16, 0.62, 1, 0.07, 0.06, 0.11, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_glow"]
+gradient = SubResource("Gradient_glow")
+fill = 1
+fill_from = Vector2(0.5, 0.32)
+fill_to = Vector2(1.1, 0.95)
 
 [node name="Title" type="Control"]
 layout_mode = 3
@@ -9,9 +20,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("2_theme")
 script = ExtResource("1_title")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -19,7 +31,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.07, 0.07, 0.11, 1)
+texture = SubResource("GradientTexture2D_glow")
+expand_mode = 1
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -38,15 +51,23 @@ layout_mode = 2
 alignment = 1
 theme_override_constants/separation = 28
 
+[node name="Emblem" type="TextureRect" parent="Margin/Rows"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("3_emblem")
+expand_mode = 1
+stretch_mode = 5
+
 [node name="TitleLabel" type="Label" parent="Margin/Rows"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.55, 1, 1)
-theme_override_font_sizes/font_size = 64
+theme_type_variation = &"TitleLabel"
 text = "LAST BOSS"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Margin/Rows"]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.74, 0.9, 1)
 theme_override_font_sizes/font_size = 26
 text = "You are the Archmage at the end of the dungeon. Six hero parties are coming. Survive them all."
 horizontal_alignment = 1
@@ -68,13 +89,13 @@ text = "Continue"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
+theme_type_variation = &"AccentButton"
 theme_override_font_sizes/font_size = 34
 text = "Tap to start"
 
 [node name="VersionLabel" type="Label" parent="Margin/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.55, 0.65, 1)
-theme_override_font_sizes/font_size = 18
+theme_type_variation = &"MutedLabel"
 text = "build dev"
 horizontal_alignment = 1

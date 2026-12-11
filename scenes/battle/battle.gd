@@ -35,7 +35,7 @@ const AREA_COLOR: Color = Color(1.0, 0.45, 0.20, 0.65)
 const WINDUP_COLOR: Color = Color(0.90, 0.12, 0.10, 0.55)
 const GROUND_COLOR: Color = Color(1.0, 0.30, 0.0, 0.75)
 ## Canvas units at the top kept clear of the board for the turn strip and three status lines.
-const HUD_TOP_RESERVE: float = 250.0
+const HUD_TOP_RESERVE: float = 300.0
 ## The boss is always unit 0 (see BattleSetup).
 const BOSS_ID: int = 0
 
@@ -51,6 +51,8 @@ const BOSS_ID: int = 0
 ## directly never touch a player's save; the main scene turns it on.
 @export var autosave: bool = false
 @export var save_path: String = "user://run.json"
+## The HUD's button icons. Empty slots fall back to text (see art/icons/README.md).
+@export var ui_icons: UiIcons
 
 ## Set by the main scene before this enters the tree, to continue a saved run.
 var resume_run: Run
@@ -102,6 +104,9 @@ var _ability_buttons: Dictionary[StringName, Button] = {}
 @onready var _board_view: BoardView = %BoardView
 @onready var _camera: BoardCamera = %Camera
 @onready var _status: Label = %StatusLabel
+@onready var _header: Label = %HeaderLabel
+@onready var _ap_pips: ApPips = %ApPips
+@onready var _steps_label: Label = %StepsLabel
 @onready var _turn_strip: TurnStrip = %TurnStrip
 @onready var _speed_button: Button = %SpeedButton
 @onready var _ability_row: HBoxContainer = %AbilityRow
@@ -110,7 +115,11 @@ var _ability_buttons: Dictionary[StringName, Button] = {}
 
 
 func _ready() -> void:
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if ui_icons == null:
+		ui_icons = UiIcons.new()
+	_dress_button(_end_turn_button, ui_icons.end_turn)
+	_dress_button(_cancel_button, ui_icons.cancel)
+	_dress_button(_speed_button, ui_icons.speed, 40)
 	if board == null:
 		push_error("Battle has no BoardDef assigned")
 		board = BoardDef.new()
@@ -137,7 +146,7 @@ func _ready() -> void:
 	_speed_button.pressed.connect(_on_speed_pressed)
 	_summary = RunSummary.new()
 	_summary.copy_pressed.connect(_on_copy_log)
-	$Hud.add_child(_summary)
+	%UiRoot.add_child(_summary)
 	_build_ability_buttons()
 	_cancel_button.pressed.connect(_cancel_preview)
 	_end_turn_button.pressed.connect(_on_end_turn_pressed)
@@ -233,7 +242,7 @@ func debug_state() -> Dictionary:
 		"selected_ability": String(_ability.id) if _ability != null else "",
 		"cast_target": [_cast_target.x, _cast_target.y] if _input_state == InputState.CAST_PREVIEW else [],
 		"winner": _winner_name(),
-		"hint": _status.text,
+		"hint": "%s   %s\n%s" % [_header.text, _steps_label.text, _status.text],
 		"encounter": _encounter_number,
 		"encounters": _run.encounter_count(),
 		"boss_carry": _run.boss_hp,
@@ -489,16 +498,31 @@ func _show_offer(offer: Array[UpgradeDef]) -> void:
 	for upgrade: UpgradeDef in offer:
 		var button := Button.new()
 		button.name = "Upgrade_%s" % upgrade.id
-		button.custom_minimum_size = Vector2(0, 100)
+		button.custom_minimum_size = Vector2(0, 150)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", 20)
+		button.add_theme_font_size_override("font_size", 18)
+		_dress_button(button, _upgrade_icon(upgrade), 56)
 		button.text = "%s\n%s" % [upgrade.display_name, upgrade.description]
 		button.pressed.connect(_on_upgrade_pressed.bind(upgrade))
 		_ability_row.add_child(button)
 		_offer_buttons[upgrade.id] = button
 	for button: Button in _ability_buttons.values():
 		button.visible = offer.is_empty()
+
+
+## The card's icon: its own, else the icon of the spell it changes. Passives may have none.
+func _upgrade_icon(upgrade: UpgradeDef) -> Texture2D:
+	if upgrade.icon != null:
+		return upgrade.icon
+	for ability: AbilityDef in boss_def.abilities:
+		if upgrade.attaches_to == ability.id or ability.tags.has(upgrade.attaches_to_tag):
+			return ability.icon
+	for change: StatChange in upgrade.changes:
+		for ability: AbilityDef in boss_def.abilities:
+			if change.ability_id == ability.id:
+				return ability.icon
+	return null
 
 
 func _on_upgrade_pressed(upgrade: UpgradeDef) -> void:
@@ -688,17 +712,18 @@ func _clear_highlights() -> void:
 
 func _update_status() -> void:
 	var boss: UnitState = _state.unit(BOSS_ID)
-	var text: String = "Fight %d/%d   Round %d   AP %d/%d" % [
-		_encounter_number, _run.encounter_count(), _state.round_number,
-		boss.ap.current, boss.ap.maximum]
+	_header.text = "Fight %d/%d   Round %d" % [
+		_encounter_number, _run.encounter_count(), _state.round_number]
+	_ap_pips.set_ap(boss.ap.current, boss.ap.maximum, boss.ap.per_turn, _previewed_cost(boss))
+	_steps_label.text = "AP %d/%d" % [boss.ap.current, boss.ap.maximum]
 	if boss.ap.move_pool > 0:
-		text += "   free steps %d" % boss.ap.move_pool
-	text += "\n" + _hint(boss)
+		_steps_label.text += "  +%d free steps" % boss.ap.move_pool
+	var text: String = _hint(boss)
 	if _once_hint != "" and _tooltip == "" and _inspected < 0:
 		text += "\n" + _once_hint
 	_status.text = text
 	_turn_strip.show_order(_state, BOSS_ID)
-	_speed_button.text = "Speed %dx" % roundi(_presenter.speed)
+	_speed_button.text = "%dx" % roundi(_presenter.speed)
 	var locked: bool = _input_state == InputState.LOCKED
 	_cancel_button.disabled = _input_state == InputState.IDLE or locked
 	_end_turn_button.disabled = (locked and not _over) or not _offer.is_empty()
@@ -708,9 +733,31 @@ func _update_status() -> void:
 	for ability: AbilityDef in boss.def.abilities:
 		var button: Button = _ability_buttons[ability.id]
 		var cooldown: int = boss.cooldowns.get(ability.id, 0)
-		button.text = "%s\n%s" % [ability.display_name, "CD %d" % cooldown if cooldown > 0 else "%d AP" % ability.ap_cost]
+		var cost_text: String = "CD %d" % cooldown if cooldown > 0 else "%d AP" % ability.ap_cost
+		button.text = "%s\n%s" % [ability.display_name, cost_text]
 		button.disabled = locked or cooldown > 0 or not boss.ap.can_afford(ability.ap_cost)
-		button.modulate = Color(0.75, 0.92, 1.0) if ability == _ability else Color.WHITE
+		button.theme_type_variation = &"ArmedButton" if ability == _ability else &""
+
+
+## The AP the current preview would spend, for the amber pips.
+func _previewed_cost(boss: UnitState) -> int:
+	match _input_state:
+		InputState.MOVE_PREVIEW:
+			return boss.ap.move_cost(_preview_path.size(), boss.move_rate())
+		InputState.TARGETING, InputState.CAST_PREVIEW:
+			return _ability.ap_cost if _ability != null else 0
+	return 0
+
+
+## Puts an icon on a HUD button, above its text. No icon: the button stays text-only.
+static func _dress_button(button: Button, icon: Texture2D, icon_size: int = 44) -> void:
+	if icon == null:
+		return
+	button.icon = icon
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.add_theme_constant_override("icon_max_width", icon_size)
 
 
 ## The line under the AP readout: what the player can do or is about to do.
@@ -822,9 +869,10 @@ func _build_ability_buttons() -> void:
 	for ability: AbilityDef in boss_def.abilities:
 		var button := Button.new()
 		button.name = "Ability_%s" % ability.id
-		button.custom_minimum_size = Vector2(0, 100)
+		button.custom_minimum_size = Vector2(0, 132)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 22)
+		button.add_theme_font_size_override("font_size", 18)
+		_dress_button(button, ability.icon, 60)
 		button.pressed.connect(_on_ability_pressed.bind(ability.id))
 		button.gui_input.connect(_on_ability_gui_input.bind(ability.id))
 		_ability_row.add_child(button)

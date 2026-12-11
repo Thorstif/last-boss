@@ -23,3 +23,5 @@ extends Resource
 @export var ap_per_kill: int = 0
 ## A veteran's trait, shown on its card. Empty for ordinary units.
 @export var trait_name: String = ""
+## Shown on the turn-order strip. Null: the unit's initial.
+@export var portrait: Texture2D

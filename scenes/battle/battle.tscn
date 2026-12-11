@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scenes/battle/battle.gd" id="1_battle"]
 [ext_resource type="Script" path="res://scenes/battle/board_view.gd" id="2_view"]
@@ -7,6 +7,9 @@
 [ext_resource type="Resource" path="res://data/units/archmage.tres" id="5_boss"]
 [ext_resource type="Resource" path="res://data/runs/mvp_run.tres" id="6_run"]
 [ext_resource type="Script" path="res://scenes/battle/turn_strip.gd" id="7_strip"]
+[ext_resource type="Theme" path="res://data/ui/game_theme.tres" id="8_theme"]
+[ext_resource type="Script" path="res://scenes/battle/ap_pips.gd" id="9_pips"]
+[ext_resource type="Resource" path="res://data/ui/icons.tres" id="10_icons"]
 
 [sub_resource type="Environment" id="Environment_battle"]
 background_mode = 1
@@ -20,6 +23,7 @@ script = ExtResource("1_battle")
 board = ExtResource("4_board")
 boss_def = ExtResource("5_boss")
 run_def = ExtResource("6_run")
+ui_icons = ExtResource("10_icons")
 
 [node name="BoardView" type="Node3D" parent="."]
 unique_name_in_owner = true
@@ -46,7 +50,19 @@ environment = SubResource("Environment_battle")
 
 [node name="Hud" type="CanvasLayer" parent="."]
 
-[node name="Margin" type="MarginContainer" parent="Hud"]
+[node name="UiRoot" type="Control" parent="Hud"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("8_theme")
+
+[node name="Margin" type="MarginContainer" parent="Hud/UiRoot"]
+layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
 offset_bottom = 90.0
@@ -56,17 +72,17 @@ theme_override_constants/margin_left = 40
 theme_override_constants/margin_top = 40
 theme_override_constants/margin_right = 40
 
-[node name="Top" type="VBoxContainer" parent="Hud/Margin"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 10
-
-[node name="TopRow" type="HBoxContainer" parent="Hud/Margin/Top"]
+[node name="Top" type="VBoxContainer" parent="Hud/UiRoot/Margin"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 12
 
-[node name="TurnStrip" type="HBoxContainer" parent="Hud/Margin/Top/TopRow"]
+[node name="TopRow" type="HBoxContainer" parent="Hud/UiRoot/Margin/Top"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="TurnStrip" type="HBoxContainer" parent="Hud/UiRoot/Margin/Top/TopRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -74,27 +90,60 @@ mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("7_strip")
 
-[node name="SpeedButton" type="Button" parent="Hud/Margin/Top/TopRow"]
+[node name="SpeedButton" type="Button" parent="Hud/UiRoot/Margin/Top/TopRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(150, 96)
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 22
 text = "Speed 1x"
+icon_alignment = 1
+vertical_icon_alignment = 0
+expand_icon = true
 
-[node name="StatusLabel" type="Label" parent="Hud/Margin/Top"]
-unique_name_in_owner = true
+[node name="HeaderRow" type="HBoxContainer" parent="Hud/UiRoot/Margin/Top"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 28
-text = "AP"
+theme_override_constants/separation = 18
 
-[node name="ActionBar" type="MarginContainer" parent="Hud"]
+[node name="HeaderLabel" type="Label" parent="Hud/UiRoot/Margin/Top/HeaderRow"]
 unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "Fight 1/6 - Round 1"
+
+[node name="ApPips" type="Control" parent="Hud/UiRoot/Margin/Top/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("9_pips")
+
+[node name="StepsLabel" type="Label" parent="Hud/UiRoot/Margin/Top/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 22
+
+[node name="HintPanel" type="PanelContainer" parent="Hud/UiRoot/Margin/Top"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HintPanel"
+
+[node name="StatusLabel" type="Label" parent="Hud/UiRoot/Margin/Top/HintPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 25
+text = "AP"
+autowrap_mode = 3
+
+[node name="ActionBar" type="MarginContainer" parent="Hud/UiRoot"]
+unique_name_in_owner = true
+layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -314.0
+offset_top = -334.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -102,39 +151,45 @@ theme_override_constants/margin_left = 40
 theme_override_constants/margin_right = 40
 theme_override_constants/margin_bottom = 56
 
-[node name="Rows" type="VBoxContainer" parent="Hud/ActionBar"]
+[node name="Rows" type="VBoxContainer" parent="Hud/UiRoot/ActionBar"]
 layout_mode = 2
-theme_override_constants/separation = 24
+mouse_filter = 2
+theme_override_constants/separation = 18
 
-[node name="AbilityRow" type="HBoxContainer" parent="Hud/ActionBar/Rows"]
+[node name="AbilityRow" type="HBoxContainer" parent="Hud/UiRoot/ActionBar/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 16
+mouse_filter = 2
+theme_override_constants/separation = 8
 
-[node name="Buttons" type="HBoxContainer" parent="Hud/ActionBar/Rows"]
+[node name="Buttons" type="HBoxContainer" parent="Hud/UiRoot/ActionBar/Rows"]
 layout_mode = 2
-theme_override_constants/separation = 24
+mouse_filter = 2
+theme_override_constants/separation = 20
 
-[node name="CancelButton" type="Button" parent="Hud/ActionBar/Rows/Buttons"]
+[node name="CancelButton" type="Button" parent="Hud/UiRoot/ActionBar/Rows/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 100)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 32
+size_flags_stretch_ratio = 0.7
+theme_override_font_sizes/font_size = 30
 disabled = true
 text = "Cancel"
 
-[node name="EndTurnButton" type="Button" parent="Hud/ActionBar/Rows/Buttons"]
+[node name="EndTurnButton" type="Button" parent="Hud/UiRoot/ActionBar/Rows/Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 100)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 32
+theme_type_variation = &"AccentButton"
+theme_override_font_sizes/font_size = 30
 disabled = true
 text = "End turn"
 
-[node name="VersionLabel" type="Label" parent="Hud"]
+[node name="VersionLabel" type="Label" parent="Hud/UiRoot"]
 unique_name_in_owner = true
+layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
@@ -147,7 +202,7 @@ offset_bottom = -22.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.55, 0.55, 0.65, 0.8)
+theme_type_variation = &"MutedLabel"
 theme_override_font_sizes/font_size = 16
 text = "build dev"
 horizontal_alignment = 2

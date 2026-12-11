@@ -21,3 +21,5 @@ extends Resource
 ## The build it belongs to (pyromancer, frostbinder, arcanist, phantom). Owning two of a build
 ## makes offers lean towards a third.
 @export var build: StringName = &""
+## Shown on the upgrade's card. Null: the card shows its spell's icon (or none for a passive).
+@export var icon: Texture2D

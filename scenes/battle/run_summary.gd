@@ -21,13 +21,7 @@ func _ready() -> void:
 	offset_top = 0.0
 	offset_bottom = 0.0
 	grow_vertical = Control.GROW_DIRECTION_END
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.07, 0.13, 0.94)
-	style.border_color = Color(0.60, 0.30, 1.0)
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(24)
-	add_theme_stylebox_override("panel", style)
+	# Its panel and button styles come from the game theme (data/ui/game_theme.tres).
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 20)
 	add_child(rows)

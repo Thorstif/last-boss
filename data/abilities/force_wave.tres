@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="AbilityDef" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="AbilityDef" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/ability_def.gd" id="1_ability"]
 [ext_resource type="Script" path="res://scripts/data/effect_def.gd" id="2_effect"]
+[ext_resource type="Texture2D" path="res://art/icons/force_wave.svg" id="icon_force_wave"]
 
 [sub_resource type="Resource" id="Resource_e0"]
 script = ExtResource("2_effect")
@@ -23,3 +24,4 @@ must_be_empty = false
 effects = Array[ExtResource("2_effect")]([SubResource("Resource_e0")])
 tags = Array[StringName]([&"force"])
 is_windup = false
+icon = ExtResource("icon_force_wave")

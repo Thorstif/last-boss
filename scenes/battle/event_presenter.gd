@@ -66,9 +66,12 @@ func _play_one(event: BattleEvent) -> void:
 			view.set_hp(event.result)
 			if not _skipping:
 				view.flash()
+				view.pop_number(event.amount)
 			await _pause(HIT_SECONDS)
 		BattleEvent.Kind.HEAL:
 			view.set_hp(event.result)
+			if not _skipping:
+				view.pop_number(event.amount, true)
 			await _pause(HIT_SECONDS)
 		BattleEvent.Kind.UNIT_DIED:
 			view.die()

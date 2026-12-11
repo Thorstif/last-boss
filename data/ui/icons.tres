@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UiIcons" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ui_icons.gd" id="1_icons"]
+[ext_resource type="Texture2D" path="res://art/icons/end_turn.svg" id="2_end"]
+[ext_resource type="Texture2D" path="res://art/icons/cancel.svg" id="3_cancel"]
+[ext_resource type="Texture2D" path="res://art/icons/speed.svg" id="4_speed"]
+
+[resource]
+script = ExtResource("1_icons")
+end_turn = ExtResource("2_end")
+cancel = ExtResource("3_cancel")
+speed = ExtResource("4_speed")

@@ -28,3 +28,5 @@ enum Shape { SELF, UNIT, TILE, ALLY, LINE }
 ## A strong move that is declared, not cast: it marks its tiles, ends the turn, and resolves at the
 ## start of the caster's next turn against whatever stands there then.
 @export var is_windup: bool = false
+## Shown on the spell's button and its upgrade cards. Null: text only.
+@export var icon: Texture2D
