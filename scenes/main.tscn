@@ -1,3 +1,7 @@
-[gd_scene format=3 uid="uid://gamwuy81rbqy"]
+[gd_scene load_steps=2 format=3 uid="uid://gamwuy81rbqy"]
 
-[node name="Main" type="Node3D" unique_id=339147154]
+[ext_resource type="PackedScene" path="res://scenes/battle/battle.tscn" id="1_battle"]
+
+[node name="Main" type="Node3D"]
+
+[node name="Battle" parent="." instance=ExtResource("1_battle")]
