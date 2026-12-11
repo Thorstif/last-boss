@@ -64,6 +64,8 @@ static func decide(state: BattleState, rng: RandomNumberGenerator) -> Array[Comm
 				continue
 			for target: Vector2i in Targeting.valid_targets(moved, mover, ability):
 				var cast: Command = Commands.cast(hero.id, ability.id, target)
+				if Rules.illegal_reason(moved, cast) != "":
+					continue  # e.g. a Rooted caster's teleport: targetable, but refused
 				var after: BattleState = moved.clone()
 				var events: Array[BattleEvent] = Rules.apply(after, cast)
 				var total: float = score(state, after, events, hero.id) + _noise(profile, rng)

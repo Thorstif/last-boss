@@ -77,3 +77,13 @@ func test_deep_reserves_costs_carried_health_too() -> void:
 	var run := Run.new(load("res://data/runs/mvp_run.tres"), load("res://data/units/archmage.tres"), 1)
 	run.take(load("res://data/upgrades/deep_reserves.tres"))
 	assert_eq(run.boss_hp, 50)
+
+
+func test_the_ai_never_tries_an_illegal_cast_such_as_a_rooted_blink() -> void:
+	var state := TestBattles.from_text(["........", "...B....", "........", "..KK...."])
+	state.unit(0).def = AutoBattle.scripted_boss(state.unit(0).def)
+	_turn_of(state, 0)
+	state.unit(0).statuses[Status.ROOTED] = 1
+	var commands: Array[Command] = HeroAI.decide(state, Streams.make(1, "t"))
+	for command: Command in commands:
+		assert_eq(Rules.illegal_reason(state, command), "", "%s" % command.to_dict())

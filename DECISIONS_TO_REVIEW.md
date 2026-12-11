@@ -1,0 +1,124 @@
+# Decisions to review
+
+You asked me to make the calls that are normally yours and leave TODOs to double-check. Each item
+says what I decided, why, where it lives and how to undo it. In code, the same spots carry a
+`TODO(review)` comment (`grep -rn "TODO(review)" scripts scenes`). Tick items off or delete them
+as you go.
+
+## Rules
+
+- [ ] **Resolve anti-stall rule: adopted as the systems doc proposes.** From round 7 every hero
+  hit deals +1 damage for each round past 6 (round 8: +2). Hero direct damage only: not burn,
+  not the boss. A red "Resolve in N" chip appears on the turn strip from round 5, then
+  "Resolve +N", plus a once-only hint. Why: the simulator had fights 5 and 6 running 10+ rounds
+  (target 4 to 6). Where: `Combat.RESOLVE_ROUND` and `resolve_bonus` in `scripts/core/combat.gd`,
+  applied in `scripts/core/effects.gd`, counter in `scenes/battle/turn_strip.gd`.
+  To undo: set `RESOLVE_ROUND` very high.
+- [ ] **One-turn immunity to control statuses: adopted.** When Stunned, Rooted or Taunted ends
+  on a unit, it cannot receive that same status during its next turn. A blocked application
+  emits `STATUS_RESISTED`, shown in the cast preview ("Boss resists Taunt") and on hero cards.
+  Why: stops two Knights chain-taunting the boss and repeat Glacial stuns. Where:
+  `Status.CONTROL`, `UnitState.immune`, `Turns.end_turn`, `Combat.apply_status`. To undo: empty
+  `Status.CONTROL`.
+- [ ] **Deep Reserves costs 10 max health** (and 10 carried health when taken), as the doc
+  suggests. Watch its pick rate in run logs. Where: `data/upgrades/deep_reserves.tres`.
+- [ ] **Wind-up numbers kept as built:** Aimed Shot, Charge and Prayer cost 2 AP, cooldown 2;
+  Aimed Shot range 8 and 8 damage; Charge range 5, 6 damage plus Rooted 1; Prayer heals all
+  allies 5. Force Wave (boss): 2 AP, cooldown 2, push 2, 3 damage if blocked. Heroes declare
+  only with exactly 2 AP left. Why: no evidence yet to change them. The simulator shows few
+  wind-ups declared per fight. Check the landed/declared numbers in real run logs against the
+  target of about 1 in 3. Where: `data/abilities/*.tres`, `HeroAI._windup_declaration`.
+- [ ] **The three tuning questions are left as they are:** boss 6 AP, initiative order as in the
+  unit data, 30% heal between fights. Let playtests decide. Change one knob at a time, boss AP
+  first (the doc's order).
+- [ ] **Taunt frees the boss when the Knight is out of range or sight** (from the implementation
+  guide, not one of the open questions, but it changes play). `Targeting._taunted_away_from`.
+
+## Upgrades and encounters
+
+- [ ] **Numbers for the ten behaviour upgrades** follow the design docs where they give one:
+  - Chain Bolt: half the Bolt's damage, jumping up to 2 tiles.
+  - Afterimage: 3 damage in radius 1.
+  - Arcane Ward: shield 4 each turn.
+  - Soul Siphon: 2 AP per kill.
+  - Pyromaniac: +2 to Burning heroes.
+  - Lingering Flames: burning ground for 2 boss turns.
+  - Shockwave: push +1 and blocked damage x2.
+  - Gravity Well: pull instead of push.
+
+  These were my numbers where the docs gave none: Afterimage radius, Chain reach, flame duration.
+  Where: `data/upgrades/*.tres`.
+- [ ] **Build tags and the offer lean.** Pyromancer: Wide Blast, Ignite, Lingering Flames,
+  Pyromaniac. Frostbinder: Permafrost, Glacial, Shockwave. Arcanist: Overcharge, Chain Bolt,
+  Piercing Bolt. Phantom: Quick Blink, Afterimage, Arcane Ward. No build: Deep Reserves,
+  Vitality, Soul Siphon, Gravity Well. Owning two of a build makes its other upgrades twice as
+  likely to be offered. Where: `build` in each upgrade `.tres`, `Run.BUILD_WEIGHT`.
+- [ ] **Fight 6 is a veteran KRRC or a veteran KKRC.** The second party is my pick. Traits as
+  the doc lists them: Shield Wall 3, Longbow +1 range (Shot and Aimed Shot), Cleanse removes
+  Burning. Where: `data/runs/mvp_run.tres`, `data/traits/`.
+- [ ] **Heroes avoid ending on burning ground** with a penalty of 1.0 for every role.
+  `HeroProfile.hazard_penalty`.
+
+## Interface
+
+- [ ] **End turn asks every time more than 2 AP would be lost**, not just the first time in a
+  run. If that nags, make it once per fight. `Battle.WASTE_WARNING`.
+- [ ] **The threat overlay** (tap a hero) counts every harmful ability's range from every tile
+  the hero could walk to, including wind-ups, which actually land a turn later. `Threat.tiles`.
+- [ ] **Hint wording.** The Taunt hint says "single-target spells must aim at the Knight"
+  instead of the doc's "Bolt must target the Knight", because the rule covers every
+  single-target spell. `scenes/battle/hint_book.gd`.
+- [ ] **Long-press is 0.5 s**, and the tooltip shows in the status line rather than a popup.
+- [ ] **Skipped for now:**
+  - the Guild notice screen: the fight starts straight after a pick
+  - the landscape layout: on desktop the board shrinks to fit between the bars instead
+  - the upgrade cards' before/after numbers and tap-then-confirm
+  - undo
+- [ ] **A reload during an upgrade pick** shows the same offer, then rebuilds the next fight so
+  the upgrade is in it.
+
+## Web and build size
+
+- [ ] **Hosting: use a host that compresses files on the fly** (GitHub Pages, Cloudflare Pages
+  or Netlify). The download is then about 10.3 MB instead of 39.7 MB, inside the 20 MB target.
+  For phone tests on your own network, keep using `python tools/serve_https.py`. The repo has no
+  git remote yet, so I set up no deploy workflow.
+- [ ] **No custom engine template for now.** It needs Emscripten and SCons (new dependencies),
+  and with compression the build already meets the target. Revisit before an itch.io release,
+  because itch.io does not compress:
+  - English-only text server
+  - no 2D, no physics, no advanced controls
+  - unused modules off
+  - link-time optimisation
+
+  The game uses none of the features these remove.
+- [ ] **PWA settings.** On, locked to portrait, with cross-origin isolation headers off (threads
+  are off). The service worker could not be tested in the in-app browser. Check that an iPhone
+  picks up a new build: the build stamp is on the title screen and in the battle's corner.
+- [ ] **When the KayKit art arrives,** import its texture atlas as lossless, or turn on the
+  export's mobile texture compression. iPhones may not load the desktop compressed formats.
+
+## Simulator baseline
+
+Numbers to compare the next change against, from `godot --headless -s tools/sim.gd -- --battles 10`
+(AI on both sides, boss at full health, no upgrades). They are not a measure of human play.
+
+| Party | Fight | Boss wins (before / after Resolve) | Rounds (before / after) |
+| --- | --- | --- | --- |
+| KR | 1 | 100% / 100% | 5.0 / 5.0 |
+| RR | 2 | 100% / 100% | 3.7 / 3.7 |
+| KC | 2 | 100% / 100% | 5.4 / 5.4 |
+| KRC | 3 | 100% / 100% | 7.4 / 7.4 |
+| KKC | 4 | 100% / 100% | 8.3 / 7.3 |
+| RRC | 4 | 100% / 100% | 6.9 / 7.0 |
+| KRRC | 5 | 50% / 40% | 10.6 / 9.6 |
+| KRRC veterans | 6 | 50% / 30% | 10.2 / 9.2 |
+| KKRC veterans | 6 | 20% / 0% | 11.4 / 8.8 |
+
+- [ ] **Read this as:** Resolve shortens the long fights by about a round, as intended, but they
+  are still past the 4 to 6 round target. It also makes the AI boss lose fights 5 and 6 more
+  often, and that boss plays worse than a person. Judge Resolve's start round from real
+  playtests, not from this table.
+- [ ] **Bug the simulator found, now fixed:** the AI could choose a teleport while Rooted, which
+  the rules refuse. Heroes have no teleports, so the game was not affected. The AI now skips
+  any cast the rules would refuse (`HeroAI.decide`, with a test).
