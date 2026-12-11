@@ -7,7 +7,6 @@ ARG INSTALL_EXPORT_TEMPLATES=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl unzip jq git python3 python3-pip \
-      iptables ipset iproute2 dnsutils aggregate sudo \
       xvfb xauth libgl1 libgl1-mesa-dri libegl1 \
       libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 \
       libfontconfig1 libasound2 libpulse0 \
@@ -33,9 +32,3 @@ RUN if [ "$INSTALL_EXPORT_TEMPLATES" = "1" ]; then \
 
 # gdlint / gdformat
 RUN pip3 install --no-cache-dir --break-system-packages "gdtoolkit==4.*"
-
-# Outbound firewall (see init-firewall.sh). The vscode user may run only this one script as root.
-COPY init-firewall.sh /usr/local/bin/init-firewall.sh
-RUN chmod 0755 /usr/local/bin/init-firewall.sh \
-    && echo "vscode ALL=(root) NOPASSWD: /usr/local/bin/init-firewall.sh" > /etc/sudoers.d/vscode-firewall \
-    && chmod 0440 /etc/sudoers.d/vscode-firewall

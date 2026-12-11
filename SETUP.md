@@ -31,15 +31,7 @@ scripts/core/action_point_pool.gd Example pure-logic core class the test covers
 .claude/hooks/                    The two hook scripts (need jq)
 .claude/skills/verify/            /verify — full quality gate
 .claude/skills/scenario/          /scenario <name> — write, run, diagnose a scenario
-.devcontainer/                    Sandbox image: Godot 4.7.2, Xvfb + Mesa, export templates, gdtoolkit, Node,
-                                  and init-firewall.sh (outbound allow-list: Anthropic, GitHub, npm, PyPI)
+.devcontainer/                    Sandbox image: Godot 4.7.2, Xvfb + Mesa, export templates, gdtoolkit, Node
 ```
 
 Requires Godot 4.5 or newer (the runner uses the `Logger` API); pinned to 4.7.2.
-
-## Running Claude unattended
-
-Use `claude --dangerously-skip-permissions` only inside the devcontainer, never on the host. The
-container starts `init-firewall.sh` on every start; it blocks all outbound traffic except the hosts
-in `ALLOWED_DOMAINS` and GitHub's published ranges, and refuses to finish unless a listed host is
-reachable and `example.com` is not. To allow another host, add it to that list and rebuild.
