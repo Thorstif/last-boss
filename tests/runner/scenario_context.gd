@@ -2,6 +2,9 @@ class_name ScenarioContext
 extends RefCounted
 ## The API a Scenario uses. Every method that waits is a coroutine: always `await` it.
 
+## Where scenes keep player settings during scenarios, instead of user://settings.json.
+const SETTINGS_PATH: String = "user://scenario_shared_settings.json"
+
 var tree: SceneTree
 var out_dir: String = ""
 var can_screenshot: bool = false
@@ -46,7 +49,9 @@ func current() -> Node:
 	return null if scene == _runner else scene
 
 
-## Instances `path` as the current scene and waits for it to settle.
+## Instances `path` as the current scene and waits for it to settle. A scene that keeps player
+## settings is pointed at SETTINGS_PATH first, so scenarios never touch the player's own file
+## (hints, speed, legends).
 func load_scene(path: String) -> Node:
 	await unload_scene()
 	var packed := load(path) as PackedScene
@@ -54,6 +59,9 @@ func load_scene(path: String) -> Node:
 		expect(false, "scene loads: %s" % path)
 		return null
 	var scene := packed.instantiate()
+	for property: String in ["hints_path", "settings_path"]:
+		if property in scene:
+			scene.set(property, SETTINGS_PATH)
 	tree.root.add_child(scene)
 	tree.current_scene = scene
 	await wait_frames(settle_frames)
