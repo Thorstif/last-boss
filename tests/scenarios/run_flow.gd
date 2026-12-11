@@ -5,27 +5,37 @@ extends Scenario
 
 const MAIN_SCENE := "res://scenes/main.tscn"
 const SAVE := "user://scenario_run.json"
+const SETTINGS := "user://scenario_settings.json"
 const RING: Array[Vector2i] = [Vector2i(3, 1), Vector2i(4, 1), Vector2i(5, 1), Vector2i(3, 3)]
 
 
 func run(ctx: ScenarioContext) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS))
 	var main := await ctx.load_scene(MAIN_SCENE)
 	if main == null:
 		return
 	ctx.call_scene(&"debug_set_save_path", [SAVE])
+	ctx.call_scene(&"debug_set_settings_path", [SETTINGS])
 	await ctx.wait_frames(2)
 	var title: Dictionary = ctx.state()
 	ctx.expect_eq(title.get("screen"), "title", "the game opens on the title")
 	ctx.expect(not title.get("continue"), "with nothing to continue")
 	ctx.expect_eq(title.get("start_text"), "Tap to start", "and one big button")
+	ctx.expect(title.get("shake") and title.get("vibration"), "screen shake and vibration start on")
 	await ctx.step("title")
+
+	await _tap_named(ctx, main, "ShakeToggle")
+	ctx.expect(not ctx.state().get("shake"), "a tap turns screen shake off")
+	ctx.expect(ctx.state().get("vibration"), "and leaves vibration alone")
+	await ctx.step("screen shake off")
 
 	await _tap_named(ctx, main, "StartButton")
 	await ctx.wait_frames(3)
 	ctx.call_scene(&"debug_battle", [&"debug_set_hero_ai", [false]])
 	var fight: Dictionary = ctx.state()
 	ctx.expect_eq(fight.get("encounter"), 1, "the tap starts fight 1")
+	ctx.expect(not fight.get("feel", {}).get("shake", true), "with screen shake off, as chosen")
 	ctx.expect(FileAccess.file_exists(SAVE), "and the run is saved")
 	ctx.expect((fight.get("notice") as String).begins_with("Fight 1 of 6"), "the Guild notice names the fight")
 	await ctx.step("guild notice")

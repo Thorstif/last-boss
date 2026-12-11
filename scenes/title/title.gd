@@ -1,10 +1,17 @@
 class_name Title
 extends Control
 ## The title screen. Its tap is also what browsers need before they allow audio. With a saved run
-## the first button continues it; a new run is always one tap away.
+## the first button continues it; a new run is always one tap away. Two toggles under them turn
+## screen shake and vibration off for players who prefer it.
 
 signal new_run_pressed
 signal continue_pressed
+
+## Where the game's settings live (shared with the battle's HintBook).
+var settings_path: String = "user://settings.json"
+
+var _shake_toggle: Button
+var _vibration_toggle: Button
 
 @onready var _start: Button = %StartButton
 @onready var _continue: Button = %ContinueButton
@@ -15,6 +22,16 @@ func _ready() -> void:
 	_start.pressed.connect(func() -> void: new_run_pressed.emit())
 	_continue.pressed.connect(func() -> void: continue_pressed.emit())
 	_version.text = "build %s" % BuildInfo.version()
+	var toggles := HBoxContainer.new()
+	toggles.alignment = BoxContainer.ALIGNMENT_CENTER
+	toggles.add_theme_constant_override("separation", 12)
+	_shake_toggle = _toggle("ShakeToggle", Feel.SHAKE_KEY)
+	_vibration_toggle = _toggle("VibrationToggle", Feel.VIBRATION_KEY)
+	toggles.add_child(_shake_toggle)
+	toggles.add_child(_vibration_toggle)
+	_version.add_sibling(toggles)
+	_version.get_parent().move_child(toggles, _version.get_index())
+	_refresh_toggles()
 
 
 ## `saved_fight` is the fight a saved run would continue from (1-based), or 0 for none.
@@ -26,4 +43,33 @@ func setup(saved_fight: int) -> void:
 
 ## What scenario traces record.
 func debug_state() -> Dictionary:
-	return {"screen": "title", "continue": _continue.visible, "start_text": _start.text}
+	var feel: Feel = Feel.from_settings(HintBook.new(settings_path))
+	return {"screen": "title", "continue": _continue.visible, "start_text": _start.text,
+		"shake": feel.shake, "vibration": feel.vibration}
+
+
+## Uses another settings file (tests), and shows what it holds.
+func use_settings(path: String) -> void:
+	settings_path = path
+	_refresh_toggles()
+
+
+func _toggle(node_name: String, key: String) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.custom_minimum_size = Vector2(0, 64)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 22)
+	button.pressed.connect(func() -> void:
+		var book := HintBook.new(settings_path)
+		book.set_setting(key, not bool(book.setting(key, true)))
+		_refresh_toggles())
+	return button
+
+
+func _refresh_toggles() -> void:
+	if _shake_toggle == null:
+		return
+	var feel: Feel = Feel.from_settings(HintBook.new(settings_path))
+	_shake_toggle.text = "Screen shake: %s" % ("On" if feel.shake else "Off")
+	_vibration_toggle.text = "Vibration: %s" % ("On" if feel.vibration else "Off")

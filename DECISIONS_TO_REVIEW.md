@@ -118,6 +118,26 @@ as you go.
   and End turn under them. The turn order stays top-left. The design puts it on the left edge;
   I kept it at the top because the board needs the width.
 - [ ] **Still skipped:** pausing, and a confirm when leaving a run.
+- [ ] **Game feel.** All timings and sizes are my guesses (`scenes/battle/feel.gd`,
+  `spell_fx.gd`, `unit_body.gd`, `event_presenter.gd`):
+  - **Hits:** flash white and squash. Hits of 5 or more freeze for 40–100 ms (hit-stop). The camera
+    shakes in proportion to damage. Numbers grow with damage, burning ticks are orange, and
+    numbers that land together stack.
+  - **Looks:** each spell's look comes from its tags. Aimed Shot and Charge are named in a small
+    override map, because both are only tagged "physical".
+  - **Wind-ups:** a charging hero has a pulsing ring at its feet, and marked tiles throb. A
+    harmful wind-up that hits nobody shows "Dodged!" over the boss. A stun or push that cancels
+    one shows "Interrupted!".
+  - **Deaths:** heroes topple from their feet. The fight's last death plays at about half speed
+    and holds for a moment.
+  - **Banners:** "Heroes' turn" and "Your turn" show at 1x speed only. At 2x and 3x they are
+    skipped, to keep fast play fast.
+  - **Vibration:** 12–18 ms when you confirm a move or cast, 20–40 ms when the boss is hit,
+    30–80 ms on kills. Android browsers only; iPhone browsers ignore it.
+  - **Settings:** "Screen shake" (which also turns off hit-stop) and "Vibration" toggles on the
+    title screen, both on by default. There is no in-battle settings menu yet.
+  - **Cost:** each cast now takes about 0.2–0.4 s longer at 1x speed. Hero turns at 2x and 3x
+    shrink it to match.
 - [ ] **A reload during an upgrade pick** shows the same offer, then rebuilds the next fight so
   the upgrade is in it.
 

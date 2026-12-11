@@ -96,6 +96,8 @@ var _hero_turns_playing: bool = false
 ## Snapshots from before each move this turn, newest last: {"state", "log"}. Emptied by a cast,
 ## End turn and a new fight, because those reveal or change things a move cannot take back.
 var _undo: Array[Dictionary] = []
+## The player's screen shake and vibration settings.
+var _feel: Feel
 
 @onready var _board_view: BoardView = %BoardView
 @onready var _camera: BoardCamera = %Camera
@@ -116,13 +118,18 @@ func _ready() -> void:
 		ui_icons = UiIcons.new()
 	_board_view.show_board(board)
 	_presenter = EventPresenter.new()
-	_presenter.setup(_board_view)
+	_presenter.setup(_board_view, _camera)
+	_presenter.boss_id = BOSS_ID
 	_presenter.finished.connect(_on_presenter_finished)
 	add_child(_presenter)
 	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed)
 	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
 	_hints = HintBook.new(hints_path)
 	_presenter.speed = clampf(float(_hints.setting("hero_speed", 1.0)), 1.0, 3.0)
+	_feel = Feel.from_settings(_hints)
+	_presenter.feel = _feel
+	_camera.shake_enabled = _feel.shake
+	_board_view.pulse(LAYER_WINDUP, true)
 	_hud.setup(boss_def.abilities, ui_icons, BuildInfo.version())
 	_hud.ability_pressed.connect(_on_ability_pressed)
 	_hud.ability_held.connect(_on_ability_held)
@@ -133,6 +140,7 @@ func _ready() -> void:
 	_hud.copy_log_pressed.connect(_on_copy_log)
 	_hud.notice_closed.connect(_update_status)
 	_hud.layout_changed.connect(_frame_camera)
+	_presenter.banner_shown.connect(_hud.banner.show_text)
 	_frame_camera()
 	if resume_offer:
 		# Reloaded while choosing an upgrade: the pick comes first, then the fight it was for.
@@ -163,9 +171,13 @@ func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] =
 	_pass_hero_turns(opening)
 	_log.observe(_state, opening)
 	_save(false)
+	var abilities: Dictionary = {}
 	for unit: UnitState in _state.units:
 		_spawn_view(unit)
 		_presenter.sync(unit)
+		for ability: AbilityDef in unit.def.abilities:
+			abilities[ability.id] = ability
+	_presenter.set_abilities(abilities)
 	_input_state = InputState.IDLE
 	if with_notice and show_notices:
 		var party: Array[UnitDef] = []
@@ -251,7 +263,20 @@ func debug_state() -> Dictionary:
 		"run_outcome": Run.Outcome.keys()[_outcome] if _over else "",
 		"animating": _presenter.playing,
 		"speed": _presenter.speed,
+		"cues": _presenter.cues.duplicate(),
+		"banner": _hud.banner.text(),
+		"charging": _charging(),
+		"feel": {"shake": _feel.shake, "vibration": _feel.vibration},
 	}
+
+
+## Units whose wind-up aura is showing, for traces.
+func _charging() -> Array:
+	var found: Array = []
+	for unit: UnitState in _state.units:
+		if unit.has_windup():
+			found.append(unit.id)
+	return found
 
 
 func _windups() -> Array:
@@ -332,6 +357,17 @@ func debug_place_unit(unit_id: int, x: int, y: int, hp: int = -1) -> void:
 
 
 ## Test hook: give a unit a status, bypassing the rules (status icons, staging).
+## Test hook: `unit_id` has declared `ability_id` at (x, y), as if on its last turn.
+func debug_windup(unit_id: int, ability_id: String, x: int, y: int) -> void:
+	var unit: UnitState = _state.unit(unit_id)
+	var ability: AbilityDef = unit.ability(StringName(ability_id))
+	unit.windup_ability = ability.id
+	unit.windup_target = Vector2i(x, y)
+	unit.windup_tiles = Targeting.area(_state, unit, ability, Vector2i(x, y))
+	_presenter.sync(unit)
+	_show_reach()
+
+
 func debug_add_status(unit_id: int, status: String, turns: int) -> void:
 	_state.unit(unit_id).statuses[StringName(status)] = turns
 	_presenter.sync(_state.unit(unit_id))
@@ -448,6 +484,7 @@ func _preview_cast(target: Vector2i) -> void:
 func _confirm_move() -> void:
 	_once_hint = ""
 	_undo.append({"state": _state.clone(), "log": _log.to_dict()})
+	_feel.buzz(12)
 	var events: Array[BattleEvent] = Rules.apply(_state, MoveCommand.create(BOSS_ID, _preview_path))
 	_lock_and_play(events)
 
@@ -455,6 +492,7 @@ func _confirm_move() -> void:
 func _confirm_cast() -> void:
 	_once_hint = ""
 	_undo.clear()
+	_feel.buzz(18)
 	var command := CastCommand.create(BOSS_ID, _ability.id, _cast_target)
 	var events: Array[BattleEvent] = Rules.apply(_state, command)
 	_lock_and_play(events)

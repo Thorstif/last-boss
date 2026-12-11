@@ -32,6 +32,9 @@ const PATTERN_SIZE: int = 64
 
 var _board: BoardDef
 var _layers: Dictionary[StringName, MultiMeshInstance3D] = {}
+## Layers that throb (danger that is about to go off), and the clock driving them.
+var _pulsing: Array[StringName] = []
+var _pulse_time: float = 0.0
 
 @onready var _grid: GridMap = %Grid
 
@@ -86,6 +89,25 @@ func layer_cells(layer: StringName) -> Array[Vector2i]:
 	for index: int in multi.instance_count:
 		cells.append(world_to_cell(multi.get_instance_transform(index).origin))
 	return cells
+
+
+## Makes a layer's tiles throb gently (wind-ups about to go off), or stop.
+func pulse(layer: StringName, on: bool) -> void:
+	if on and not _pulsing.has(layer):
+		_pulsing.append(layer)
+	elif not on:
+		_pulsing.erase(layer)
+	set_process(not _pulsing.is_empty())
+
+
+func _process(delta: float) -> void:
+	_pulse_time += delta
+	var strength: float = 0.7 + 0.3 * sin(_pulse_time * TAU * 1.2)
+	for layer: StringName in _pulsing:
+		if _layers.has(layer):
+			var instance: MultiMeshInstance3D = _layers[layer]
+			var material: StandardMaterial3D = instance.multimesh.mesh.surface_get_material(0)
+			material.albedo_color = Color(1.0, 1.0, 1.0, strength)
 
 
 func clear_tiles(layer: StringName) -> void:

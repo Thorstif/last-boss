@@ -2,10 +2,10 @@ class_name UnitView
 extends Node3D
 ## A unit on the board: a placeholder block with a health bar and a status label above it. It only
 ## draws and animates; where the unit really is lives in the BattleState. The origin sits on
-## the floor under the unit.
+## the floor under the unit. The block itself is `body` (UnitBody), which poses in place: hops,
+## lunges, squashes, topples. Presenters call it directly for those.
 
 const STEP_SECONDS: float = 0.12
-const BODY_SIZE: Vector3 = Vector3(0.6, 1.0, 0.6)
 const LABEL_HEIGHT: float = 1.4
 const BAR_HEIGHT: float = 1.3
 ## The bar texture's size in pixels; `BAR_PIXEL` turns it into board units (0.8 x 0.11).
@@ -19,6 +19,11 @@ const BAR_SHIELD: Color = Color(0.45, 0.85, 1.0)
 const DAMAGE_COLOR: Color = Color(1.0, 0.42, 0.32)
 const HEAL_COLOR: Color = Color(0.45, 1.0, 0.55)
 const POP_SECONDS: float = 0.8
+## Floating numbers start above the health text and stack this far apart (board units).
+const POP_HEIGHT: float = 1.8
+const POP_STACK: float = 0.38
+const DODGE_COLOR: Color = Color(1.0, 0.86, 0.4)
+const BURN_COLOR: Color = Color(1.0, 0.62, 0.2)
 ## Status icons: a row just under the health bar, this wide apart (board units).
 const ICON_HEIGHT: float = 1.08
 const ICON_SPACING: float = 0.46
@@ -34,12 +39,14 @@ static var _bar_texture: ImageTexture
 
 ## Which unit this draws.
 var unit_id: int = -1
+## The block, posing in place.
+var body: UnitBody
 
 var _max_hp: int = 1
 var _hp: int = 1
 var _statuses: Array[StringName] = []
 var _shield: int = 0
-var _body: MeshInstance3D
+var _pops_alive: int = 0
 var _label: Label3D
 var _bar_fill: Sprite3D
 var _bar_shield: Sprite3D
@@ -56,15 +63,9 @@ func setup(
 	_status_icons = status_icons
 	_max_hp = max_hp
 	_hp = max_hp
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	var mesh := BoxMesh.new()
-	mesh.size = BODY_SIZE
-	mesh.material = material
-	_body = MeshInstance3D.new()
-	_body.mesh = mesh
-	_body.position.y = BODY_SIZE.y * 0.5
-	add_child(_body)
+	body = UnitBody.new()
+	add_child(body)
+	body.setup(color)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
@@ -87,22 +88,44 @@ func setup(
 	_refresh_label()
 
 
-## Walks through `points` (floor positions) one after another at `speed` times normal, then
-## returns.
+## Walks through `points` (floor positions) one after another at `speed` times normal, with a
+## little hop per tile, then returns.
 func move_along(points: Array[Vector3], speed: float = 1.0) -> void:
 	if _tween != null:
 		_tween.kill()
 	_tween = create_tween()
 	_tween.set_speed_scale(speed)
+	var from: Vector3 = position
 	for point: Vector3 in points:
-		_tween.tween_property(self, "position", point, STEP_SECONDS)
+		_tween.tween_method(_hop.bind(from, point), 0.0, 1.0, STEP_SECONDS)
+		from = point
 	await _tween.finished
+	body.position.y = 0.0
+
+
+## Slides to `point` as if shoved (fast, then easing off), and lands with a bump.
+func slide_to(point: Vector3, tiles: int, speed: float = 1.0) -> void:
+	if _tween != null:
+		_tween.kill()
+	_tween = create_tween()
+	_tween.set_speed_scale(speed)
+	_tween.tween_property(self, "position", point, 0.1 + 0.07 * maxi(tiles, 1)) \
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
+	await _tween.finished
+	body.squash(Vector3(1.3, 0.7, 1.3), 0.22)
 
 
 func teleport_to(point: Vector3) -> void:
 	if _tween != null:
 		_tween.kill()
 	position = point
+	body.position = Vector3.ZERO
+
+
+## A quick sidestep wiggle with "Dodged!" over the head.
+func dodge(speed: float = 1.0) -> void:
+	pop_text("Dodged!", DODGE_COLOR, 46)
+	body.sidestep(speed)
 
 
 func set_hp(hp: int) -> void:
@@ -126,34 +149,62 @@ func remove_status(status: StringName) -> void:
 	_refresh_label()
 
 
-## A number that rises off the unit and fades: "-5" for damage, "+5" for healing.
-func pop_number(amount: int, heal: bool = false) -> void:
+## A number that pops off the unit, settles, rises and fades: "-5" for damage, "+5" for healing.
+## Bigger hits pop bigger; burning ticks are orange; numbers landing together stack.
+func pop_number(amount: int, heal: bool = false, burn: bool = false) -> void:
+	var color: Color = HEAL_COLOR if heal else (BURN_COLOR if burn else DAMAGE_COLOR)
+	pop_text(("+%d" if heal else "-%d") % amount, color, Feel.pop_size(amount))
+
+
+## Text that pops off the unit like a damage number.
+func pop_text(text: String, color: Color, size: int = 44) -> void:
 	var pop := Label3D.new()
 	pop.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	pop.no_depth_test = true
 	pop.render_priority = 3
 	pop.pixel_size = 0.01
-	pop.font_size = 44
+	pop.font_size = size
 	pop.outline_size = 10
-	pop.text = ("+%d" if heal else "-%d") % amount
-	pop.modulate = HEAL_COLOR if heal else DAMAGE_COLOR
-	pop.position.y = BAR_HEIGHT
+	pop.text = text
+	pop.modulate = color
+	var base: float = POP_HEIGHT + POP_STACK * _pops_alive
+	pop.position = Vector3(0.12 * (_pops_alive % 2), base, 0.0)
+	pop.scale = Vector3.ONE * 1.6
+	_pops_alive += 1
 	add_child(pop)
 	var rise: Tween = create_tween().set_parallel()
-	rise.tween_property(pop, "position:y", BAR_HEIGHT + 0.7, POP_SECONDS).set_ease(Tween.EASE_OUT)
-	rise.tween_property(pop, "modulate:a", 0.0, POP_SECONDS).set_delay(POP_SECONDS * 0.4)
-	rise.chain().tween_callback(pop.queue_free)
+	rise.tween_property(pop, "scale", Vector3.ONE, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	rise.tween_property(pop, "position:y", base + 0.7, POP_SECONDS).set_ease(Tween.EASE_OUT).set_delay(0.12)
+	rise.tween_property(pop, "modulate:a", 0.0, POP_SECONDS * 0.6).set_delay(POP_SECONDS * 0.55)
+	rise.chain().tween_callback(func() -> void:
+		_pops_alive = maxi(_pops_alive - 1, 0)
+		pop.queue_free())
 
 
-## A short pop so a hit reads even at a glance.
-func flash() -> void:
-	var pop: Tween = create_tween()
-	_body.scale = Vector3.ONE * 1.3
-	pop.tween_property(_body, "scale", Vector3.ONE, 0.18)
-
-
-func die() -> void:
+## Topples over, sinks and fades over `seconds` (at once for 0); returns once gone.
+func die(seconds: float = 0.0) -> void:
+	body.set_charging(false)
+	var overhead: Array[Node] = get_children().filter(func(child: Node) -> bool:
+		return child != body and child is Node3D and (child as Node3D).visible)
+	for child: Node in overhead:
+		(child as Node3D).visible = false  # health and statuses go at once; the body takes its time
+	if seconds > 0.0:
+		await body.topple(seconds, -1.0 if unit_id % 2 == 0 else 1.0)
 	visible = false
+	body.rest()
+	for child: Variant in overhead:
+		if is_instance_valid(child):  # floating numbers free themselves meanwhile
+			(child as Node3D).visible = true
+
+
+## The block's world position at chest height, where bolts start and land.
+func chest() -> Vector3:
+	return global_position + Vector3.UP * SpellFx.FLY_HEIGHT
+
+
+func _hop(t: float, from: Vector3, to: Vector3) -> void:
+	position = from.lerp(to, t)
+	body.hop(t)
 
 
 ## Replaces the statuses shown (undo, staging).

@@ -51,6 +51,9 @@ const TOP_RESERVE: float = 300.0
 ## Landscape: width of the right-hand action column, in canvas units.
 const SIDE_WIDTH: float = 460.0
 
+## The "Your turn" / "Heroes' turn" strip over the board.
+var banner: TurnBanner
+
 var _icons: UiIcons
 var _abilities: Array[AbilityDef] = []
 var _ability_buttons: Dictionary[StringName, Button] = {}
@@ -80,6 +83,8 @@ func _ready() -> void:
 	_speed_button.pressed.connect(func() -> void: speed_pressed.emit())
 	_cancel_button.pressed.connect(func() -> void: cancel_pressed.emit())
 	_end_turn_button.pressed.connect(func() -> void: end_turn_pressed.emit())
+	banner = TurnBanner.new()
+	add_child(banner)
 	_summary = RunSummary.new()
 	_summary.copy_pressed.connect(func() -> void: copy_log_pressed.emit())
 	add_child(_summary)
@@ -258,6 +263,7 @@ func _apply_layout() -> void:
 		_top.offset_right = -SIDE_WIDTH
 		# The summary card stays over the board, clear of the column's New run button.
 		_summary.anchor_right = 1.0 - (SIDE_WIDTH + 40.0) / maxf(visible_size.x, 1.0)
+		banner.anchor_right = 1.0 - SIDE_WIDTH / maxf(visible_size.x, 1.0)
 	else:
 		_action_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		_action_bar.offset_left = 0.0
@@ -268,6 +274,7 @@ func _apply_layout() -> void:
 		_ability_grid.columns = maxi(_ability_grid.get_child_count(), 5)
 		_top.offset_right = 0.0
 		_summary.anchor_right = RunSummary.ANCHOR_RIGHT
+		banner.anchor_right = 1.0
 	layout_changed.emit()
 
 

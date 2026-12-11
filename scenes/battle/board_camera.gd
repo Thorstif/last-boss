@@ -8,6 +8,45 @@ const PITCH_DEGREES: float = 50.0
 const DISTANCE: float = 30.0
 ## Spare world units above and below so nothing touches the screen edge.
 const MARGIN: float = 0.5
+## Shake: the furthest the view jolts at full strength (world units), and how fast it calms.
+const SHAKE_REACH: float = 0.22
+const SHAKE_DECAY: float = 2.6
+
+## Screen shake on or off (the player's setting).
+var shake_enabled: bool = true
+
+var _trauma: float = 0.0
+var _time: float = 0.0
+
+
+## Jolts the view; `strength` 0 to 1 adds up, so hits in a row shake harder. Only the lens
+## moves (h_offset / v_offset), never the framing.
+func shake(strength: float) -> void:
+	if not shake_enabled:
+		return
+	_trauma = clampf(_trauma + strength, 0.0, 1.0)
+	set_process(true)
+
+
+## How shaken the view is right now (0 when still), for traces.
+func shaking() -> float:
+	return _trauma
+
+
+func _ready() -> void:
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_trauma = maxf(_trauma - SHAKE_DECAY * delta, 0.0)
+	var amount: float = _trauma * _trauma * SHAKE_REACH
+	h_offset = amount * sin(_time * 53.0)
+	v_offset = amount * cos(_time * 47.0 + 1.3)
+	if _trauma <= 0.0:
+		h_offset = 0.0
+		v_offset = 0.0
+		set_process(false)
 
 
 ## `centre`: the point to look at. `board_size`: the board in tiles. `max_height`: the tallest

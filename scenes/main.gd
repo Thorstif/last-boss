@@ -6,6 +6,7 @@ const TITLE_SCENE: PackedScene = preload("res://scenes/title/title.tscn")
 const BATTLE_SCENE: PackedScene = preload("res://scenes/battle/battle.tscn")
 
 @export var save_path: String = "user://run.json"
+@export var settings_path: String = "user://settings.json"
 
 var _title: Title
 var _battle: Battle
@@ -15,6 +16,7 @@ func _ready() -> void:
 	_title = TITLE_SCENE.instantiate() as Title
 	add_child(_title)
 	_title.setup(_saved_fight())
+	_title.use_settings(settings_path)
 	_title.new_run_pressed.connect(_start.bind(false))
 	_title.continue_pressed.connect(_start.bind(true))
 
@@ -33,6 +35,14 @@ func debug_set_save_path(path: String) -> void:
 		_title.setup(_saved_fight())
 
 
+## Test hook: keep settings (shake, vibration, hints) in another file, so scenarios never touch
+## a player's.
+func debug_set_settings_path(path: String) -> void:
+	settings_path = path
+	if _title != null:
+		_title.use_settings(path)
+
+
 ## Test hook: forward a call to the battle once it is running.
 func debug_battle(method: StringName, args: Array = []) -> Variant:
 	return _battle.callv(method, args) if _battle != null else null
@@ -43,6 +53,7 @@ func _start(resume: bool) -> void:
 	battle.autosave = true
 	battle.show_notices = true
 	battle.save_path = save_path
+	battle.hints_path = settings_path
 	var saved: Dictionary = RunSave.read(save_path) if resume else {}
 	var run: Run = null
 	if not saved.is_empty():
