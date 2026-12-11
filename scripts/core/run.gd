@@ -38,7 +38,8 @@ var _bios: Array[String] = []
 var _legend_slots: Dictionary[String, Dictionary] = {}
 
 
-func _init(run_def: RunDef, boss_def: UnitDef, seed_value: int, past_legends: Array = []) -> void:
+## `past_legends`: heroes who beat a past run (anything but an Array of them is ignored).
+func _init(run_def: RunDef, boss_def: UnitDef, seed_value: int, past_legends: Variant = []) -> void:
 	_def = run_def
 	run_seed = seed_value
 	boss_hp = boss_def.max_hp
@@ -46,7 +47,7 @@ func _init(run_def: RunDef, boss_def: UnitDef, seed_value: int, past_legends: Ar
 		var slot: EncounterSlotDef = run_def.slots[slot_index]
 		var rng: RandomNumberGenerator = Streams.make(run_seed, "party/%d" % slot_index)
 		_parties.append(slot.compositions[rng.randi_range(0, slot.compositions.size() - 1)])
-	for legend: Variant in past_legends:
+	for legend: Variant in past_legends if past_legends is Array else []:
 		if legend is Dictionary and str(legend.get("name", "")) != "" and str(legend.get("class", "")) != "":
 			legends.append({"name": str(legend["name"]), "class": str(legend["class"]),
 				"fight": int(legend.get("fight", 1))})
@@ -67,8 +68,7 @@ func to_dict() -> Dictionary:
 static func from_dict(data: Dictionary, run_def: RunDef, boss_def: UnitDef) -> Run:
 	if not (data.get("seed") is float or data.get("seed") is int):
 		return null
-	var past: Variant = data.get("legends", [])
-	var run := Run.new(run_def, boss_def, int(data["seed"]), past if past is Array else [])
+	var run := Run.new(run_def, boss_def, int(data["seed"]), data.get("legends", []))
 	run.index = int(data.get("index", 0))
 	if run.index < 0 or run.index >= run.encounter_count():
 		return null

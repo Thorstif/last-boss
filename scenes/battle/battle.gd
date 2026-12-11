@@ -131,7 +131,7 @@ func _ready() -> void:
 	_presenter.finished.connect(_on_presenter_finished)
 	add_child(_presenter)
 	_hints = HintBook.new(hints_path)
-	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed, _legends())
+	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed, _hints.setting("legends", []))
 	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
 	_presenter.barks = Barks.new(run_def.lore)
 	_presenter.speed = clampf(float(_hints.setting("hero_speed", 1.0)), 1.0, 3.0)
@@ -697,7 +697,7 @@ func _advance_run() -> void:
 	_hud.hide_pick()
 	_hud.hide_summary()
 	if _outcome != Run.Outcome.CONTINUE:
-		_run = Run.new(run_def, boss_def, _run.run_seed + 1, _legends())
+		_run = Run.new(run_def, boss_def, _run.run_seed + 1, _hints.setting("legends", []))
 		_log = RunLog.new(BuildInfo.version(), _run.run_seed)
 	_fade.reveal()
 	_begin_encounter()
@@ -962,12 +962,6 @@ func _winner_name() -> String:
 func _quip(kind: StringName) -> String:
 	var line: String = _presenter.barks.line(kind)
 	return "\n\u201c%s\u201d" % line if line != "" else ""
-
-
-## Heroes who beat the last run, kept in the settings so they outlive the save.
-func _legends() -> Array:
-	var kept: Variant = _hints.setting("legends", [])
-	return kept if kept is Array else []
 
 
 func _spawn_view(unit: UnitState) -> void:

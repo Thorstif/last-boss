@@ -53,6 +53,11 @@ func test_a_staged_party_bigger_than_the_drawn_one_reuses_no_name() -> void:
 		_win(run)
 
 
+func test_legends_that_are_not_a_list_are_ignored() -> void:
+	assert_eq(Run.new(_run_def, _boss, 1, "junk").legends, [])
+	assert_eq(Run.new(_run_def, _boss, 1, [{"name": "Hob"}, 3]).legends, [], "entries need a name and class")
+
+
 func test_a_resumed_run_meets_the_same_people() -> void:
 	var run := Run.new(_run_def, _boss, 5, [{"name": "Grimble", "class": "ranger", "fight": 3}])
 	_win(run)
