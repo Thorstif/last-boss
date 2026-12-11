@@ -13,6 +13,10 @@ extends Node3D
 ## Layer 1 (cell y = 1) holds the tall pieces (walls, pillars) standing on that floor.
 
 enum Item { FLOOR_A, FLOOR_B, THRONE, DOOR, WALL, PILLAR, CURB }
+## How a highlight layer fills its tiles. Layers that mean danger differ by pattern as well as
+## colour, so they stay apart for colour-blind players: wind-ups are striped, burning ground is
+## dotted, a hero's threat range is outlined.
+enum Pattern { SOLID, STRIPES, DOTS, OUTLINE }
 
 const WALL_HEIGHT: float = 1.2
 ## Walls on the row nearest the camera are low curbs: a full wall there would project up
@@ -23,6 +27,8 @@ const PILLAR_WIDTH: float = 0.7
 const SLAB_HEIGHT: float = 0.2
 const HIGHLIGHT_SIZE: float = 0.92
 const HIGHLIGHT_LIFT: float = 0.01
+## Side of the generated pattern textures, in pixels.
+const PATTERN_SIZE: int = 64
 
 var _board: BoardDef
 var _layers: Dictionary[StringName, MultiMeshInstance3D] = {}
@@ -60,8 +66,9 @@ func world_to_cell(world: Vector3) -> Vector2i:
 ## Paints flat coloured quads on `cells`, replacing what that layer showed before. Each layer
 ## is one MultiMeshInstance3D however many cells it covers, and layers stack in the order
 ## they were first used. The colour's alpha sets how strong the tint is.
-func show_tiles(layer: StringName, cells: Array[Vector2i], color: Color) -> void:
-	var instance: MultiMeshInstance3D = _highlight_layer(layer)
+## `pattern` is fixed by the layer's first use.
+func show_tiles(layer: StringName, cells: Array[Vector2i], color: Color, pattern: Pattern = Pattern.SOLID) -> void:
+	var instance: MultiMeshInstance3D = _highlight_layer(layer, pattern)
 	var multi: MultiMesh = instance.multimesh
 	multi.instance_count = cells.size()
 	for index: int in cells.size():
@@ -97,7 +104,7 @@ func board_size() -> Vector2:
 	return Vector2(_board.width, _board.height)
 
 
-func _highlight_layer(layer: StringName) -> MultiMeshInstance3D:
+func _highlight_layer(layer: StringName, pattern: Pattern) -> MultiMeshInstance3D:
 	if _layers.has(layer):
 		return _layers[layer]
 	var quad := PlaneMesh.new()
@@ -106,6 +113,8 @@ func _highlight_layer(layer: StringName) -> MultiMeshInstance3D:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.vertex_color_use_as_albedo = true
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if pattern != Pattern.SOLID:
+		material.albedo_texture = pattern_texture(pattern)
 	quad.material = material
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -182,3 +191,24 @@ func _add_item(
 ## Board row <-> GridMap row. Its own inverse.
 func _row(y: int) -> int:
 	return _board.height - 1 - y
+
+
+
+## A white texture whose alpha draws the pattern; the layer's colour tints it.
+static func pattern_texture(pattern: Pattern) -> ImageTexture:
+	var image := Image.create(PATTERN_SIZE, PATTERN_SIZE, false, Image.FORMAT_RGBA8)
+	var edge: int = 6
+	for y: int in PATTERN_SIZE:
+		for x: int in PATTERN_SIZE:
+			var alpha: float = 1.0
+			match pattern:
+				Pattern.STRIPES:
+					alpha = 1.0 if (x + y) % 16 < 8 else 0.3
+				Pattern.DOTS:
+					var local := Vector2(x % 16, y % 16) - Vector2(8, 8)
+					alpha = 1.0 if local.length() < 4.5 else 0.3
+				Pattern.OUTLINE:
+					var border: bool = mini(mini(x, y), mini(PATTERN_SIZE - 1 - x, PATTERN_SIZE - 1 - y)) < edge
+					alpha = 1.0 if border else 0.25
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+	return ImageTexture.create_from_image(image)

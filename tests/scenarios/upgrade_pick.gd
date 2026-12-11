@@ -27,25 +27,25 @@ func run(ctx: ScenarioContext) -> void:
 	for id: String in offer:
 		var size: Array = buttons["Upgrade_" + id]["size"]
 		ctx.expect(float(size[0]) >= 48.0 and float(size[1]) >= 48.0, "Upgrade_%s is at least 48 px" % id)
-	ctx.expect(buttons["EndTurnButton"]["disabled"], "Next fight is locked until a choice is made")
+	ctx.expect(won.get("picking"), "the pick covers the board")
 	ctx.expect(not buttons.has("Ability_fireball"), "the spell buttons make way for the offer")
 	await ctx.step("three upgrades offered")
 
 	var chosen: String = offer[0]
 	await _tap_button(ctx, "Upgrade_%s" % chosen)
-	var picked: Dictionary = ctx.state()
-	ctx.expect_eq(picked.get("upgrades"), [chosen], "the upgrade is owned")
-	ctx.expect_eq((picked.get("offer") as Array).size(), 0, "the offer is gone")
-	buttons = ctx.call_scene(&"debug_buttons", [])
-	ctx.expect(not buttons["EndTurnButton"]["disabled"], "Next fight is open")
-	ctx.expect(buttons.has("Ability_fireball"), "the spells are back")
-	await ctx.step("upgrade %s taken" % chosen)
+	var selected: Dictionary = ctx.state()
+	ctx.expect_eq(selected.get("selected_upgrade"), chosen, "the first tap selects the card")
+	ctx.expect_eq((selected.get("upgrades") as Array).size(), 0, "and takes nothing yet")
+	await ctx.step("%s selected" % chosen)
 
-	await _tap_button(ctx, "EndTurnButton")
+	await _tap_button(ctx, "Upgrade_%s" % chosen)
 	await _idle(ctx)
 	var next: Dictionary = ctx.state()
-	ctx.expect_eq(next.get("encounter"), 2, "fight 2 begins")
+	ctx.expect_eq(next.get("upgrades"), [chosen], "the second tap takes it")
+	ctx.expect(not next.get("picking"), "the pick closes")
+	ctx.expect_eq(next.get("encounter"), 2, "and fight 2 begins")
 	buttons = ctx.call_scene(&"debug_buttons", [])
+	ctx.expect(buttons.has("Ability_fireball"), "the spells are back")
 	match chosen:
 		"deep_reserves":
 			ctx.expect_eq(next.get("boss_ap"), 7, "Deep Reserves: 7 AP a turn")

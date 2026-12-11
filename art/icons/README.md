@@ -8,6 +8,8 @@ path in the resource below), then run `godot --headless --import`.
 | --- | --- |
 | `arcane_bolt.svg`, `fireball.svg`, `frost_nova.svg`, `blink.svg`, `force_wave.svg` | `icon` in `data/abilities/<id>.tres`: the spell buttons, and upgrade cards for that spell |
 | `end_turn.svg`, `cancel.svg`, `speed.svg` | `data/ui/icons.tres` (`UiIcons`): the HUD buttons |
+| `burning.svg`, `chilled.svg`, `taunted.svg`, `rooted.svg`, `stunned.svg` | `statuses` in `data/ui/icons.tres`: drawn under each unit's health bar |
+| `passive.svg` | `passive` in `data/ui/icons.tres`: upgrade cards for upgrades that change no spell |
 | `arcane_bolt.svg` (again) | the title screen's emblem (`Emblem` in `scenes/title/title.tscn`); point it at a logo when there is one |
 
 Other slots, empty for now (the UI falls back to text):
@@ -16,8 +18,6 @@ Other slots, empty for now (the UI falls back to text):
   spell's icon, and passives show none.
 - `portrait` on each `UnitDef` (`data/units/*.tres`): the turn-order strip. Without one it shows
   the unit's initial.
-- `statuses` in `data/ui/icons.tres`: icons for Burning, Chilled and the rest on hero cards and
-  over units. Not drawn yet; text is used.
 - Hero wind-ups (`aimed_shot`, `charge`, `prayer`) and hero abilities: nothing shows hero ability
   icons yet.
 

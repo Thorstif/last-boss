@@ -27,6 +27,10 @@ func run(ctx: ScenarioContext) -> void:
 	var fight: Dictionary = ctx.state()
 	ctx.expect_eq(fight.get("encounter"), 1, "the tap starts fight 1")
 	ctx.expect(FileAccess.file_exists(SAVE), "and the run is saved")
+	ctx.expect((fight.get("notice") as String).begins_with("Fight 1 of 6"), "the Guild notice names the fight")
+	await ctx.step("guild notice")
+	await _tap_battle_button(ctx, "NoticeButton")
+	ctx.expect_eq(ctx.state().get("notice"), "", "Begin closes the notice")
 	await ctx.step("fight 1")
 
 	# Win: heroes on 3 health beside the boss, then Frost Nova.
@@ -58,7 +62,12 @@ func run(ctx: ScenarioContext) -> void:
 	await ctx.step("resumed on the pick")
 
 	await _tap_battle_button(ctx, "Upgrade_%s" % offer[0])
+	await ctx.step("pick selected")
+	await _tap_battle_button(ctx, "Upgrade_%s" % offer[0])
 	var picked: Dictionary = ctx.state()
+	ctx.expect((picked.get("notice") as String).begins_with("Fight 2 of 6"), "the next notice follows the pick")
+	await ctx.step("notice for fight 2")
+	await _tap_battle_button(ctx, "NoticeButton")
 	ctx.expect_eq(picked.get("upgrades"), [offer[0]], "the pick is taken")
 	ctx.expect_eq(picked.get("input_state"), "IDLE", "and fight 2 is playable")
 	if offer[0] == "vitality":
@@ -69,6 +78,7 @@ func run(ctx: ScenarioContext) -> void:
 	await ctx.wait_frames(3)
 	var again: Dictionary = ctx.state()
 	ctx.expect_eq(again.get("encounter"), 2, "a second reload resumes fight 2")
+	ctx.expect((again.get("notice") as String).begins_with("Fight 2 of 6"), "on the Guild notice")
 	ctx.expect_eq(again.get("upgrades"), [offer[0]], "with the upgrade kept")
 	ctx.expect_eq(again.get("offer"), [], "and no offer")
 	ctx.expect_eq(((again.get("log") as Dictionary).get("offers") as Array).size(), 1, "the log kept the pick")

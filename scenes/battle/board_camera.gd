@@ -15,10 +15,11 @@ const MARGIN: float = 0.5
 ## Width fits the board columns exactly: on a 390 px phone that gives 43 px per column, the
 ## design's tap-target floor. The side walls are allowed to fall off-screen there.
 ## `top_inset` and `bottom_inset` are the fractions of the screen height the HUD covers: the
-## board is fitted into the band between them, so no tile sits under a button.
+## board is fitted into the band between them, so no tile sits under a button. `right_inset` is
+## the fraction of the width a side column covers (landscape); the board centres in what is left.
 func frame(
 		centre: Vector3, board_size: Vector2, max_height: float, aspect: float,
-		top_inset: float = 0.0, bottom_inset: float = 0.0) -> void:
+		top_inset: float = 0.0, bottom_inset: float = 0.0, right_inset: float = 0.0) -> void:
 	var pitch: float = deg_to_rad(PITCH_DEGREES)
 	projection = Camera3D.PROJECTION_ORTHOGONAL
 	keep_aspect = Camera3D.KEEP_HEIGHT
@@ -31,8 +32,10 @@ func frame(
 	var needed_width: float = board_size.x
 	var needed_height: float = board_size.y * sin(pitch) + max_height * cos(pitch) + MARGIN
 	var band: float = clampf(1.0 - top_inset - bottom_inset, 0.2, 1.0)
-	size = maxf(needed_height / band, needed_width / maxf(aspect, 0.01))
+	var width_band: float = clampf(1.0 - right_inset, 0.2, 1.0)
+	size = maxf(needed_height / band, needed_width / maxf(aspect * width_band, 0.01))
 	# Slide the view so the board sits in the middle of the band, not of the screen.
 	position += global_basis.y * ((top_inset - bottom_inset) * 0.5 * size)
+	position += global_basis.x * (right_inset * 0.5 * size * aspect)
 	near = 0.05
 	far = DISTANCE * 3.0

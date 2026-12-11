@@ -41,6 +41,7 @@ func debug_battle(method: StringName, args: Array = []) -> Variant:
 func _start(resume: bool) -> void:
 	var battle := BATTLE_SCENE.instantiate() as Battle
 	battle.autosave = true
+	battle.show_notices = true
 	battle.save_path = save_path
 	var saved: Dictionary = RunSave.read(save_path) if resume else {}
 	var run: Run = null

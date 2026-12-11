@@ -79,6 +79,7 @@ func _chip(unit: UnitState, is_boss: bool, acting: bool) -> PanelContainer:
 	label.add_theme_font_size_override("font_size", 20)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 6)
+	chip.add_child(label)
 	if unit.def.portrait != null:
 		# A portrait replaces the letter; the label stays (hidden) so traces still name the chip.
 		var portrait := TextureRect.new()
@@ -88,5 +89,13 @@ func _chip(unit: UnitState, is_boss: bool, acting: bool) -> PanelContainer:
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_child(portrait)
 		label.visible = false
-	chip.add_child(label)
 	return chip
+
+
+## Each chip's text (its first child is always its label), for traces.
+func chip_texts() -> Array:
+	var texts: Array = []
+	for chip: Node in get_children():
+		if not chip.is_queued_for_deletion():
+			texts.append((chip.get_child(0) as Label).text)
+	return texts

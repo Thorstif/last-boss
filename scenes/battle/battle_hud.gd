@@ -1,0 +1,303 @@
+class_name BattleHud
+extends Control
+## The battle screen's controls: the top bar (turn order, fight and round, AP pips, hint), the
+## action bar (spells, Cancel / Undo, End turn) and the overlays (upgrade pick, Guild notice, run
+## summary). It only shows what Battle tells it to and reports presses as signals; it never
+## reads or changes the battle itself.
+##
+## Portrait: top bar across the top, action bar across the bottom. Landscape (desktop): the
+## action bar becomes a column on the right edge, so the board gets the full height.
+
+signal ability_pressed(ability_id: StringName)
+## A long press on a spell button: show its tooltip.
+signal ability_held(ability_id: StringName)
+signal cancel_pressed
+signal end_turn_pressed
+signal speed_pressed
+signal upgrade_chosen(upgrade: UpgradeDef)
+signal copy_log_pressed
+signal notice_closed
+## The layout changed (rotation, resize): the board's camera should reframe.
+signal layout_changed
+
+## What the HUD shows, filled in by Battle on every update.
+class Model:
+	extends RefCounted
+	var header: String = ""
+	var hint: String = ""
+	var ap_current: int = 0
+	var ap_maximum: int = 0
+	var ap_per_turn: int = 0
+	var free_steps: int = 0
+	var preview_cost: int = 0
+	var speed: float = 1.0
+	var cancel_text: String = "Cancel"
+	var cancel_enabled: bool = false
+	var end_text: String = "End turn"
+	var end_enabled: bool = false
+	## The spell being aimed (gold rim), or empty.
+	var armed: StringName = &""
+	## No spell can be pressed (animations playing, fight over).
+	var locked: bool = false
+	## Spell id -> turns left on its cooldown.
+	var cooldowns: Dictionary = {}
+
+## Hold a spell button this long for its tooltip instead of arming it.
+const LONG_PRESS_SECONDS: float = 0.5
+## Wider than this (width / height) is landscape.
+const LANDSCAPE_ASPECT: float = 1.1
+## Canvas units at the top kept clear of the board for the turn strip and three status lines.
+const TOP_RESERVE: float = 300.0
+## Landscape: width of the right-hand action column, in canvas units.
+const SIDE_WIDTH: float = 460.0
+
+var _icons: UiIcons
+var _abilities: Array[AbilityDef] = []
+var _ability_buttons: Dictionary[StringName, Button] = {}
+var _held: StringName = &""
+var _hold_token: int = 0
+var _swallow_press: bool = false
+var _landscape: bool = false
+var _summary: RunSummary
+var _pick: UpgradePick
+var _notice: GuildNotice
+
+@onready var _top: MarginContainer = %TopMargin
+@onready var _status: Label = %StatusLabel
+@onready var _header: Label = %HeaderLabel
+@onready var _ap_pips: ApPips = %ApPips
+@onready var _steps_label: Label = %StepsLabel
+@onready var _turn_strip: TurnStrip = %TurnStrip
+@onready var _speed_button: Button = %SpeedButton
+@onready var _action_bar: MarginContainer = %ActionBar
+@onready var _ability_grid: GridContainer = %AbilityRow
+@onready var _cancel_button: Button = %CancelButton
+@onready var _end_turn_button: Button = %EndTurnButton
+@onready var _version_label: Label = %VersionLabel
+
+
+func _ready() -> void:
+	_speed_button.pressed.connect(func() -> void: speed_pressed.emit())
+	_cancel_button.pressed.connect(func() -> void: cancel_pressed.emit())
+	_end_turn_button.pressed.connect(func() -> void: end_turn_pressed.emit())
+	_summary = RunSummary.new()
+	_summary.copy_pressed.connect(func() -> void: copy_log_pressed.emit())
+	add_child(_summary)
+	_pick = UpgradePick.new()
+	_pick.chosen.connect(func(upgrade: UpgradeDef) -> void: upgrade_chosen.emit(upgrade))
+	add_child(_pick)
+	_notice = GuildNotice.new()
+	_notice.closed.connect(func() -> void: notice_closed.emit())
+	add_child(_notice)
+	get_viewport().size_changed.connect(_apply_layout)
+	_apply_layout()
+
+
+## Builds the spell buttons and puts the icons on. Call once, before the first refresh.
+func setup(abilities: Array[AbilityDef], icons: UiIcons, version: String) -> void:
+	_icons = icons if icons != null else UiIcons.new()
+	_abilities = abilities
+	dress_button(_end_turn_button, _icons.end_turn)
+	dress_button(_cancel_button, _icons.cancel)
+	dress_button(_speed_button, _icons.speed, 40)
+	_version_label.text = "build %s" % version
+	for ability: AbilityDef in abilities:
+		var button := Button.new()
+		button.name = "Ability_%s" % ability.id
+		button.custom_minimum_size = Vector2(0, 132)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 18)
+		dress_button(button, ability.icon, 60)
+		button.pressed.connect(_on_ability_pressed.bind(ability.id))
+		button.gui_input.connect(_on_ability_gui_input.bind(ability.id))
+		_ability_grid.add_child(button)
+		_ability_buttons[ability.id] = button
+
+
+func refresh(state: BattleState, boss_id: int, model: Model) -> void:
+	_header.text = model.header
+	_ap_pips.set_ap(model.ap_current, model.ap_maximum, model.ap_per_turn, model.preview_cost)
+	_steps_label.text = "AP %d/%d" % [model.ap_current, model.ap_maximum]
+	if model.free_steps > 0:
+		_steps_label.text += "  +%d free steps" % model.free_steps
+	_status.text = model.hint
+	_turn_strip.show_order(state, boss_id)
+	_speed_button.text = "%dx" % roundi(model.speed)
+	_cancel_button.text = model.cancel_text
+	_cancel_button.disabled = not model.cancel_enabled
+	_end_turn_button.text = model.end_text
+	_end_turn_button.disabled = not model.end_enabled
+	for ability: AbilityDef in _abilities:
+		var button: Button = _ability_buttons[ability.id]
+		var cooldown: int = model.cooldowns.get(ability.id, 0)
+		var cost_text: String = "CD %d" % cooldown if cooldown > 0 else "%d AP" % ability.ap_cost
+		button.text = "%s\n%s" % [ability.display_name, cost_text]
+		button.disabled = model.locked or cooldown > 0 or ability.ap_cost > model.ap_current
+		button.theme_type_variation = &"ArmedButton" if ability.id == model.armed else &""
+
+
+## Spell data changes between fights (upgrades): the buttons show the new costs.
+func set_abilities(abilities: Array[AbilityDef]) -> void:
+	_abilities = abilities
+
+
+## Everything the top of the screen says, for traces.
+func text() -> String:
+	return "%s   %s\n%s" % [_header.text, _steps_label.text, _status.text]
+
+
+func show_summary(text_shown: String) -> void:
+	_summary.show_run(text_shown)
+
+
+func hide_summary() -> void:
+	_summary.visible = false
+
+
+func summary_text() -> String:
+	return _summary.text() if _summary.visible else ""
+
+
+func show_pick(offer: Array[UpgradeDef], base: UnitDef, owned: Array[UpgradeDef], heading: String) -> void:
+	_pick.show_offer(offer, base, owned, heading, _icons)
+	_action_bar.visible = false
+
+
+func hide_pick() -> void:
+	_pick.close()
+	_action_bar.visible = true
+
+
+func picking() -> bool:
+	return _pick.visible
+
+
+## The selected card while picking (first tap), or empty.
+func selected_upgrade() -> StringName:
+	return _pick.selected()
+
+
+func show_notice(title: String, body: String) -> void:
+	_notice.open(title, body)
+
+
+func hide_notice() -> void:
+	_notice.visible = false
+
+
+func notice_text() -> String:
+	return _notice.text()
+
+
+func notice_showing() -> bool:
+	return _notice.visible
+
+
+## True when the board takes the full height and the controls sit in a right-hand column.
+func landscape() -> bool:
+	return _landscape
+
+
+## The fractions of the screen the HUD covers, for the camera: [top, bottom, right].
+func insets() -> Array[float]:
+	var visible_size: Vector2 = get_viewport().get_visible_rect().size
+	var height: float = maxf(visible_size.y, 1.0)
+	if _landscape:
+		return [TOP_RESERVE / height, 0.0, SIDE_WIDTH / maxf(visible_size.x, 1.0)]
+	return [TOP_RESERVE / height, -_action_bar.offset_top / height, 0.0]
+
+
+## The turn strip's chips as text, for traces.
+func turn_strip_texts() -> Array:
+	return _turn_strip.chip_texts()
+
+
+## Every visible button's name -> size, centre (window pixels), disabled and text.
+func debug_buttons() -> Dictionary:
+	var visible_size: Vector2 = get_viewport().get_visible_rect().size
+	var scale: Vector2 = Vector2(get_window().size) / visible_size
+	var found: Dictionary = {}
+	for node: Node in find_children("*", "Button", true, false):
+		var button := node as Button
+		if not button.is_visible_in_tree():
+			continue
+		var rect: Rect2 = button.get_global_rect()
+		var centre: Vector2 = (rect.position + rect.size * 0.5) * scale
+		found[String(button.name)] = {
+			"size": [rect.size.x * scale.x, rect.size.y * scale.y],
+			"center": [centre.x, centre.y],
+			"disabled": button.disabled,
+			"text": button.text,
+		}
+	return found
+
+
+## Puts an icon on a button, above its text. No icon: the button stays text-only.
+static func dress_button(button: Button, icon: Texture2D, icon_size: int = 44) -> void:
+	if icon == null:
+		return
+	button.icon = icon
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.add_theme_constant_override("icon_max_width", icon_size)
+
+
+func _apply_layout() -> void:
+	var visible_size: Vector2 = get_viewport().get_visible_rect().size
+	_landscape = visible_size.x / maxf(visible_size.y, 1.0) > LANDSCAPE_ASPECT
+	if _landscape:
+		# A column down the right edge: spells two by two, then Cancel and End turn.
+		_action_bar.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+		_action_bar.offset_left = -SIDE_WIDTH
+		_action_bar.offset_top = 0.0
+		_action_bar.offset_right = 0.0
+		_action_bar.offset_bottom = 0.0
+		_action_bar.add_theme_constant_override("margin_top", 40)
+		_ability_grid.columns = 2
+		_top.offset_right = -SIDE_WIDTH
+		# The summary card stays over the board, clear of the column's New run button.
+		_summary.anchor_right = 1.0 - (SIDE_WIDTH + 40.0) / maxf(visible_size.x, 1.0)
+	else:
+		_action_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		_action_bar.offset_left = 0.0
+		_action_bar.offset_right = 0.0
+		_action_bar.offset_top = -334.0
+		_action_bar.offset_bottom = 0.0
+		_action_bar.add_theme_constant_override("margin_top", 0)
+		_ability_grid.columns = maxi(_ability_grid.get_child_count(), 5)
+		_top.offset_right = 0.0
+		_summary.anchor_right = RunSummary.ANCHOR_RIGHT
+	layout_changed.emit()
+
+
+func _on_ability_pressed(ability_id: StringName) -> void:
+	if _swallow_press:
+		return
+	ability_pressed.emit(ability_id)
+
+
+## Long-press: holding a button shows its tooltip, and the release that follows does not arm it.
+func _on_ability_gui_input(event: InputEvent, ability_id: StringName) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if click.pressed:
+		_held = ability_id
+		_hold_token += 1
+		get_tree().create_timer(LONG_PRESS_SECONDS).timeout.connect(_on_hold_elapsed.bind(_hold_token))
+		return
+	_held = &""
+	if _swallow_press:
+		_end_swallow.call_deferred()
+
+
+func _on_hold_elapsed(token: int) -> void:
+	if token != _hold_token or _held == &"":
+		return
+	_swallow_press = true
+	ability_held.emit(_held)
+
+
+func _end_swallow() -> void:
+	_swallow_press = false

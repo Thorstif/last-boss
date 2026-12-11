@@ -6,5 +6,7 @@ extends Resource
 @export var end_turn: Texture2D
 @export var cancel: Texture2D
 @export var speed: Texture2D
-## By status id (&"burning", &"chilled", &"taunted", &"rooted", &"stunned"). Not drawn yet.
+## On upgrade cards that change no spell (Vitality, Deep Reserves...).
+@export var passive: Texture2D
+## By status id (&"burning", &"chilled", &"taunted", &"rooted", &"stunned"): drawn over units.
 @export var statuses: Dictionary[StringName, Texture2D] = {}

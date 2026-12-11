@@ -69,11 +69,27 @@ as you go.
   instead of the doc's "Bolt must target the Knight", because the rule covers every
   single-target spell. `scenes/battle/hint_book.gd`.
 - [ ] **Long-press is 0.5 s**, and the tooltip shows in the status line rather than a popup.
-- [ ] **Skipped for now:**
-  - the Guild notice screen: the fight starts straight after a pick
-  - the landscape layout: on desktop the board shrinks to fit between the bars instead
-  - the upgrade cards' before/after numbers and tap-then-confirm
-  - undo
+- [ ] **The upgrade pick** is a full-screen card list. Each card shows the spell icon, the build
+  it belongs to and how many of it you own, the effect, and the numbers it changes (before and
+  after). A tap selects and a second tap takes it. Taking it goes straight to the next fight's
+  Guild notice; there is no separate "Next fight" press any more. Long-press is not used,
+  because the card already shows the full text.
+- [ ] **Guild notice before each fight:** a flavour line per fight (my wording, wry tone), then
+  the party with one line per class. It shows only in the real game flow (`show_notices`), not
+  in scenes loaded for tests. Text lives in `scenes/battle/battle_text.gd`.
+- [ ] **Undo:** Cancel becomes "Undo move" after a move, back to the start of the turn's moves.
+  A cast or End turn clears it, as the design says.
+- [ ] **Colour-blind cues:**
+  - wind-up tiles are striped
+  - burning ground is dotted
+  - a tapped hero's threat range is outlined
+
+  The health bar's colour repeats what its length shows. There is no colour-blind setting
+  beyond this.
+- [ ] **Landscape** (wider than 1.1:1): spells in a two-column panel on the right, with Cancel
+  and End turn under them. The turn order stays top-left. The design puts it on the left edge;
+  I kept it at the top because the board needs the width.
+- [ ] **Still skipped:** pausing, and a confirm when leaving a run.
 - [ ] **A reload during an upgrade pick** shows the same offer, then rebuilds the next fight so
   the upgrade is in it.
 

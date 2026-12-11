@@ -98,15 +98,14 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(done.get("winner"), "boss", "every hero is dead: the boss wins")
 	ctx.expect_eq(_hp(done, 1) + _hp(done, 2) + _hp(done, 3), 0, "nobody is left standing")
 	ctx.expect((done.get("hint") as String).contains("Victory"), "the HUD says so")
-	buttons = ctx.call_scene(&"debug_buttons", [])
-	ctx.expect(buttons["EndTurnButton"]["disabled"], "the way on waits for an upgrade to be chosen")
+	ctx.expect(done.get("picking"), "the way on is the upgrade pick")
 	var offer: Array = done.get("offer")
 	ctx.expect_eq(offer.size(), 3, "three upgrades are offered")
-	await _tap_button(ctx, "Upgrade_%s" % offer[0])
-	buttons = ctx.call_scene(&"debug_buttons", [])
-	ctx.expect(not buttons["EndTurnButton"]["disabled"], "once chosen, the End turn button is the way on")
-	ctx.expect_eq(buttons["EndTurnButton"]["text"], "Next fight", "and says so")
 	await ctx.step("victory")
+	await _tap_button(ctx, "Upgrade_%s" % offer[0])
+	await _tap_button(ctx, "Upgrade_%s" % offer[0])
+	await _idle(ctx)
+	ctx.expect_eq(ctx.state().get("encounter"), 2, "taking one starts fight 2")
 
 
 func _idle(ctx: ScenarioContext) -> void:

@@ -112,3 +112,32 @@ func teleport(unit_id: int, point: Vector3) -> void:
 
 func set_hp(unit_id: int, hp: int) -> void:
 	_views[unit_id].set_hp(hp)
+
+
+## Puts a unit's view exactly where the state says, with no animation (undo, staging).
+func sync(unit: UnitState) -> void:
+	var view: UnitView = _views[unit.id]
+	view.teleport_to(_board_view.cell_to_world(unit.pos))
+	view.set_hp(unit.hp)
+	view.set_shield(unit.shield)
+	view.set_statuses(unit.statuses.keys())
+	view.visible = unit.is_alive()
+
+
+## How a unit's view differs from the state, or "" when it matches. Debug builds check this
+## after every playback, so an event the presenter forgot to show is caught at once.
+func mismatch(unit: UnitState) -> String:
+	var view: UnitView = _views.get(unit.id)
+	if view == null:
+		return "unit %d has no view" % unit.id
+	if view.visible != unit.is_alive():
+		return "unit %d: view %s but the unit is %s" % [
+			unit.id, "shown" if view.visible else "hidden", "alive" if unit.is_alive() else "dead"]
+	if not unit.is_alive():
+		return ""
+	var cell: Vector2i = _board_view.world_to_cell(view.position)
+	if cell != unit.pos:
+		return "unit %d: view on %s, state on %s" % [unit.id, cell, unit.pos]
+	if view.shown_hp() != unit.hp:
+		return "unit %d: view shows %d health, state has %d" % [unit.id, view.shown_hp(), unit.hp]
+	return ""

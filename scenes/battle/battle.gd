@@ -1,15 +1,17 @@
 class_name Battle
 extends Node3D
-## Battle scene root. Owns the BattleState, turns taps and buttons into commands for the rules
-## in scripts/core, and hands the resulting events to the presenter to animate. It holds no
-## rules itself: what is reachable, what a spell can target and what a command does all come
-## from Rules and Targeting.
+## Battle scene root. Owns the BattleState, turns taps and HUD presses into commands for the
+## rules in scripts/core, and hands the resulting events to the presenter to animate. It holds
+## no rules itself: what is reachable, what a spell can target and what a command does all come
+## from Rules and Targeting. What the screen shows is BattleHud's job; Battle tells it what to
+## show through a BattleHud.Model.
 ##
 ## Input, always "preview, then tap again to commit":
 ##   move:  tap a violet tile to see the walk and its AP cost, tap it again to go.
 ##   spell: press its button, tap a lit target to see the area and who it would hit, tap it
 ##          again to cast. Self spells preview at once; press the button again to cast.
-## Tapping anywhere that is not a target, or pressing Cancel, backs out.
+## Tapping anywhere that is not a target, or pressing Cancel, backs out. Moves can be undone
+## until a spell is cast or the turn ends.
 
 enum InputState { IDLE, MOVE_PREVIEW, TARGETING, CAST_PREVIEW, LOCKED }
 
@@ -22,9 +24,7 @@ const LAYER_WINDUP: StringName = &"windup"
 const LAYER_GROUND: StringName = &"ground"
 ## Where a tapped hero could hit next turn.
 const LAYER_THREAT: StringName = &"threat"
-const THREAT_COLOR: Color = Color(1.0, 0.75, 0.10, 0.45)
-## Hold an ability button this long for its tooltip instead of arming it.
-const LONG_PRESS_SECONDS: float = 0.5
+const THREAT_COLOR: Color = Color(1.0, 0.75, 0.10, 0.55)
 ## End turn asks first when more AP than this would be lost.
 ## TODO(review): asks every turn it applies, not once per run; see DECISIONS_TO_REVIEW.md.
 const WASTE_WARNING: int = 2
@@ -32,10 +32,8 @@ const REACH_COLOR: Color = Color(0.60, 0.30, 1.0, 0.28)
 const PATH_COLOR: Color = Color(0.80, 0.92, 1.0, 0.75)
 const TARGET_COLOR: Color = Color(0.75, 0.92, 1.0, 0.45)
 const AREA_COLOR: Color = Color(1.0, 0.45, 0.20, 0.65)
-const WINDUP_COLOR: Color = Color(0.90, 0.12, 0.10, 0.55)
-const GROUND_COLOR: Color = Color(1.0, 0.30, 0.0, 0.75)
-## Canvas units at the top kept clear of the board for the turn strip and three status lines.
-const HUD_TOP_RESERVE: float = 300.0
+const WINDUP_COLOR: Color = Color(0.90, 0.12, 0.10, 0.75)
+const GROUND_COLOR: Color = Color(1.0, 0.30, 0.0, 0.8)
 ## The boss is always unit 0 (see BattleSetup).
 const BOSS_ID: int = 0
 
@@ -51,7 +49,10 @@ const BOSS_ID: int = 0
 ## directly never touch a player's save; the main scene turns it on.
 @export var autosave: bool = false
 @export var save_path: String = "user://run.json"
-## The HUD's button icons. Empty slots fall back to text (see art/icons/README.md).
+## Show the Guild notice before each fight. Off by default so scenarios that load this scene
+## directly start on the board; the main scene turns it on.
+@export var show_notices: bool = false
+## The HUD's button and status icons. Empty slots fall back to text (see art/icons/README.md).
 @export var ui_icons: UiIcons
 
 ## Set by the main scene before this enters the tree, to continue a saved run.
@@ -86,87 +87,73 @@ var _hints: HintBook
 var _once_hint: String = ""
 ## End turn was pressed once with AP to lose; the next press ends the turn.
 var _confirm_end: bool = false
-## Long-press tracking for the ability buttons.
-var _held: StringName = &""
-var _hold_token: int = 0
 var _tooltip: String = ""
-var _swallow_press: bool = false
 var _log: RunLog
 ## The run as it stood when this fight began: the setup half of its BattleRecord.
 var _setup: Dictionary = {}
 ## True while the events being played include the heroes' turns (after End turn).
 var _hero_turns_playing: bool = false
-var _summary: RunSummary
-var _offer_buttons: Dictionary[StringName, Button] = {}
-var _last_taken: UpgradeDef
-var _ability_buttons: Dictionary[StringName, Button] = {}
+## Snapshots from before each move this turn, newest last: {"state", "log"}. Emptied by a cast,
+## End turn and a new fight, because those reveal or change things a move cannot take back.
+var _undo: Array[Dictionary] = []
 
 @onready var _board_view: BoardView = %BoardView
 @onready var _camera: BoardCamera = %Camera
-@onready var _status: Label = %StatusLabel
-@onready var _header: Label = %HeaderLabel
-@onready var _ap_pips: ApPips = %ApPips
-@onready var _steps_label: Label = %StepsLabel
-@onready var _turn_strip: TurnStrip = %TurnStrip
-@onready var _speed_button: Button = %SpeedButton
-@onready var _ability_row: HBoxContainer = %AbilityRow
-@onready var _cancel_button: Button = %CancelButton
-@onready var _end_turn_button: Button = %EndTurnButton
+@onready var _hud: BattleHud = %UiRoot
 
 
 func _ready() -> void:
-	if ui_icons == null:
-		ui_icons = UiIcons.new()
-	_dress_button(_end_turn_button, ui_icons.end_turn)
-	_dress_button(_cancel_button, ui_icons.cancel)
-	_dress_button(_speed_button, ui_icons.speed, 40)
 	if board == null:
 		push_error("Battle has no BoardDef assigned")
 		board = BoardDef.new()
 	if boss_def == null:
 		push_error("Battle has no boss UnitDef assigned")
 		boss_def = UnitDef.new()
+	if run_def == null:
+		push_error("Battle has no RunDef assigned")
+		run_def = RunDef.new()
+	if ui_icons == null:
+		ui_icons = UiIcons.new()
 	_board_view.show_board(board)
-	get_viewport().size_changed.connect(_frame_camera)
-	_frame_camera()
-
 	_presenter = EventPresenter.new()
 	_presenter.setup(_board_view)
 	_presenter.finished.connect(_on_presenter_finished)
 	add_child(_presenter)
-
-	if run_def == null:
-		push_error("Battle has no RunDef assigned")
-		run_def = RunDef.new()
 	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed)
 	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
 	_hints = HintBook.new(hints_path)
-	(%VersionLabel as Label).text = "build %s" % BuildInfo.version()
 	_presenter.speed = clampf(float(_hints.setting("hero_speed", 1.0)), 1.0, 3.0)
-	_speed_button.pressed.connect(_on_speed_pressed)
-	_summary = RunSummary.new()
-	_summary.copy_pressed.connect(_on_copy_log)
-	%UiRoot.add_child(_summary)
-	_build_ability_buttons()
-	_cancel_button.pressed.connect(_cancel_preview)
-	_end_turn_button.pressed.connect(_on_end_turn_pressed)
-	_begin_encounter()
+	_hud.setup(boss_def.abilities, ui_icons, BuildInfo.version())
+	_hud.ability_pressed.connect(_on_ability_pressed)
+	_hud.ability_held.connect(_on_ability_held)
+	_hud.cancel_pressed.connect(_on_cancel_pressed)
+	_hud.end_turn_pressed.connect(_on_end_turn_pressed)
+	_hud.speed_pressed.connect(_on_speed_pressed)
+	_hud.upgrade_chosen.connect(_on_upgrade_chosen)
+	_hud.copy_log_pressed.connect(_on_copy_log)
+	_hud.notice_closed.connect(_update_status)
+	_hud.layout_changed.connect(_frame_camera)
+	_frame_camera()
 	if resume_offer:
-		# Reloaded while choosing an upgrade: choose it before this fight starts.
-		_show_offer(_run.offer())
+		# Reloaded while choosing an upgrade: the pick comes first, then the fight it was for.
+		_begin_encounter(false)
 		_input_state = InputState.LOCKED
 		_clear_highlights()
+		_show_offer(_run.offer(), "Choose before fight %d begins." % _encounter_number)
 		_save(true)
 		_update_status()
+		return
+	_begin_encounter()
 
 
 ## Starts the run's current encounter (or `party_override`, for staging): fresh views, a fresh
 ## battle with the boss at its carried-over health, and the heroes' opening turns.
-func _begin_encounter(party_override: Array[UnitDef] = []) -> void:
+func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] = []) -> void:
 	_presenter.clear()
 	_over = false
 	_ability = null
 	_preview_path = []
+	_undo.clear()
 	_encounter_number = _run.index + 1
 	_setup = _run.to_dict()
 	_state = _run.new_battle(board, boss_def, party_override)
@@ -178,8 +165,14 @@ func _begin_encounter(party_override: Array[UnitDef] = []) -> void:
 	_save(false)
 	for unit: UnitState in _state.units:
 		_spawn_view(unit)
-		_presenter.set_hp(unit.id, unit.hp)
+		_presenter.sync(unit)
 	_input_state = InputState.IDLE
+	if with_notice and show_notices:
+		var party: Array[UnitDef] = []
+		for hero: UnitState in _state.living(Team.HERO):
+			party.append(hero.def)
+		var notice: PackedStringArray = BattleText.notice(_encounter_number, _run.encounter_count(), party)
+		_hud.show_notice(notice[0], notice[1])
 	_show_reach()
 
 
@@ -233,21 +226,24 @@ func debug_state() -> Dictionary:
 		"confirm_end": _confirm_end,
 		"inspected": _inspected,
 		"threat": _board_view.layer_cells(LAYER_THREAT).size(),
-		"turn_strip": _turn_strip.get_children().filter(
-			func(chip: Node) -> bool: return not chip.is_queued_for_deletion()).map(
-			func(chip: Node) -> String: return (chip.get_child(0) as Label).text),
+		"turn_strip": _hud.turn_strip_texts(),
 		"ground": _state.ground.keys().map(func(t: Vector2i) -> Array: return [t.x, t.y]),
 		"input_state": InputState.keys()[_input_state],
 		"preview": preview,
 		"selected_ability": String(_ability.id) if _ability != null else "",
 		"cast_target": [_cast_target.x, _cast_target.y] if _input_state == InputState.CAST_PREVIEW else [],
 		"winner": _winner_name(),
-		"hint": "%s   %s\n%s" % [_header.text, _steps_label.text, _status.text],
+		"hint": _hud.text(),
 		"encounter": _encounter_number,
 		"encounters": _run.encounter_count(),
 		"boss_carry": _run.boss_hp,
 		"over": _over,
-		"summary": _summary.text() if _summary.visible else "",
+		"summary": _hud.summary_text(),
+		"notice": _hud.notice_text(),
+		"picking": _hud.picking(),
+		"selected_upgrade": String(_hud.selected_upgrade()),
+		"undo": _undo.size(),
+		"landscape": _hud.landscape(),
 		"log": _log.to_dict(),
 		"windups": _windups(),
 		"offer": _offer.map(func(u: UpgradeDef) -> String: return String(u.id)),
@@ -269,29 +265,10 @@ func _windups() -> Array:
 	return found
 
 
-## Window-pixel size and centre of each action button, so scenarios can tap them and check
+## Window-pixel size and centre of each visible button, so scenarios can tap them and check
 ## they are big enough for a finger. Spell buttons are keyed "Ability_<id>".
 func debug_buttons() -> Dictionary:
-	var visible: Vector2 = get_viewport().get_visible_rect().size
-	var scale: Vector2 = Vector2(get_window().size) / visible
-	var found: Dictionary = {}
-	var all: Array[Button] = [_cancel_button, _end_turn_button, _speed_button]
-	all.append_array(_ability_buttons.values())
-	all.append_array(_offer_buttons.values())
-	for node: Node in _summary.find_children("*", "Button", true, false):
-		all.append(node as Button)
-	for button: Button in all:
-		if not button.is_visible_in_tree():
-			continue
-		var rect: Rect2 = button.get_global_rect()
-		var centre: Vector2 = (rect.position + rect.size * 0.5) * scale
-		found[String(button.name)] = {
-			"size": [rect.size.x * scale.x, rect.size.y * scale.y],
-			"center": [centre.x, centre.y],
-			"disabled": button.disabled,
-			"text": button.text,
-		}
-	return found
+	return _hud.debug_buttons()
 
 
 ## A cell's centre in viewport coordinates (the stretched canvas, not the window), so
@@ -313,7 +290,7 @@ func debug_start_party(hero_ids: Array) -> void:
 	var party: Array[UnitDef] = []
 	for hero_id: String in hero_ids:
 		party.append(load("res://data/units/%s.tres" % hero_id))
-	_begin_encounter(party)
+	_begin_encounter(false, party)
 
 
 ## Test hook: jump the run to encounter `encounter_index` (0-based) with these upgrade ids
@@ -322,7 +299,7 @@ func debug_jump(encounter_index: int, upgrade_ids: Array) -> void:
 	_run.index = encounter_index
 	for upgrade_id: String in upgrade_ids:
 		_run.take(load("res://data/upgrades/%s.tres" % upgrade_id))
-	_begin_encounter()
+	_begin_encounter(false)
 
 
 ## Test hook: jump the battle's round counter (Resolve and its counter read it).
@@ -349,9 +326,16 @@ func debug_place_unit(unit_id: int, x: int, y: int, hp: int = -1) -> void:
 	unit.pos = Vector2i(x, y)
 	if hp >= 0:
 		unit.hp = hp
-	_presenter.teleport(unit_id, _board_view.cell_to_world(unit.pos))
-	_presenter.set_hp(unit_id, unit.hp)
+	_presenter.sync(unit)
+	_undo.clear()
 	_cancel_preview()
+
+
+## Test hook: give a unit a status, bypassing the rules (status icons, staging).
+func debug_add_status(unit_id: int, status: String, turns: int) -> void:
+	_state.unit(unit_id).statuses[StringName(status)] = turns
+	_presenter.sync(_state.unit(unit_id))
+	_update_status()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -388,7 +372,7 @@ func _inspect(hero: UnitState) -> void:
 	_cancel_preview()
 	_inspected = hero.id
 	_board_view.clear_tiles(LAYER_REACH)
-	_board_view.show_tiles(LAYER_THREAT, Threat.tiles(_state, hero.id), THREAT_COLOR)
+	_board_view.show_tiles(LAYER_THREAT, Threat.tiles(_state, hero.id), THREAT_COLOR, BoardView.Pattern.OUTLINE)
 	_update_status()
 
 
@@ -426,7 +410,7 @@ func _on_target_tapped(cell: Vector2i) -> void:
 
 
 func _on_ability_pressed(ability_id: StringName) -> void:
-	if _input_state == InputState.LOCKED or _swallow_press:
+	if _input_state == InputState.LOCKED:
 		return
 	_dismiss_info()
 	var ability: AbilityDef = _state.unit(BOSS_ID).ability(ability_id)
@@ -445,6 +429,14 @@ func _on_ability_pressed(ability_id: StringName) -> void:
 	_update_status()
 
 
+## A long press on a spell: its full description in the hint panel.
+func _on_ability_held(ability_id: StringName) -> void:
+	var ability: AbilityDef = _state.unit(BOSS_ID).ability(ability_id)
+	_dismiss_info()
+	_tooltip = AbilityText.describe(ability, _run.upgrades)
+	_update_status()
+
+
 func _preview_cast(target: Vector2i) -> void:
 	_cast_target = target
 	_input_state = InputState.CAST_PREVIEW
@@ -455,15 +447,37 @@ func _preview_cast(target: Vector2i) -> void:
 
 func _confirm_move() -> void:
 	_once_hint = ""
+	_undo.append({"state": _state.clone(), "log": _log.to_dict()})
 	var events: Array[BattleEvent] = Rules.apply(_state, MoveCommand.create(BOSS_ID, _preview_path))
 	_lock_and_play(events)
 
 
 func _confirm_cast() -> void:
 	_once_hint = ""
+	_undo.clear()
 	var command := CastCommand.create(BOSS_ID, _ability.id, _cast_target)
 	var events: Array[BattleEvent] = Rules.apply(_state, command)
 	_lock_and_play(events)
+
+
+## Cancel backs out of a preview; with nothing previewed it undoes the last move instead.
+func _on_cancel_pressed() -> void:
+	if _input_state == InputState.IDLE and not _undo.is_empty():
+		_undo_move()
+		return
+	_cancel_preview()
+
+
+## Puts the battle back as it was before the last move: positions, AP, anything walked into.
+func _undo_move() -> void:
+	var snapshot: Dictionary = _undo.pop_back()
+	_state = snapshot["state"]
+	_log = RunLog.from_dict(snapshot["log"])
+	_dismiss_info()
+	for unit: UnitState in _state.units:
+		_presenter.sync(unit)
+	_check_views()
+	_cancel_preview()
 
 
 func _on_end_turn_pressed() -> void:
@@ -481,6 +495,7 @@ func _on_end_turn_pressed() -> void:
 		return
 	_dismiss_info()
 	_once_hint = ""
+	_undo.clear()
 	if boss.ap.current > 0:
 		_note_hint(&"ap_left")
 	_log.note_end_turn(boss.ap.current)
@@ -490,67 +505,35 @@ func _on_end_turn_pressed() -> void:
 	_lock_and_play(events)
 
 
-## Swaps the spell buttons for the upgrade choices (nothing happens if there are none to offer).
-func _show_offer(offer: Array[UpgradeDef]) -> void:
+## The upgrade pick over the board (nothing happens if there is nothing to offer).
+func _show_offer(offer: Array[UpgradeDef], heading: String) -> void:
 	_offer = offer
-	if not offer.is_empty():
-		_note_hint(&"offer")
-	for upgrade: UpgradeDef in offer:
-		var button := Button.new()
-		button.name = "Upgrade_%s" % upgrade.id
-		button.custom_minimum_size = Vector2(0, 150)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", 18)
-		_dress_button(button, _upgrade_icon(upgrade), 56)
-		button.text = "%s\n%s" % [upgrade.display_name, upgrade.description]
-		button.pressed.connect(_on_upgrade_pressed.bind(upgrade))
-		_ability_row.add_child(button)
-		_offer_buttons[upgrade.id] = button
-	for button: Button in _ability_buttons.values():
-		button.visible = offer.is_empty()
+	if offer.is_empty():
+		return
+	_note_hint(&"offer")
+	_hud.show_pick(offer, boss_def, _run.upgrades, heading)
 
 
-## The card's icon: its own, else the icon of the spell it changes. Passives may have none.
-func _upgrade_icon(upgrade: UpgradeDef) -> Texture2D:
-	if upgrade.icon != null:
-		return upgrade.icon
-	for ability: AbilityDef in boss_def.abilities:
-		if upgrade.attaches_to == ability.id or ability.tags.has(upgrade.attaches_to_tag):
-			return ability.icon
-	for change: StatChange in upgrade.changes:
-		for ability: AbilityDef in boss_def.abilities:
-			if change.ability_id == ability.id:
-				return ability.icon
-	return null
-
-
-func _on_upgrade_pressed(upgrade: UpgradeDef) -> void:
+func _on_upgrade_chosen(upgrade: UpgradeDef) -> void:
 	_log.note_offer(_offer, upgrade)
 	_run.take(upgrade)
-	_last_taken = upgrade
-	_clear_offer()
+	_offer = []
+	_hud.hide_pick()
 	_save(false)
-	if not _over:
+	if _over:
+		_advance_run()
+	else:
 		# A resumed pick: build the fight it was waiting on again so the upgrade is in it. The
 		# seed's streams make it the same party and the same opening.
 		_begin_encounter()
 	_update_status()
 
 
-func _clear_offer() -> void:
-	for button: Button in _offer_buttons.values():
-		button.queue_free()
-	_offer_buttons.clear()
-	_offer = []
-	for button: Button in _ability_buttons.values():
-		button.visible = true
-
-
 ## After a result: on to the next encounter, or a brand new run if this one is finished.
 func _advance_run() -> void:
-	_clear_offer()
-	_summary.visible = false
+	_offer = []
+	_hud.hide_pick()
+	_hud.hide_summary()
 	if _outcome != Run.Outcome.CONTINUE:
 		_run = Run.new(run_def, boss_def, _run.run_seed + 1)
 		_log = RunLog.new(BuildInfo.version(), _run.run_seed)
@@ -588,7 +571,7 @@ func _show_summary() -> void:
 	if deadliest != "" and deadliest != "burning":
 		lines.append("The %s hurt you most. Deal with it first next time." % deadliest.capitalize())
 	lines.append("Seed %d, build %s." % [_run.run_seed, _log.version])
-	_summary.show_run("\n".join(lines))
+	_hud.show_summary("\n".join(lines))
 
 
 ## Plays every hero turn up to the boss's next one. Each hero decides with the board as it
@@ -613,14 +596,16 @@ func _lock_and_play(events: Array[BattleEvent]) -> void:
 func _on_presenter_finished() -> void:
 	_ability = null
 	_hero_turns_playing = false
+	_check_views()
 	if _state.winner() != Team.NONE:
 		_over = true
+		_undo.clear()
 		_log.end_encounter(_state)
 		_log.last_battle = BattleRecord.capture(_log.version, _setup, _state).to_dict()
 		_outcome = _run.record_result(_state)
-		_last_taken = null
 		if _outcome == Run.Outcome.CONTINUE:
-			_show_offer(_run.offer())
+			_show_offer(_run.offer(), "Victory! The Archmage heals to %d/%d. Fight %d is next." % [
+				_run.boss_hp, _run.boss_max_hp(boss_def), _run.index + 1])
 			_save(true)
 		else:
 			_log.outcome = "won" if _outcome == Run.Outcome.RUN_WON else "lost in fight %d" % _encounter_number
@@ -634,6 +619,17 @@ func _on_presenter_finished() -> void:
 	_input_state = InputState.IDLE
 	_turn_start_hints()
 	_show_reach()
+
+
+## Debug builds: every unit view must match the state once playback ends. A mismatch means an
+## event the presenter does not show, and is logged as an error so scenarios fail on it.
+func _check_views() -> void:
+	if not OS.is_debug_build():
+		return
+	for unit: UnitState in _state.units:
+		var problem: String = _presenter.mismatch(unit)
+		if problem != "":
+			push_error("view out of sync: " + problem)
 
 
 ## Once-only hints for what the boss faces as its turn starts, one at a time.
@@ -683,7 +679,7 @@ func _show_reach() -> void:
 
 
 ## Lights every tile a hero has marked, until that hero's next turn resolves or cancels it, and
-## every tile of burning ground.
+## every tile of burning ground. Each has its own pattern, so they differ without colour too.
 func _show_windups() -> void:
 	var marked: Array[Vector2i] = []
 	for unit: UnitState in _state.units:
@@ -694,8 +690,8 @@ func _show_windups() -> void:
 	if _state.winner() != Team.NONE:
 		marked = []
 		burning = []
-	_board_view.show_tiles(LAYER_WINDUP, marked, WINDUP_COLOR)
-	_board_view.show_tiles(LAYER_GROUND, burning, GROUND_COLOR)
+	_board_view.show_tiles(LAYER_WINDUP, marked, WINDUP_COLOR, BoardView.Pattern.STRIPES)
+	_board_view.show_tiles(LAYER_GROUND, burning, GROUND_COLOR, BoardView.Pattern.DOTS)
 
 
 func _any_windup() -> bool:
@@ -712,31 +708,31 @@ func _clear_highlights() -> void:
 
 func _update_status() -> void:
 	var boss: UnitState = _state.unit(BOSS_ID)
-	_header.text = "Fight %d/%d   Round %d" % [
-		_encounter_number, _run.encounter_count(), _state.round_number]
-	_ap_pips.set_ap(boss.ap.current, boss.ap.maximum, boss.ap.per_turn, _previewed_cost(boss))
-	_steps_label.text = "AP %d/%d" % [boss.ap.current, boss.ap.maximum]
-	if boss.ap.move_pool > 0:
-		_steps_label.text += "  +%d free steps" % boss.ap.move_pool
-	var text: String = _hint(boss)
+	var model := BattleHud.Model.new()
+	model.header = "Fight %d/%d   Round %d" % [_encounter_number, _run.encounter_count(), _state.round_number]
+	model.ap_current = boss.ap.current
+	model.ap_maximum = boss.ap.maximum
+	model.ap_per_turn = boss.ap.per_turn
+	model.free_steps = boss.ap.move_pool
+	model.preview_cost = _previewed_cost(boss)
+	model.hint = _hint(boss)
 	if _once_hint != "" and _tooltip == "" and _inspected < 0:
-		text += "\n" + _once_hint
-	_status.text = text
-	_turn_strip.show_order(_state, BOSS_ID)
-	_speed_button.text = "%dx" % roundi(_presenter.speed)
+		model.hint += "\n" + _once_hint
+	model.speed = _presenter.speed
 	var locked: bool = _input_state == InputState.LOCKED
-	_cancel_button.disabled = _input_state == InputState.IDLE or locked
-	_end_turn_button.disabled = (locked and not _over) or not _offer.is_empty()
-	_end_turn_button.text = _end_turn_text()
+	if _input_state == InputState.IDLE and not _undo.is_empty():
+		model.cancel_text = "Undo move"
+		model.cancel_enabled = true
+	else:
+		model.cancel_enabled = not locked and _input_state != InputState.IDLE
+	model.end_enabled = (_over or not locked) and _offer.is_empty()
+	model.end_text = _end_turn_text()
 	if _confirm_end:
-		_end_turn_button.text = "Lose %d AP?" % boss.ap.wasted_if_ended()
-	for ability: AbilityDef in boss.def.abilities:
-		var button: Button = _ability_buttons[ability.id]
-		var cooldown: int = boss.cooldowns.get(ability.id, 0)
-		var cost_text: String = "CD %d" % cooldown if cooldown > 0 else "%d AP" % ability.ap_cost
-		button.text = "%s\n%s" % [ability.display_name, cost_text]
-		button.disabled = locked or cooldown > 0 or not boss.ap.can_afford(ability.ap_cost)
-		button.theme_type_variation = &"ArmedButton" if ability == _ability else &""
+		model.end_text = "Lose %d AP?" % boss.ap.wasted_if_ended()
+	model.armed = _ability.id if _ability != null else &""
+	model.locked = locked
+	model.cooldowns = boss.cooldowns
+	_hud.refresh(_state, BOSS_ID, model)
 
 
 ## The AP the current preview would spend, for the amber pips.
@@ -749,29 +745,15 @@ func _previewed_cost(boss: UnitState) -> int:
 	return 0
 
 
-## Puts an icon on a HUD button, above its text. No icon: the button stays text-only.
-static func _dress_button(button: Button, icon: Texture2D, icon_size: int = 44) -> void:
-	if icon == null:
-		return
-	button.icon = icon
-	button.expand_icon = true
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	button.add_theme_constant_override("icon_max_width", icon_size)
-
-
-## The line under the AP readout: what the player can do or is about to do.
+## The hint panel: what the player can do or is about to do.
 func _hint(boss: UnitState) -> String:
-	if not _offer.is_empty() and not _over:
-		return "Choose an upgrade, then fight %d begins." % _encounter_number
+	if not _offer.is_empty():
+		return "Victory! Choose an upgrade." if _over else "Choose an upgrade, then fight %d begins." % _encounter_number
 	match _winner_name():
 		"boss":
 			if _outcome == Run.Outcome.RUN_WON:
 				return "Run won! All %d fights cleared." % _run.encounter_count()
-			if not _offer.is_empty():
-				return "Victory! Choose an upgrade."
-			var taken: String = " Took %s." % _last_taken.display_name if _last_taken != null else ""
-			return "Victory!%s The Archmage heals to %d/%d." % [taken, _run.boss_hp, _run.boss_max_hp(boss_def)]
+			return "Victory! The Archmage heals to %d/%d." % [_run.boss_hp, _run.boss_max_hp(boss_def)]
 		"heroes":
 			return "Defeat in fight %d. The run is over." % _encounter_number
 	if _hero_turns_playing:
@@ -779,7 +761,7 @@ func _hint(boss: UnitState) -> String:
 	if _tooltip != "":
 		return _tooltip
 	if _inspected >= 0:
-		return _info_card(_state.unit(_inspected))
+		return BattleText.info_card(_state.unit(_inspected))
 	if _confirm_end:
 		return "You would lose %d AP (only 2 carry over). Tap again to end the turn." \
 			% boss.ap.wasted_if_ended()
@@ -790,64 +772,13 @@ func _hint(boss: UnitState) -> String:
 		InputState.TARGETING:
 			return "%s: pick a target." % _ability.display_name
 		InputState.CAST_PREVIEW:
-			return "%s: %s Tap again to cast." % [_ability.display_name, _cast_summary()]
+			return "%s: %s Tap again to cast." % [
+				_ability.display_name, BattleText.cast_summary(_state, BOSS_ID, _ability, _cast_target)]
 	if _any_windup():
-		return "Red tiles are hit on that hero's next turn. Step off, or push or stun the hero."
+		return "Striped red tiles are hit on that hero's next turn. Step off, or push or stun the hero."
+	if not _undo.is_empty():
+		return "Tap a violet tile to move, pick a spell, or Undo the move."
 	return "Tap a violet tile to move, or pick a spell."
-
-
-## The tapped hero's card: health, shield, statuses, wind-up and what the yellow tiles mean.
-func _info_card(hero: UnitState) -> String:
-	var title: String = hero.def.display_name
-	if hero.def.trait_name != "":
-		title += " (%s)" % hero.def.trait_name
-	var parts: PackedStringArray = ["%s %d/%d" % [title, hero.hp, hero.def.max_hp]]
-	if hero.shield > 0:
-		parts.append("shield %d" % hero.shield)
-	for status: StringName in hero.statuses:
-		parts.append("%s %d" % [String(status).capitalize(), hero.statuses[status]])
-	if hero.has_windup():
-		parts.append("winding up %s" % hero.ability(hero.windup_ability).display_name)
-	for status: StringName in hero.immune:
-		parts.append("immune to %s" % String(status).capitalize())
-	return "%s. Yellow: where it can hit next turn." % ", ".join(parts)
-
-
-## Who the previewed cast would hit, read from the rules' own preview of the command.
-func _cast_summary() -> String:
-	var preview: Array[BattleEvent] = Rules.preview(
-		_state, CastCommand.create(BOSS_ID, _ability.id, _cast_target))
-	var hit: PackedStringArray = []
-	var pushed: PackedStringArray = []
-	for event: BattleEvent in preview:
-		var who: String = _state.unit(event.unit_id).def.display_name if event.unit_id >= 0 else ""
-		if event.kind == BattleEvent.Kind.DAMAGE:
-			hit.append("%s -%d" % [who, event.amount])
-		elif event.kind == BattleEvent.Kind.UNIT_PUSHED:
-			pushed.append("%s moved %d" % [who, event.amount])
-		elif event.kind == BattleEvent.Kind.SHIELD_CHANGED and event.amount < 0:
-			hit.append("%s shield %d" % [who, event.amount])
-		elif event.kind == BattleEvent.Kind.STATUS_RESISTED:
-			pushed.append("%s resists %s" % [who, String(event.ref).capitalize()])
-		elif event.kind == BattleEvent.Kind.AP_CHANGED and event.amount > 0:
-			pushed.append("+%d AP" % event.amount)
-		elif event.kind == BattleEvent.Kind.WINDUP_CANCELLED:
-			pushed.append("%s's wind-up cancelled" % who)
-	if hit.is_empty() and pushed.is_empty():
-		return "No one is hit." if not _ability.effects.is_empty() and not _has_teleport() else ""
-	var parts: PackedStringArray = []
-	if not hit.is_empty():
-		parts.append("Hits " + ", ".join(hit) + ".")
-	if not pushed.is_empty():
-		parts.append(", ".join(pushed) + ".")
-	return " ".join(parts)
-
-
-func _has_teleport() -> bool:
-	for effect: EffectDef in _ability.effects:
-		if effect.kind == EffectDef.Kind.TELEPORT:
-			return true
-	return false
 
 
 func _end_turn_text() -> String:
@@ -865,53 +796,9 @@ func _winner_name() -> String:
 	return ""
 
 
-func _build_ability_buttons() -> void:
-	for ability: AbilityDef in boss_def.abilities:
-		var button := Button.new()
-		button.name = "Ability_%s" % ability.id
-		button.custom_minimum_size = Vector2(0, 132)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 18)
-		_dress_button(button, ability.icon, 60)
-		button.pressed.connect(_on_ability_pressed.bind(ability.id))
-		button.gui_input.connect(_on_ability_gui_input.bind(ability.id))
-		_ability_row.add_child(button)
-		_ability_buttons[ability.id] = button
-
-
-## Long-press: holding a button shows its tooltip, and the release that follows does not arm it.
-func _on_ability_gui_input(event: InputEvent, ability_id: StringName) -> void:
-	var click := event as InputEventMouseButton
-	if click == null or click.button_index != MOUSE_BUTTON_LEFT:
-		return
-	if click.pressed:
-		_held = ability_id
-		_hold_token += 1
-		get_tree().create_timer(LONG_PRESS_SECONDS).timeout.connect(_on_hold_elapsed.bind(_hold_token))
-		return
-	_held = &""
-	if _swallow_press:
-		_end_swallow.call_deferred()
-
-
-func _on_hold_elapsed(token: int) -> void:
-	if token != _hold_token or _held == &"":
-		return
-	var ability: AbilityDef = _state.unit(BOSS_ID).ability(_held)
-	_dismiss_info()
-	_tooltip = AbilityText.describe(ability, _run.upgrades)
-	_swallow_press = true
-	_update_status()
-
-
-func _end_swallow() -> void:
-	_swallow_press = false
-
-
 func _spawn_view(unit: UnitState) -> void:
 	var view := UnitView.new()
-	view.setup(unit.id, unit.def.color, unit.def.max_hp, unit.def.trait_name != "")
-	view.set_shield(unit.shield)
+	view.setup(unit.id, unit.def.color, unit.def.max_hp, unit.def.trait_name != "", ui_icons.statuses)
 	_board_view.add_child(view)
 	view.position = _board_view.cell_to_world(unit.pos)
 	_presenter.register(view)
@@ -931,7 +818,6 @@ func _cell_at_screen(screen: Vector2) -> Variant:
 func _frame_camera() -> void:
 	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	var aspect: float = viewport_size.x / maxf(viewport_size.y, 1.0)
-	var height: float = maxf(viewport_size.y, 1.0)
-	var bottom: float = -(%ActionBar as Control).offset_top
+	var insets: Array[float] = _hud.insets()
 	_camera.frame(_board_view.centre(), _board_view.board_size(), BoardView.WALL_HEIGHT, aspect,
-		HUD_TOP_RESERVE / height, bottom / height)
+		insets[0], insets[1], insets[2])

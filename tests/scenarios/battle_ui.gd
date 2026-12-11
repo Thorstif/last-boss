@@ -1,7 +1,7 @@
 extends Scenario
 ## The battle's information on demand: the turn-order strip, tapping a hero for its card and
 ## threat range, long-pressing a spell for its tooltip, End turn asking before AP is thrown away,
-## and a once-only hint.
+## a once-only hint, the Resolve counter, status icons and undoing a move.
 
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 
@@ -67,6 +67,33 @@ func run(ctx: ScenarioContext) -> void:
 	var resolve: Array = ctx.state().get("turn_strip")
 	ctx.expect(resolve.has("Resolve +2"), "round 8 shows Resolve +2 (%s)" % [resolve])
 	await ctx.step("resolve counter")
+
+	# Status icons: a Knight that is burning and rooted shows two icons under its health bar.
+	ctx.call_scene(&"debug_add_status", [1, "burning", 2])
+	ctx.call_scene(&"debug_add_status", [1, "rooted", 1])
+	await ctx.wait_frames(2)
+	var marked: Dictionary = ctx.state()
+	ctx.expect((marked.get("units") as Array)[1]["label"].contains("Burn"), "traces still name the statuses")
+	await ctx.step("status icons")
+
+	# Undo: walk two tiles, then take it back with the Cancel button, which now says Undo.
+	var before: Array = (ctx.state().get("units") as Array)[0]["cell"]
+	var ap_before: int = ctx.state().get("boss_ap")
+	await _tap_cell(ctx, 4, 4)
+	await _tap_cell(ctx, 4, 4)
+	await _idle(ctx)
+	var moved: Dictionary = ctx.state()
+	ctx.expect_eq((moved.get("units") as Array)[0]["cell"], [4, 4], "the boss walked")
+	ctx.expect_eq(moved.get("undo"), 1, "and the move can be undone")
+	var undo_buttons: Dictionary = ctx.call_scene(&"debug_buttons", [])
+	ctx.expect_eq(undo_buttons["CancelButton"]["text"], "Undo move", "Cancel offers Undo")
+	await ctx.step("moved, undo offered")
+	await _tap_button(ctx, "CancelButton")
+	var undone: Dictionary = ctx.state()
+	ctx.expect_eq((undone.get("units") as Array)[0]["cell"], before, "Undo puts the boss back")
+	ctx.expect_eq(undone.get("boss_ap"), ap_before, "with its AP")
+	ctx.expect_eq(undone.get("undo"), 0, "and nothing left to undo")
+	await ctx.step("move undone")
 
 
 func _idle(ctx: ScenarioContext) -> void:

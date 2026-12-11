@@ -19,6 +19,10 @@ const BAR_SHIELD: Color = Color(0.45, 0.85, 1.0)
 const DAMAGE_COLOR: Color = Color(1.0, 0.42, 0.32)
 const HEAL_COLOR: Color = Color(0.45, 1.0, 0.55)
 const POP_SECONDS: float = 0.8
+## Status icons: a row just under the health bar, this wide apart (board units).
+const ICON_HEIGHT: float = 1.08
+const ICON_SPACING: float = 0.46
+const ICON_WORLD_SIZE: float = 0.44
 ## Veterans' labels are gold so encounter 6 reads as different at a glance.
 const VETERAN_COLOR: Color = Color(1.0, 0.82, 0.35)
 ## Short enough that neighbouring units' labels do not run into each other.
@@ -39,11 +43,17 @@ var _body: MeshInstance3D
 var _label: Label3D
 var _bar_fill: Sprite3D
 var _bar_shield: Sprite3D
+## Status id -> icon. A status with an icon is drawn as one; the rest stay words in the label.
+var _status_icons: Dictionary[StringName, Texture2D] = {}
+var _icon_row: Node3D
 var _tween: Tween
 
 
-func setup(id: int, color: Color, max_hp: int, veteran: bool = false) -> void:
+func setup(
+		id: int, color: Color, max_hp: int, veteran: bool = false,
+		status_icons: Dictionary[StringName, Texture2D] = {}) -> void:
 	unit_id = id
+	_status_icons = status_icons
 	_max_hp = max_hp
 	_hp = max_hp
 	var material := StandardMaterial3D.new()
@@ -71,6 +81,9 @@ func setup(id: int, color: Color, max_hp: int, veteran: bool = false) -> void:
 	add_child(_bar_fill)
 	_bar_shield = _bar_sprite(BAR_SHIELD, 2)
 	add_child(_bar_shield)
+	_icon_row = Node3D.new()
+	_icon_row.position.y = ICON_HEIGHT
+	add_child(_icon_row)
 	_refresh_label()
 
 
@@ -143,9 +156,30 @@ func die() -> void:
 	visible = false
 
 
-## What the label says right now: for scenarios and traces.
+## Replaces the statuses shown (undo, staging).
+func set_statuses(statuses: Array) -> void:
+	_statuses.clear()
+	for status: StringName in statuses:
+		_statuses.append(status)
+	_refresh_label()
+
+
+func shown_hp() -> int:
+	return _hp
+
+
+## Everything the unit shows, as text (statuses drawn as icons included), for scenarios and traces.
 func label_text() -> String:
-	return _label.text
+	return _compose(false)
+
+
+## The statuses drawn as icons right now, for traces.
+func shown_icons() -> Array[StringName]:
+	var shown: Array[StringName] = []
+	for status: StringName in _statuses:
+		if _status_icons.has(status):
+			shown.append(status)
+	return shown
 
 
 func _refresh_label() -> void:
@@ -153,15 +187,41 @@ func _refresh_label() -> void:
 	_set_bar(_bar_fill, ratio)
 	_bar_fill.modulate = BAR_FULL if ratio > 0.6 else (BAR_HURT if ratio > 0.3 else BAR_LOW)
 	_set_bar(_bar_shield, clampf(float(_shield) / maxf(_max_hp, 1), 0.0, 1.0))
+	_label.text = _compose(true)
+	_refresh_icons()
+
+
+## The label: health, then shield and statuses. `skip_iconed`: leave out statuses drawn as icons.
+func _compose(skip_iconed: bool) -> String:
 	var text: String = "%d/%d" % [_hp, _max_hp]
 	var tags: PackedStringArray = []
 	if _shield > 0:
 		tags.append("Shield %d" % _shield)
 	for status: StringName in _statuses:
+		if skip_iconed and _status_icons.has(status):
+			continue
 		tags.append(STATUS_SHORT.get(status, String(status).capitalize().left(5)))
 	if not tags.is_empty():
 		text += "\n" + " ".join(tags)
-	_label.text = text
+	return text
+
+
+func _refresh_icons() -> void:
+	if _icon_row == null:
+		return
+	for child: Node in _icon_row.get_children():
+		child.queue_free()
+	var shown: Array[StringName] = shown_icons()
+	for index: int in shown.size():
+		var icon: Texture2D = _status_icons[shown[index]]
+		var sprite := Sprite3D.new()
+		sprite.texture = icon
+		sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sprite.no_depth_test = true
+		sprite.render_priority = 2
+		sprite.pixel_size = ICON_WORLD_SIZE / maxf(icon.get_width(), 1.0)
+		sprite.position.x = (index - (shown.size() - 1) * 0.5) * ICON_SPACING
+		_icon_row.add_child(sprite)
 
 
 ## One layer of the health bar: a camera-facing strip whose left edge stays put as it shrinks.

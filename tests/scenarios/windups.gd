@@ -24,7 +24,7 @@ func run(ctx: ScenarioContext) -> void:
 		return
 	var first: Dictionary = windups[0]
 	ctx.expect((first.get("tiles") as Array).size() > 0, "and it marks tiles (%s)" % first.get("ability"))
-	ctx.expect((declared.get("hint") as String).contains("Red tiles"), "the hint explains the red tiles")
+	ctx.expect((declared.get("hint") as String).contains("red tiles"), "the hint explains the red tiles")
 	ctx.expect_eq(declared.get("turn_owner"), "boss", "it is the boss's turn")
 	await ctx.step("wind-up marked")
 
