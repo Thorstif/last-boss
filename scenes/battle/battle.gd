@@ -44,6 +44,15 @@ const BOSS_ID: int = 0
 @export var rng_seed: int = 1
 ## Where the once-only hints remember what they have shown.
 @export var hints_path: String = "user://settings.json"
+## Save the run after each encounter and pick. Off by default so scenarios that load this scene
+## directly never touch a player's save; the main scene turns it on.
+@export var autosave: bool = false
+@export var save_path: String = "user://run.json"
+
+## Set by the main scene before this enters the tree, to continue a saved run.
+var resume_run: Run
+var resume_log: RunLog
+var resume_offer: bool = false
 
 var _state: BattleState
 var _input_state: InputState = InputState.IDLE
@@ -77,6 +86,8 @@ var _held: StringName = &""
 var _hold_token: int = 0
 var _tooltip: String = ""
 var _swallow_press: bool = false
+var _log: RunLog
+var _summary: RunSummary
 var _offer_buttons: Dictionary[StringName, Button] = {}
 var _last_taken: UpgradeDef
 var _ability_buttons: Dictionary[StringName, Button] = {}
@@ -110,12 +121,23 @@ func _ready() -> void:
 	if run_def == null:
 		push_error("Battle has no RunDef assigned")
 		run_def = RunDef.new()
-	_run = Run.new(run_def, boss_def, rng_seed)
+	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed)
+	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
 	_hints = HintBook.new(hints_path)
+	_summary = RunSummary.new()
+	_summary.copy_pressed.connect(_on_copy_log)
+	$Hud.add_child(_summary)
 	_build_ability_buttons()
 	_cancel_button.pressed.connect(_cancel_preview)
 	_end_turn_button.pressed.connect(_on_end_turn_pressed)
 	_begin_encounter()
+	if resume_offer:
+		# Reloaded while choosing an upgrade: choose it before this fight starts.
+		_show_offer(_run.offer())
+		_input_state = InputState.LOCKED
+		_clear_highlights()
+		_save(true)
+		_update_status()
 
 
 ## Starts the run's current encounter (or `party_override`, for staging): fresh views, a fresh
@@ -129,7 +151,10 @@ func _begin_encounter(party_override: Array[UnitDef] = []) -> void:
 	_state = _run.new_battle(board, boss_def, party_override)
 	_ai_rng = _run.stream("ai")
 	var opening: Array[BattleEvent] = Rules.begin(_state)
+	_log.begin_encounter(_encounter_number, _state)
 	_pass_hero_turns(opening)
+	_log.observe(_state, opening)
+	_save(false)
 	for unit: UnitState in _state.units:
 		_spawn_view(unit)
 		_presenter.set_hp(unit.id, unit.hp)
@@ -201,6 +226,8 @@ func debug_state() -> Dictionary:
 		"encounters": _run.encounter_count(),
 		"boss_carry": _run.boss_hp,
 		"over": _over,
+		"summary": _summary.text() if _summary.visible else "",
+		"log": _log.to_dict(),
 		"windups": _windups(),
 		"offer": _offer.map(func(u: UpgradeDef) -> String: return String(u.id)),
 		"upgrades": _run.upgrades.map(func(u: UpgradeDef) -> String: return String(u.id)),
@@ -229,6 +256,8 @@ func debug_buttons() -> Dictionary:
 	var all: Array[Button] = [_cancel_button, _end_turn_button]
 	all.append_array(_ability_buttons.values())
 	all.append_array(_offer_buttons.values())
+	for node: Node in _summary.find_children("*", "Button", true, false):
+		all.append(node as Button)
 	for button: Button in all:
 		if not button.is_visible_in_tree():
 			continue
@@ -421,6 +450,7 @@ func _on_end_turn_pressed() -> void:
 	_once_hint = ""
 	if boss.ap.current > 0:
 		_note_hint(&"ap_left")
+	_log.note_end_turn(boss.ap.current)
 	var events: Array[BattleEvent] = Rules.apply(_state, EndTurnCommand.create(BOSS_ID))
 	_pass_hero_turns(events)
 	_lock_and_play(events)
@@ -447,9 +477,15 @@ func _show_offer(offer: Array[UpgradeDef]) -> void:
 
 
 func _on_upgrade_pressed(upgrade: UpgradeDef) -> void:
+	_log.note_offer(_offer, upgrade)
 	_run.take(upgrade)
 	_last_taken = upgrade
 	_clear_offer()
+	_save(false)
+	if not _over:
+		# A resumed pick: build the fight it was waiting on again so the upgrade is in it. The
+		# seed's streams make it the same party and the same opening.
+		_begin_encounter()
 	_update_status()
 
 
@@ -465,9 +501,38 @@ func _clear_offer() -> void:
 ## After a result: on to the next encounter, or a brand new run if this one is finished.
 func _advance_run() -> void:
 	_clear_offer()
+	_summary.visible = false
 	if _outcome != Run.Outcome.CONTINUE:
 		_run = Run.new(run_def, boss_def, _run.run_seed + 1)
+		_log = RunLog.new(BuildInfo.version(), _run.run_seed)
 	_begin_encounter()
+
+
+func _save(offer_pending: bool) -> void:
+	if autosave:
+		RunSave.write(save_path, _run, _log, offer_pending)
+
+
+func _on_copy_log() -> void:
+	DisplayServer.clipboard_set(JSON.stringify(_log.to_dict()))
+
+
+## The run's closing card: how far it got, the upgrades, and who hurt the boss most.
+func _show_summary() -> void:
+	var lines: PackedStringArray = []
+	if _outcome == Run.Outcome.RUN_WON:
+		lines.append("Run won! All %d fights cleared." % _run.encounter_count())
+	else:
+		lines.append("Defeated in fight %d of %d." % [_encounter_number, _run.encounter_count()])
+	var names: PackedStringArray = []
+	for upgrade: UpgradeDef in _run.upgrades:
+		names.append(upgrade.display_name)
+	lines.append("Upgrades: %s." % (", ".join(names) if not names.is_empty() else "none"))
+	var deadliest: String = _log.deadliest_class()
+	if deadliest != "" and deadliest != "burning":
+		lines.append("The %s hurt you most. Deal with it first next time." % deadliest.capitalize())
+	lines.append("Seed %d, build %s." % [_run.run_seed, _log.version])
+	_summary.show_run("\n".join(lines))
 
 
 ## Plays every hero turn up to the boss's next one. Each hero decides with the board as it
@@ -481,6 +546,7 @@ func _pass_hero_turns(events: Array[BattleEvent]) -> void:
 
 
 func _lock_and_play(events: Array[BattleEvent]) -> void:
+	_log.observe(_state, events)
 	_input_state = InputState.LOCKED
 	_preview_path = []
 	_clear_highlights()
@@ -492,10 +558,17 @@ func _on_presenter_finished() -> void:
 	_ability = null
 	if _state.winner() != Team.NONE:
 		_over = true
+		_log.end_encounter(_state)
 		_outcome = _run.record_result(_state)
 		_last_taken = null
 		if _outcome == Run.Outcome.CONTINUE:
 			_show_offer(_run.offer())
+			_save(true)
+		else:
+			_log.outcome = "won" if _outcome == Run.Outcome.RUN_WON else "lost in fight %d" % _encounter_number
+			if autosave:
+				RunSave.clear(save_path)
+			_show_summary()
 		_input_state = InputState.LOCKED
 		_show_windups()
 		_update_status()
@@ -605,6 +678,8 @@ func _update_status() -> void:
 
 ## The line under the AP readout: what the player can do or is about to do.
 func _hint(boss: UnitState) -> String:
+	if not _offer.is_empty() and not _over:
+		return "Choose an upgrade, then fight %d begins." % _encounter_number
 	match _winner_name():
 		"boss":
 			if _outcome == Run.Outcome.RUN_WON:

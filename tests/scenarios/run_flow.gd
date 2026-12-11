@@ -1,0 +1,107 @@
+extends Scenario
+## The way into and back into a run: the title screen, a new run that autosaves, a win and an
+## upgrade pick, then a "reload" (the scene is loaded again) that offers Continue and lands on the
+## same fight with the same upgrade. A save left mid-pick resumes on the pick.
+
+const MAIN_SCENE := "res://scenes/main.tscn"
+const SAVE := "user://scenario_run.json"
+const RING: Array[Vector2i] = [Vector2i(3, 1), Vector2i(4, 1), Vector2i(5, 1), Vector2i(3, 3)]
+
+
+func run(ctx: ScenarioContext) -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	var main := await ctx.load_scene(MAIN_SCENE)
+	if main == null:
+		return
+	ctx.call_scene(&"debug_set_save_path", [SAVE])
+	await ctx.wait_frames(2)
+	var title: Dictionary = ctx.state()
+	ctx.expect_eq(title.get("screen"), "title", "the game opens on the title")
+	ctx.expect(not title.get("continue"), "with nothing to continue")
+	ctx.expect_eq(title.get("start_text"), "Tap to start", "and one big button")
+	await ctx.step("title")
+
+	await _tap_named(ctx, main, "StartButton")
+	await ctx.wait_frames(3)
+	ctx.call_scene(&"debug_battle", [&"debug_set_hero_ai", [false]])
+	var fight: Dictionary = ctx.state()
+	ctx.expect_eq(fight.get("encounter"), 1, "the tap starts fight 1")
+	ctx.expect(FileAccess.file_exists(SAVE), "and the run is saved")
+	await ctx.step("fight 1")
+
+	# Win: heroes on 3 health beside the boss, then Frost Nova.
+	var slot: int = 0
+	for unit: Dictionary in fight.get("units", []):
+		if unit.get("team") == 1:
+			ctx.call_scene(&"debug_battle", [&"debug_place_unit", [unit.get("id"), RING[slot].x, RING[slot].y, 3]])
+			slot += 1
+	ctx.call_scene(&"debug_battle", [&"debug_place_unit", [0, 4, 2]])
+	await ctx.wait_frames(2)
+	await _tap_battle_button(ctx, "Ability_frost_nova")
+	await _tap_battle_button(ctx, "Ability_frost_nova")
+	await _idle(ctx)
+	var won: Dictionary = ctx.state()
+	ctx.expect_eq(won.get("winner"), "boss", "fight 1 won")
+	var offer: Array = won.get("offer")
+	ctx.expect_eq(offer.size(), 3, "an offer is up")
+	await ctx.step("won, choosing")
+
+	# Reload mid-pick: Continue comes back to the same offer.
+	await _reload(ctx)
+	ctx.expect(ctx.state().get("continue"), "the title offers Continue")
+	await _tap_named(ctx, ctx.current(), "ContinueButton")
+	await ctx.wait_frames(3)
+	var picking: Dictionary = ctx.state()
+	ctx.expect_eq(picking.get("encounter"), 2, "resumed at fight 2")
+	ctx.expect_eq(picking.get("offer"), offer, "with the same offer waiting")
+	ctx.expect((picking.get("hint") as String).contains("Choose an upgrade"), "and it asks for the pick")
+	await ctx.step("resumed on the pick")
+
+	await _tap_battle_button(ctx, "Upgrade_%s" % offer[0])
+	var picked: Dictionary = ctx.state()
+	ctx.expect_eq(picked.get("upgrades"), [offer[0]], "the pick is taken")
+	ctx.expect_eq(picked.get("input_state"), "IDLE", "and fight 2 is playable")
+	if offer[0] == "vitality":
+		ctx.expect_eq(picked.get("boss_carry"), 64, "and Vitality is in the fight it was picked for")
+
+	await _reload(ctx)
+	await _tap_named(ctx, ctx.current(), "ContinueButton")
+	await ctx.wait_frames(3)
+	var again: Dictionary = ctx.state()
+	ctx.expect_eq(again.get("encounter"), 2, "a second reload resumes fight 2")
+	ctx.expect_eq(again.get("upgrades"), [offer[0]], "with the upgrade kept")
+	ctx.expect_eq(again.get("offer"), [], "and no offer")
+	ctx.expect_eq(((again.get("log") as Dictionary).get("offers") as Array).size(), 1, "the log kept the pick")
+	await ctx.step("resumed fight 2")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+
+
+func _reload(ctx: ScenarioContext) -> void:
+	await ctx.load_scene(MAIN_SCENE)
+	ctx.call_scene(&"debug_set_save_path", [SAVE])
+	await ctx.wait_frames(2)
+
+
+func _idle(ctx: ScenarioContext) -> void:
+	await ctx.wait_until(
+		func() -> bool: return ctx.state().get("input_state") in ["IDLE", "LOCKED"] \
+			and not ctx.state().get("animating", true), "the animation to finish")
+
+
+func _tap_named(ctx: ScenarioContext, root: Node, button_name: String) -> void:
+	var button := root.find_child(button_name, true, false) as Button
+	if not ctx.expect(button != null and button.is_visible_in_tree(), "%s is showing" % button_name):
+		return
+	var scale: Vector2 = Vector2(root.get_window().size) / root.get_viewport().get_visible_rect().size
+	var rect: Rect2 = button.get_global_rect()
+	await ctx.tap((rect.position + rect.size * 0.5) * scale)
+	await ctx.wait_frames(2)
+
+
+func _tap_battle_button(ctx: ScenarioContext, button: String) -> void:
+	var buttons: Dictionary = ctx.call_scene(&"debug_battle", [&"debug_buttons", []])
+	if not ctx.expect(buttons.has(button), "%s is on screen" % button):
+		return
+	var centre: Array = buttons[button]["center"]
+	await ctx.tap(Vector2(centre[0], centre[1]))
+	await ctx.wait_frames(2)

@@ -56,6 +56,17 @@ func run(ctx: ScenarioContext) -> void:
 			ctx.expect((won.get("hint") as String).contains("Run won"), "and the HUD says so")
 			var buttons: Dictionary = ctx.call_scene(&"debug_buttons", [])
 			ctx.expect_eq(buttons["EndTurnButton"]["text"], "New run", "the button offers a new run")
+			ctx.expect((won.get("summary") as String).begins_with("Run won!"), "the summary card is up")
+			ctx.expect(buttons.has("CopyLogButton"), "with a Copy run log button")
+			var log: Dictionary = won.get("log")
+			ctx.expect_eq((log.get("encounters") as Array).size(), 6, "the log holds all six fights")
+			ctx.expect_eq((log.get("offers") as Array).size(), 5, "and the five picks")
+			if buttons.has("CopyLogButton"):
+				var copy: Array = buttons["CopyLogButton"]["center"]
+				await ctx.tap(Vector2(copy[0], copy[1]))
+				await ctx.wait_frames(2)
+				var after: Dictionary = ctx.call_scene(&"debug_buttons", [])
+				ctx.expect((after["CopyLogButton"]["text"] as String).begins_with("Copied"), "copying confirms")
 			await ctx.step("the run is won")
 
 	await _tap_button(ctx, "EndTurnButton")
@@ -74,10 +85,12 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(lost.get("winner"), "heroes", "the heroes kill a boss on 1 health")
 	ctx.expect_eq(lost.get("run_outcome"), "RUN_LOST", "the run is lost")
 	ctx.expect((lost.get("hint") as String).contains("Defeat"), "and the HUD says so")
+	ctx.expect((lost.get("summary") as String).begins_with("Defeated in fight 1"), "the summary says where")
 	await ctx.step("defeat")
 	await _tap_button(ctx, "EndTurnButton")
 	await _idle(ctx)
 	ctx.expect_eq(ctx.state().get("encounter"), 1, "after a defeat a new run begins")
+	ctx.expect_eq(ctx.state().get("summary"), "", "and the summary card is gone")
 	await ctx.step("a new run")
 
 

@@ -36,6 +36,33 @@ func _init(run_def: RunDef, boss_def: UnitDef, seed_value: int) -> void:
 		_parties.append(slot.compositions[rng.randi_range(0, slot.compositions.size() - 1)])
 
 
+## What a save needs: ids and numbers only, never Resources. The parties are not stored; the
+## seed draws them again exactly.
+func to_dict() -> Dictionary:
+	var taken: Array[String] = []
+	for upgrade: UpgradeDef in upgrades:
+		taken.append(String(upgrade.id))
+	return {"seed": run_seed, "index": index, "boss_hp": boss_hp, "upgrades": taken}
+
+
+## A run rebuilt from to_dict(). Upgrade ids no longer in the pool are dropped. Null when the data
+## does not describe a run this build can continue.
+static func from_dict(data: Dictionary, run_def: RunDef, boss_def: UnitDef) -> Run:
+	if not (data.get("seed") is float or data.get("seed") is int):
+		return null
+	var run := Run.new(run_def, boss_def, int(data["seed"]))
+	run.index = int(data.get("index", 0))
+	if run.index < 0 or run.index >= run.encounter_count():
+		return null
+	run.boss_hp = int(data.get("boss_hp", boss_def.max_hp))
+	for id: Variant in data.get("upgrades", []):
+		for upgrade: UpgradeDef in run_def.upgrade_pool:
+			if String(upgrade.id) == str(id):
+				run.upgrades.append(upgrade)
+	run.boss_hp = clampi(run.boss_hp, 1, run.boss_max_hp(boss_def))
+	return run
+
+
 ## The stream `name` for the current encounter, e.g. stream("ai") is "ai/<index>".
 func stream(name: String) -> RandomNumberGenerator:
 	return Streams.make(run_seed, "%s/%d" % [name, index])
