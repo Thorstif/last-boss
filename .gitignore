@@ -1,6 +1,7 @@
 # Godot
 .godot/
 /build/
+/build_info.json
 /android/
 
 # Test and dev-bridge output

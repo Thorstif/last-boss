@@ -129,6 +129,7 @@ func _ready() -> void:
 	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed)
 	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
 	_hints = HintBook.new(hints_path)
+	(%VersionLabel as Label).text = "build %s" % BuildInfo.version()
 	_presenter.speed = clampf(float(_hints.setting("hero_speed", 1.0)), 1.0, 3.0)
 	_speed_button.pressed.connect(_on_speed_pressed)
 	_summary = RunSummary.new()
@@ -339,6 +340,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button == null or button.button_index != MOUSE_BUTTON_LEFT or button.pressed:
 		return
+	if button.is_canceled():
+		return  # Safari took the touch for a gesture: not a tap
 	if _presenter.playing:
 		_presenter.skip()  # a tap while turns play out skips to the end
 		return
