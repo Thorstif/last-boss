@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="RunDef" load_steps=28 format=3]
+[gd_resource type="Resource" script_class="RunDef" load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/run_def.gd" id="1_run"]
 [ext_resource type="Script" path="res://scripts/data/encounter_slot_def.gd" id="2_slot"]
@@ -36,6 +36,10 @@ heroes = Array[ExtResource("4_unit")]([ExtResource("u_knight"), ExtResource("u_r
 script = ExtResource("3_party")
 heroes = Array[ExtResource("4_unit")]([ExtResource("u_knight"), ExtResource("u_knight"), ExtResource("u_cleric")])
 
+[sub_resource type="Resource" id="party_RRC"]
+script = ExtResource("3_party")
+heroes = Array[ExtResource("4_unit")]([ExtResource("u_ranger"), ExtResource("u_ranger"), ExtResource("u_cleric")])
+
 [sub_resource type="Resource" id="party_KRRC"]
 script = ExtResource("3_party")
 heroes = Array[ExtResource("4_unit")]([ExtResource("u_knight"), ExtResource("u_ranger"), ExtResource("u_ranger"), ExtResource("u_cleric")])
@@ -50,15 +54,15 @@ compositions = Array[ExtResource("3_party")]([SubResource("party_RR"), SubResour
 
 [sub_resource type="Resource" id="slot_2"]
 script = ExtResource("2_slot")
-compositions = Array[ExtResource("3_party")]([SubResource("party_KC"), SubResource("party_KRC")])
+compositions = Array[ExtResource("3_party")]([SubResource("party_KRC")])
 
 [sub_resource type="Resource" id="slot_3"]
 script = ExtResource("2_slot")
-compositions = Array[ExtResource("3_party")]([SubResource("party_KRC"), SubResource("party_KKC")])
+compositions = Array[ExtResource("3_party")]([SubResource("party_KKC"), SubResource("party_RRC")])
 
 [sub_resource type="Resource" id="slot_4"]
 script = ExtResource("2_slot")
-compositions = Array[ExtResource("3_party")]([SubResource("party_KKC"), SubResource("party_KRC")])
+compositions = Array[ExtResource("3_party")]([SubResource("party_KRRC")])
 
 [sub_resource type="Resource" id="slot_5"]
 script = ExtResource("2_slot")

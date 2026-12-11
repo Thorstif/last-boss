@@ -2,13 +2,16 @@ class_name Run
 extends RefCounted
 ## One run's progress: which encounter is next, which party was drawn for each slot, and the boss's
 ## health, which carries from fight to fight (with a share restored after each win). Pure rules.
-## All randomness is the rng passed in, drawn once per slot at the start, so a seed fixes the whole run.
+## All randomness comes from named streams of the run seed (see Streams), so a seed fixes the
+## whole run and a run resumed from a save rolls exactly what it would have.
 
 enum Outcome { CONTINUE, RUN_WON, RUN_LOST }
 
 ## How many upgrades each offer shows.
 const OFFER_SIZE: int = 3
 
+## Everything random in the run derives from this.
+var run_seed: int = 0
 ## Which encounter is being fought, from 0.
 var index: int = 0
 ## The boss's health going into the current encounter.
@@ -20,11 +23,23 @@ var _def: RunDef
 var _parties: Array[PartyDef] = []
 
 
-func _init(run_def: RunDef, boss_def: UnitDef, rng: RandomNumberGenerator) -> void:
+func _init(run_def: RunDef, boss_def: UnitDef, seed_value: int) -> void:
 	_def = run_def
+	run_seed = seed_value
 	boss_hp = boss_def.max_hp
-	for slot: EncounterSlotDef in run_def.slots:
+	for slot_index: int in run_def.slots.size():
+		var slot: EncounterSlotDef = run_def.slots[slot_index]
+		var rng: RandomNumberGenerator = Streams.make(run_seed, "party/%d" % slot_index)
 		_parties.append(slot.compositions[rng.randi_range(0, slot.compositions.size() - 1)])
+
+
+## The stream `name` for the current encounter, e.g. stream("ai") is "ai/<index>".
+func stream(name: String) -> RandomNumberGenerator:
+	return Streams.make(run_seed, "%s/%d" % [name, index])
+
+
+func run_def() -> RunDef:
+	return _def
 
 
 func encounter_count() -> int:
@@ -39,11 +54,10 @@ func party() -> Array[UnitDef]:
 ## against the boss at its carried-over health, with every upgrade taken applied to
 ## its data. The first turn is not begun.
 func new_battle(
-		board: BoardDef, boss_def: UnitDef, rng: RandomNumberGenerator,
-		party_override: Array[UnitDef] = []) -> BattleState:
+		board: BoardDef, boss_def: UnitDef, party_override: Array[UnitDef] = []) -> BattleState:
 	var heroes: Array[UnitDef] = party_override if not party_override.is_empty() else party()
 	var state: BattleState = BattleSetup.encounter(
-		board, Upgrades.apply(boss_def, upgrades), heroes, rng)
+		board, Upgrades.apply(boss_def, upgrades), heroes, stream("order"))
 	state.unit(0).hp = boss_hp
 	return state
 
@@ -63,9 +77,11 @@ func record_result(state: BattleState) -> Outcome:
 	return Outcome.CONTINUE
 
 
-## Up to 3 upgrades to choose from, drawn with `rng` from the pool: none already owned, none for
-## an ability whose slots are full. Fewer (or none) are offered when the pool runs dry.
-func offer(rng: RandomNumberGenerator) -> Array[UpgradeDef]:
+## Up to 3 upgrades to choose from, drawn from the pool with this encounter's "offers" stream:
+## none already owned, none for an ability whose slots are full. Fewer (or none) are offered when
+## the pool runs dry. Asking twice gives the same offer.
+func offer() -> Array[UpgradeDef]:
+	var rng: RandomNumberGenerator = stream("offers")
 	var candidates: Array[UpgradeDef] = []
 	for upgrade: UpgradeDef in _def.upgrade_pool:
 		if Upgrades.can_take(upgrade, upgrades):

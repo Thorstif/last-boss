@@ -43,7 +43,8 @@ var _preview_path: Array[Vector2i] = []
 var _ability: AbilityDef
 var _cast_target: Vector2i = Vector2i.ZERO
 var _presenter: EventPresenter
-var _rng := RandomNumberGenerator.new()
+## AI noise for the current encounter: the run's "ai" stream.
+var _ai_rng := RandomNumberGenerator.new()
 ## Heroes play their own turns with HeroAI. Scenarios that stage positions can switch it off.
 var _hero_ai: bool = true
 var _run: Run
@@ -85,8 +86,7 @@ func _ready() -> void:
 	if run_def == null:
 		push_error("Battle has no RunDef assigned")
 		run_def = RunDef.new()
-	_rng.seed = rng_seed
-	_run = Run.new(run_def, boss_def, _rng)
+	_run = Run.new(run_def, boss_def, rng_seed)
 	_build_ability_buttons()
 	_cancel_button.pressed.connect(_cancel_preview)
 	_end_turn_button.pressed.connect(_on_end_turn_pressed)
@@ -101,7 +101,8 @@ func _begin_encounter(party_override: Array[UnitDef] = []) -> void:
 	_ability = null
 	_preview_path = []
 	_encounter_number = _run.index + 1
-	_state = _run.new_battle(board, boss_def, _rng, party_override)
+	_state = _run.new_battle(board, boss_def, party_override)
+	_ai_rng = _run.stream("ai")
 	var opening: Array[BattleEvent] = Rules.begin(_state)
 	_pass_hero_turns(opening)
 	for unit: UnitState in _state.units:
@@ -378,7 +379,7 @@ func _clear_offer() -> void:
 func _advance_run() -> void:
 	_clear_offer()
 	if _outcome != Run.Outcome.CONTINUE:
-		_run = Run.new(run_def, boss_def, _rng)
+		_run = Run.new(run_def, boss_def, _run.run_seed + 1)
 	_begin_encounter()
 
 
@@ -387,7 +388,7 @@ func _advance_run() -> void:
 func _pass_hero_turns(events: Array[BattleEvent]) -> void:
 	while _state.winner() == Team.NONE and _state.active().team != Team.BOSS:
 		if _hero_ai:
-			events.append_array(HeroAI.play_turn(_state, _rng))
+			events.append_array(HeroAI.play_turn(_state, _ai_rng))
 		else:
 			events.append_array(Rules.apply(_state, EndTurnCommand.create(_state.active().id)))
 
@@ -407,7 +408,7 @@ func _on_presenter_finished() -> void:
 		_outcome = _run.record_result(_state)
 		_last_taken = null
 		if _outcome == Run.Outcome.CONTINUE:
-			_show_offer(_run.offer(_rng))
+			_show_offer(_run.offer())
 		_input_state = InputState.LOCKED
 		_show_windups()
 		_update_status()

@@ -20,8 +20,9 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(first.get("boss_ap"), 6, "boss starts with 6 AP")
 	await ctx.step("round 1, the boss to act")
 
-	await _tap_cell(ctx, 1, 2)
-	await _tap_cell(ctx, 1, 2)
+	var goal: Vector2i = _free_tile(first, [Vector2i(1, 2), Vector2i(7, 2), Vector2i(1, 1), Vector2i(7, 1)])
+	await _tap_cell(ctx, goal.x, goal.y)
+	await _tap_cell(ctx, goal.x, goal.y)
 	await _wait_idle(ctx)
 	ctx.expect_eq(ctx.state().get("boss_ap"), 4, "the move cost 2 AP")
 
@@ -58,3 +59,15 @@ func _tap_button(ctx: ScenarioContext, button: String) -> void:
 	var centre: Array = buttons[button]["center"]
 	await ctx.tap(Vector2(centre[0], centre[1]))
 	await ctx.wait_frames(2)
+
+
+## The first of `options` (all three steps from the throne, so 2 AP) that no unit stands on.
+func _free_tile(state: Dictionary, options: Array[Vector2i]) -> Vector2i:
+	for option: Vector2i in options:
+		var taken: bool = false
+		for unit: Dictionary in state.get("units", []):
+			if unit.get("hp") > 0 and unit.get("cell") == [option.x, option.y]:
+				taken = true
+		if not taken:
+			return option
+	return options[0]

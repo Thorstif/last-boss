@@ -98,9 +98,9 @@ func test_cost_never_drops_under_1_and_cooldown_never_below_0() -> void:
 
 
 func test_an_upgraded_spell_really_works_differently_in_battle() -> void:
-	var run := Run.new(_run_def, _boss, _rng(1))
+	var run := Run.new(_run_def, _boss, 1)
 	run.take(_up("wide_blast"))
-	var state := run.new_battle(_board, _boss, _rng(1))
+	var state := run.new_battle(_board, _boss)
 	state.unit(0).pos = Vector2i(5, 4)
 	state.unit(1).pos = Vector2i(5, 9)
 	state.unit(2).pos = Vector2i(6, 8)
@@ -131,8 +131,8 @@ func test_passives_are_unlimited_and_nothing_is_taken_twice() -> void:
 
 func test_an_offer_is_three_distinct_takeable_upgrades() -> void:
 	for seed_value: int in 20:
-		var run := Run.new(_run_def, _boss, _rng(seed_value))
-		var offer := run.offer(_rng(seed_value))
+		var run := Run.new(_run_def, _boss, seed_value)
+		var offer := run.offer()
 		assert_eq(offer.size(), 3)
 		var ids: Dictionary = {}
 		for upgrade: UpgradeDef in offer:
@@ -143,9 +143,9 @@ func test_an_offer_is_three_distinct_takeable_upgrades() -> void:
 func test_the_same_seed_makes_the_same_offer_and_seeds_differ() -> void:
 	var seen: Dictionary = {}
 	for seed_value: int in 20:
-		var run := Run.new(_run_def, _boss, _rng(0))
-		var one := run.offer(_rng(seed_value))
-		var two := run.offer(_rng(seed_value))
+		var run := Run.new(_run_def, _boss, seed_value)
+		var one := run.offer()
+		var two := run.offer()
 		var names: PackedStringArray = []
 		for index: int in 3:
 			assert_eq(one[index].id, two[index].id)
@@ -155,34 +155,34 @@ func test_the_same_seed_makes_the_same_offer_and_seeds_differ() -> void:
 
 
 func test_an_offer_skips_owned_upgrades_and_full_slots() -> void:
-	var run := Run.new(_run_def, _boss, _rng(1))
-	run.take(_up("wide_blast"))
-	run.take(_up("ignite"))
 	for seed_value: int in 30:
-		for upgrade: UpgradeDef in run.offer(_rng(seed_value)):
+		var run := Run.new(_run_def, _boss, seed_value)
+		run.take(_up("wide_blast"))
+		run.take(_up("ignite"))
+		for upgrade: UpgradeDef in run.offer():
 			assert_ne(upgrade.attaches_to, &"fireball", "fireball is full")
 			assert_ne(upgrade.id, &"wide_blast")
 
 
 func test_the_offer_shrinks_when_the_pool_runs_dry() -> void:
-	var run := Run.new(_run_def, _boss, _rng(1))
+	var run := Run.new(_run_def, _boss, 1)
 	for upgrade: UpgradeDef in _run_def.upgrade_pool:
 		if Upgrades.can_take(upgrade, run.upgrades):
 			run.take(upgrade)
-	assert_eq(run.offer(_rng(1)).size(), 0, "nothing left to offer")
+	assert_eq(run.offer().size(), 0, "nothing left to offer")
 
 
 func test_vitality_raises_the_carried_health_by_the_same_amount() -> void:
-	var run := Run.new(_run_def, _boss, _rng(1))
+	var run := Run.new(_run_def, _boss, 1)
 	run.boss_hp = 30
 	run.take(_up("vitality"))
 	assert_eq(run.boss_hp, 45)
-	assert_eq(run.new_battle(_board, _boss, _rng(1)).unit(0).def.max_hp, 75)
+	assert_eq(run.new_battle(_board, _boss).unit(0).def.max_hp, 75)
 
 
 func test_upgrades_carry_into_every_later_battle() -> void:
-	var run := Run.new(_run_def, _boss, _rng(1))
+	var run := Run.new(_run_def, _boss, 1)
 	run.take(_up("deep_reserves"))
-	var state := run.new_battle(_board, _boss, _rng(1))
+	var state := run.new_battle(_board, _boss)
 	assert_eq(state.unit(0).def.ap_per_turn, 7)
 	assert_eq(_boss.ap_per_turn, 6, "the shared definition is intact")
