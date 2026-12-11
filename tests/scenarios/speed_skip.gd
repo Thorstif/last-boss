@@ -30,7 +30,7 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect(playing.get("animating"), "the heroes' turns are playing")
 	ctx.expect((playing.get("hint") as String).contains("Tap the board to skip"), "and the hint says how to skip")
 	await ctx.step("hero turns playing")
-	await ctx.tap(ctx.call_scene(&"debug_cell_to_window", [4, 8]))
+	await ctx.tap(ctx.call_scene(&"debug_cell_to_window", [2, 5]))  # mid-board, clear of the HUD
 	var start: int = Time.get_ticks_msec()
 	await ctx.wait_until(func() -> bool: return not ctx.state().get("animating", true), "the skip to finish", 1.0)
 	ctx.expect(Time.get_ticks_msec() - start < 600, "skipping ends the playback at once")

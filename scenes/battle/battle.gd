@@ -33,6 +33,8 @@ const TARGET_COLOR: Color = Color(0.75, 0.92, 1.0, 0.45)
 const AREA_COLOR: Color = Color(1.0, 0.45, 0.20, 0.65)
 const WINDUP_COLOR: Color = Color(0.90, 0.12, 0.10, 0.55)
 const GROUND_COLOR: Color = Color(1.0, 0.30, 0.0, 0.75)
+## Canvas units at the top kept clear of the board for the turn strip and three status lines.
+const HUD_TOP_RESERVE: float = 250.0
 ## The boss is always unit 0 (see BattleSetup).
 const BOSS_ID: int = 0
 
@@ -868,4 +870,7 @@ func _cell_at_screen(screen: Vector2) -> Variant:
 func _frame_camera() -> void:
 	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	var aspect: float = viewport_size.x / maxf(viewport_size.y, 1.0)
-	_camera.frame(_board_view.centre(), _board_view.board_size(), BoardView.WALL_HEIGHT, aspect)
+	var height: float = maxf(viewport_size.y, 1.0)
+	var bottom: float = -(%ActionBar as Control).offset_top
+	_camera.frame(_board_view.centre(), _board_view.board_size(), BoardView.WALL_HEIGHT, aspect,
+		HUD_TOP_RESERVE / height, bottom / height)
