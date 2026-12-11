@@ -99,7 +99,12 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(_hp(done, 1) + _hp(done, 2) + _hp(done, 3), 0, "nobody is left standing")
 	ctx.expect((done.get("hint") as String).contains("Victory"), "the HUD says so")
 	buttons = ctx.call_scene(&"debug_buttons", [])
-	ctx.expect(not buttons["EndTurnButton"]["disabled"], "the End turn button has become the way on")
+	ctx.expect(buttons["EndTurnButton"]["disabled"], "the way on waits for an upgrade to be chosen")
+	var offer: Array = done.get("offer")
+	ctx.expect_eq(offer.size(), 3, "three upgrades are offered")
+	await _tap_button(ctx, "Upgrade_%s" % offer[0])
+	buttons = ctx.call_scene(&"debug_buttons", [])
+	ctx.expect(not buttons["EndTurnButton"]["disabled"], "once chosen, the End turn button is the way on")
 	ctx.expect_eq(buttons["EndTurnButton"]["text"], "Next fight", "and says so")
 	await ctx.step("victory")
 
