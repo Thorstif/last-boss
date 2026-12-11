@@ -61,12 +61,25 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 10
 
-[node name="TurnStrip" type="HBoxContainer" parent="Hud/Margin/Top"]
+[node name="TopRow" type="HBoxContainer" parent="Hud/Margin/Top"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="TurnStrip" type="HBoxContainer" parent="Hud/Margin/Top/TopRow"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("7_strip")
+
+[node name="SpeedButton" type="Button" parent="Hud/Margin/Top/TopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 96)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Speed 1x"
 
 [node name="StatusLabel" type="Label" parent="Hud/Margin/Top"]
 unique_name_in_owner = true

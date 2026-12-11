@@ -1,7 +1,7 @@
 class_name HintBook
 extends RefCounted
-## One-line hints that each fire once, ever (the design's "teach through play"). Which ones have
-## fired is kept in a small JSON file; if Safari clears it the hints simply show again.
+## One-line hints that each fire once, ever (the design's "teach through play"), and the few
+## player settings, kept in a small JSON file. If Safari clears it the hints simply show again.
 
 const TEXTS: Dictionary[StringName, String] = {
 	&"windup": "Marked tiles are hit on that hero's next turn. Step off, or push the hero to cancel it.",
@@ -36,6 +36,20 @@ func once(id: StringName) -> String:
 	return TEXTS[id]
 
 
+## A stored setting other than hints (such as the hero-turn speed), or `default`.
+func setting(key: String, default: Variant) -> Variant:
+	if not FileAccess.file_exists(_path):
+		return default
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_path))
+	return (parsed as Dictionary).get(key, default) if parsed is Dictionary else default
+
+
+func set_setting(key: String, value: Variant) -> void:
+	var data: Dictionary = _read()
+	data[key] = value
+	_write(data)
+
+
 func has_seen(id: StringName) -> bool:
 	return _seen.has(String(id))
 
@@ -47,12 +61,19 @@ func reset() -> void:
 
 
 func _save() -> void:
-	var data: Dictionary = {}
-	if FileAccess.file_exists(_path):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_path))
-		if parsed is Dictionary:
-			data = parsed
+	var data: Dictionary = _read()
 	data["hints_seen"] = _seen
+	_write(data)
+
+
+func _read() -> Dictionary:
+	if not FileAccess.file_exists(_path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_path))
+	return parsed if parsed is Dictionary else {}
+
+
+func _write(data: Dictionary) -> void:
 	var file: FileAccess = FileAccess.open(_path, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(data))

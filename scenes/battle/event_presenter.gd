@@ -9,6 +9,10 @@ const CAST_SECONDS: float = 0.25
 const HIT_SECONDS: float = 0.18
 
 var playing: bool = false
+## Playback speed: 1, 2 or 3 times normal. Rules are untouched; only waits and tweens shrink.
+var speed: float = 1.0
+
+var _skipping: bool = false
 
 var _board_view: BoardView
 var _views: Dictionary[int, UnitView] = {}
@@ -31,45 +35,66 @@ func clear() -> void:
 
 func play(events: Array[BattleEvent]) -> void:
 	playing = true
+	_skipping = false
 	for event: BattleEvent in events:
 		await _play_one(event)
 	playing = false
+	_skipping = false
 	finished.emit()
 
 
+## Jumps to the end of what is playing: every remaining event is shown at once.
+func skip() -> void:
+	if playing:
+		_skipping = true
+
+
 func _play_one(event: BattleEvent) -> void:
+	var view: UnitView = _views.get(event.unit_id)
 	match event.kind:
 		BattleEvent.Kind.UNIT_MOVED:
+			if _skipping:
+				view.teleport_to(_board_view.cell_to_world(event.tiles[-1]))
+				return
 			var points: Array[Vector3] = []
 			for tile: Vector2i in event.tiles:
 				points.append(_board_view.cell_to_world(tile))
-			await _views[event.unit_id].move_along(points)
-		BattleEvent.Kind.ABILITY_CAST:
-			await get_tree().create_timer(CAST_SECONDS).timeout
+			await view.move_along(points, speed)
+		BattleEvent.Kind.ABILITY_CAST, BattleEvent.Kind.WINDUP_DECLARED, BattleEvent.Kind.WINDUP_RESOLVED:
+			await _pause(CAST_SECONDS)
 		BattleEvent.Kind.DAMAGE:
-			_views[event.unit_id].set_hp(event.result)
-			_views[event.unit_id].flash()
-			await get_tree().create_timer(HIT_SECONDS).timeout
+			view.set_hp(event.result)
+			if not _skipping:
+				view.flash()
+			await _pause(HIT_SECONDS)
 		BattleEvent.Kind.HEAL:
-			_views[event.unit_id].set_hp(event.result)
-			await get_tree().create_timer(HIT_SECONDS).timeout
+			view.set_hp(event.result)
+			await _pause(HIT_SECONDS)
 		BattleEvent.Kind.UNIT_DIED:
-			_views[event.unit_id].die()
+			view.die()
 		BattleEvent.Kind.UNIT_TELEPORTED:
-			_views[event.unit_id].teleport_to(_board_view.cell_to_world(event.tiles[1]))
-			await get_tree().create_timer(HIT_SECONDS).timeout
+			view.teleport_to(_board_view.cell_to_world(event.tiles[1]))
+			await _pause(HIT_SECONDS)
 		BattleEvent.Kind.UNIT_PUSHED:
-			await _views[event.unit_id].move_along([_board_view.cell_to_world(event.tiles[1])])
-		BattleEvent.Kind.WINDUP_DECLARED, BattleEvent.Kind.WINDUP_RESOLVED:
-			await get_tree().create_timer(CAST_SECONDS).timeout
+			if _skipping:
+				view.teleport_to(_board_view.cell_to_world(event.tiles[1]))
+				return
+			await view.move_along([_board_view.cell_to_world(event.tiles[1])], speed)
 		BattleEvent.Kind.SHIELD_CHANGED:
-			_views[event.unit_id].set_shield(event.result)
+			view.set_shield(event.result)
 		BattleEvent.Kind.STATUS_APPLIED:
-			_views[event.unit_id].add_status(event.ref)
+			view.add_status(event.ref)
 		BattleEvent.Kind.STATUS_REMOVED:
-			_views[event.unit_id].remove_status(event.ref)
+			view.remove_status(event.ref)
 		_:
 			pass
+
+
+## Waits `seconds` at the current speed, or not at all while skipping.
+func _pause(seconds: float) -> void:
+	if _skipping:
+		return
+	await get_tree().create_timer(seconds / speed).timeout
 
 
 ## The health and status text over a unit, for scenarios.

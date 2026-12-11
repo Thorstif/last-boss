@@ -30,6 +30,7 @@ func _chip(unit: UnitState, is_boss: bool, acting: bool) -> PanelContainer:
 	var chip := PanelContainer.new()
 	chip.name = "Turn_%d" % unit.id
 	chip.custom_minimum_size = CHIP_SIZE
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_theme_stylebox_override("panel", style)
 	var label := Label.new()

@@ -51,11 +51,13 @@ func setup(id: int, color: Color, max_hp: int, veteran: bool = false) -> void:
 	_refresh_label()
 
 
-## Walks through `points` (floor positions) one after another, then returns.
-func move_along(points: Array[Vector3]) -> void:
+## Walks through `points` (floor positions) one after another at `speed` times normal, then
+## returns.
+func move_along(points: Array[Vector3], speed: float = 1.0) -> void:
 	if _tween != null:
 		_tween.kill()
 	_tween = create_tween()
+	_tween.set_speed_scale(speed)
 	for point: Vector3 in points:
 		_tween.tween_property(self, "position", point, STEP_SECONDS)
 	await _tween.finished

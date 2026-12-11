@@ -87,6 +87,8 @@ var _hold_token: int = 0
 var _tooltip: String = ""
 var _swallow_press: bool = false
 var _log: RunLog
+## True while the events being played include the heroes' turns (after End turn).
+var _hero_turns_playing: bool = false
 var _summary: RunSummary
 var _offer_buttons: Dictionary[StringName, Button] = {}
 var _last_taken: UpgradeDef
@@ -96,6 +98,7 @@ var _ability_buttons: Dictionary[StringName, Button] = {}
 @onready var _camera: BoardCamera = %Camera
 @onready var _status: Label = %StatusLabel
 @onready var _turn_strip: TurnStrip = %TurnStrip
+@onready var _speed_button: Button = %SpeedButton
 @onready var _ability_row: HBoxContainer = %AbilityRow
 @onready var _cancel_button: Button = %CancelButton
 @onready var _end_turn_button: Button = %EndTurnButton
@@ -124,6 +127,8 @@ func _ready() -> void:
 	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed)
 	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
 	_hints = HintBook.new(hints_path)
+	_presenter.speed = clampf(float(_hints.setting("hero_speed", 1.0)), 1.0, 3.0)
+	_speed_button.pressed.connect(_on_speed_pressed)
 	_summary = RunSummary.new()
 	_summary.copy_pressed.connect(_on_copy_log)
 	$Hud.add_child(_summary)
@@ -233,6 +238,7 @@ func debug_state() -> Dictionary:
 		"upgrades": _run.upgrades.map(func(u: UpgradeDef) -> String: return String(u.id)),
 		"run_outcome": Run.Outcome.keys()[_outcome] if _over else "",
 		"animating": _presenter.playing,
+		"speed": _presenter.speed,
 	}
 
 
@@ -253,7 +259,7 @@ func debug_buttons() -> Dictionary:
 	var visible: Vector2 = get_viewport().get_visible_rect().size
 	var scale: Vector2 = Vector2(get_window().size) / visible
 	var found: Dictionary = {}
-	var all: Array[Button] = [_cancel_button, _end_turn_button]
+	var all: Array[Button] = [_cancel_button, _end_turn_button, _speed_button]
 	all.append_array(_ability_buttons.values())
 	all.append_array(_offer_buttons.values())
 	for node: Node in _summary.find_children("*", "Button", true, false):
@@ -329,6 +335,9 @@ func debug_place_unit(unit_id: int, x: int, y: int, hp: int = -1) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button == null or button.button_index != MOUSE_BUTTON_LEFT or button.pressed:
+		return
+	if _presenter.playing:
+		_presenter.skip()  # a tap while turns play out skips to the end
 		return
 	var cell: Variant = _cell_at_screen(button.position)
 	if cell != null:
@@ -453,6 +462,7 @@ func _on_end_turn_pressed() -> void:
 	_log.note_end_turn(boss.ap.current)
 	var events: Array[BattleEvent] = Rules.apply(_state, EndTurnCommand.create(BOSS_ID))
 	_pass_hero_turns(events)
+	_hero_turns_playing = true
 	_lock_and_play(events)
 
 
@@ -508,6 +518,13 @@ func _advance_run() -> void:
 	_begin_encounter()
 
 
+## Cycles the playback speed 1x, 2x, 3x and remembers it.
+func _on_speed_pressed() -> void:
+	_presenter.speed = 1.0 + fmod(_presenter.speed, 3.0)
+	_hints.set_setting("hero_speed", _presenter.speed)
+	_update_status()
+
+
 func _save(offer_pending: bool) -> void:
 	if autosave:
 		RunSave.write(save_path, _run, _log, offer_pending)
@@ -556,6 +573,7 @@ func _lock_and_play(events: Array[BattleEvent]) -> void:
 
 func _on_presenter_finished() -> void:
 	_ability = null
+	_hero_turns_playing = false
 	if _state.winner() != Team.NONE:
 		_over = true
 		_log.end_encounter(_state)
@@ -662,6 +680,7 @@ func _update_status() -> void:
 		text += "\n" + _once_hint
 	_status.text = text
 	_turn_strip.show_order(_state, BOSS_ID)
+	_speed_button.text = "Speed %dx" % roundi(_presenter.speed)
 	var locked: bool = _input_state == InputState.LOCKED
 	_cancel_button.disabled = _input_state == InputState.IDLE or locked
 	_end_turn_button.disabled = (locked and not _over) or not _offer.is_empty()
@@ -690,6 +709,8 @@ func _hint(boss: UnitState) -> String:
 			return "Victory!%s The Archmage heals to %d/%d." % [taken, _run.boss_hp, _run.boss_max_hp(boss_def)]
 		"heroes":
 			return "Defeat in fight %d. The run is over." % _encounter_number
+	if _hero_turns_playing:
+		return "Heroes are acting. Tap the board to skip."
 	if _tooltip != "":
 		return _tooltip
 	if _inspected >= 0:
