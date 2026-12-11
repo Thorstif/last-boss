@@ -5,6 +5,7 @@ extends SceneTree
 ##   godot --headless -s tools/sim.gd                     # every party, 40 fights each
 ##   godot --headless -s tools/sim.gd -- --battles 200
 ##   godot --headless -s tools/sim.gd -- --runs 100       # whole runs with random picks
+##   ... -- --runs 100 --boss-ap 7 --heal 0.4            # try a tuning change without editing data
 ##
 ## Per party: boss win rate, rounds, boss health lost, the round the first hero died, and how
 ## many wind-ups landed. Whole runs: clear rate and the boss's health entering each fight, next to
@@ -22,6 +23,10 @@ func _initialize() -> void:
 	var run_def: RunDef = load(RUN_DEF)
 	var boss: UnitDef = AutoBattle.scripted_boss(load(BOSS))
 	var board: BoardDef = load(BOARD)
+	# Overrides change the loaded copies in memory only; nothing is saved.
+	boss.ap_per_turn = _arg(args, "--boss-ap", boss.ap_per_turn)
+	run_def.heal_fraction = _float_arg(args, "--heal", run_def.heal_fraction)
+	print("boss AP %d, heal %.0f%% between fights" % [boss.ap_per_turn, 100.0 * run_def.heal_fraction])
 	if runs > 0:
 		_simulate_runs(run_def, boss, board, runs)
 	else:
@@ -126,3 +131,8 @@ func _name(party: PartyDef) -> String:
 func _arg(args: PackedStringArray, flag: String, default: int) -> int:
 	var at: int = args.find(flag)
 	return int(args[at + 1]) if at >= 0 and at + 1 < args.size() else default
+
+
+func _float_arg(args: PackedStringArray, flag: String, default: float) -> float:
+	var at: int = args.find(flag)
+	return float(args[at + 1]) if at >= 0 and at + 1 < args.size() else default
