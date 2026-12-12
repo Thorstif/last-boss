@@ -130,9 +130,10 @@ func setup(abilities: Array[AbilityDef], icons: UiIcons, version: String) -> voi
 func refresh(state: BattleState, boss_id: int, model: Model) -> void:
 	_header.text = model.header
 	_ap_pips.set_ap(model.ap_current, model.ap_maximum, model.ap_per_turn, model.preview_cost)
-	_steps_label.text = "AP %d/%d" % [model.ap_current, model.ap_maximum]
+	# One piece (no-break spaces): on a narrow screen the whole label moves down a line.
+	_steps_label.text = "AP\u00a0%d/%d" % [model.ap_current, model.ap_maximum]
 	if model.free_steps > 0:
-		_steps_label.text += "  +%d free steps" % model.free_steps
+		_steps_label.text += "  +%d\u00a0free\u00a0step%s" % [model.free_steps, "" if model.free_steps == 1 else "s"]
 	_status.text = model.hint
 	_turn_strip.show_order(state, boss_id)
 	_speed_button.text = "%dx" % roundi(model.speed)

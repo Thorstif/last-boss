@@ -105,10 +105,11 @@ icon_alignment = 1
 vertical_icon_alignment = 0
 expand_icon = true
 
-[node name="HeaderRow" type="HBoxContainer" parent="Hud/UiRoot/TopMargin/Top"]
+[node name="HeaderRow" type="HFlowContainer" parent="Hud/UiRoot/TopMargin/Top"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 18
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 4
 
 [node name="HeaderLabel" type="Label" parent="Hud/UiRoot/TopMargin/Top/HeaderRow"]
 unique_name_in_owner = true

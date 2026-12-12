@@ -32,6 +32,7 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(moved.get("boss_ap"), 4, "3 steps cost 2 AP")
 	ctx.expect_eq((moved.get("ap") as Dictionary).get("move_pool"), 1, "one free step left over")
 	ctx.expect_eq(moved.get("input_state"), "IDLE", "input is unlocked again")
+	_expect_top_bar_on_screen(ctx, battle)
 	await ctx.step("boss moved 3 cells")
 
 	await _tap_cell(ctx, 7, 3)
@@ -63,3 +64,12 @@ func _boss_cell(state: Dictionary) -> Array:
 		if unit.get("id") == 0:
 			return unit.get("cell")
 	return []
+
+
+
+## The longest the top bar gets (a free step left, the Undo hint): still all on screen.
+func _expect_top_bar_on_screen(ctx: ScenarioContext, battle: Node) -> void:
+	var top: Control = battle.get_node("%TopMargin")
+	var screen: Rect2 = top.get_viewport().get_visible_rect().grow(0.5)
+	ctx.expect(screen.encloses(top.get_global_rect()),
+		"the top bar fits on screen (%s inside %s)" % [top.get_global_rect(), screen])
