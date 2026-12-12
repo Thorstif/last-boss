@@ -42,7 +42,8 @@ static func _effect(effect: EffectDef) -> String:
 			return "teleport"
 		EffectDef.Kind.PUSH:
 			var verb: String = "pull" if effect.amount < 0 else "push"
-			return "%s %d (blocked: %d damage)" % [verb, absi(effect.amount), effect.blocked_damage]
+			return "%s %d (%d damage if slammed into a wall, pillar or unit)" % [
+				verb, absi(effect.amount), effect.blocked_damage]
 		EffectDef.Kind.REMOVE_STATUS:
 			return "removes %s" % String(effect.status).capitalize()
 		EffectDef.Kind.CHAIN:

@@ -134,7 +134,10 @@ static func cast_summary(state: BattleState, caster_id: int, ability: AbilityDef
 		var who: String = state.unit(event.unit_id).def.display_name if event.unit_id >= 0 else ""
 		match event.kind:
 			BattleEvent.Kind.DAMAGE:
-				hit.append("%s -%d" % [who, event.amount])
+				if event.ref == Effects.SLAM:
+					hit.append("%s -%d (slammed into %s)" % [who, event.amount, _obstacle(state, event.tiles[1])])
+				else:
+					hit.append("%s -%d" % [who, event.amount])
 			BattleEvent.Kind.UNIT_PUSHED:
 				other.append("%s moved %d" % [who, event.amount])
 			BattleEvent.Kind.SHIELD_CHANGED:
@@ -155,6 +158,17 @@ static func cast_summary(state: BattleState, caster_id: int, ability: AbilityDef
 	if not other.is_empty():
 		parts.append(", ".join(other) + ".")
 	return " ".join(parts)
+
+
+## What a pushed unit slammed into, said for the cast preview. Units are named as they stand
+## before the cast.
+static func _obstacle(state: BattleState, cell: Vector2i) -> String:
+	if not state.board.in_bounds(cell) or state.board.tile_at(cell) == BoardDef.Tile.WALL:
+		return "the wall"
+	if state.board.tile_at(cell) == BoardDef.Tile.PILLAR:
+		return "a pillar"
+	var other: UnitState = state.unit_at(cell)
+	return "the %s" % other.def.display_name if other != null else "another unit"
 
 
 static func _teleports(ability: AbilityDef) -> bool:

@@ -98,6 +98,11 @@ as you go.
   recharging, lines along their lanes, area spells with their blast. The Knight shows walk 4 +
   Strike; wind-ups keep their own striped warning when declared. The Ranger still covers nearly
   everything, because it really can shoot that far. `Threat.tiles`.
+- [ ] **Slams.** You asked for push-into-wall damage; it already existed (Force Wave:
+  `blocked_damage = 3`, 6 with Shockwave, also when stopped by a pillar or a unit) but looked
+  like any other hit. Kept at 3, and made visible instead: the preview says "Knight -3 (slammed
+  into the wall)", the hero jolts into the wall with dust and "Slam! -3", and the tooltip says
+  when it applies. If 3 feels too small, raise `blocked_damage` in `data/abilities/force_wave.tres`.
 - [ ] **Aim assist** while a spell is armed: a tap within 0.9 of a tile (on screen) of a valid
   target goes to the nearest one, measured to the whole figure for units, so a tap on a hero's
   head counts. A tap further off still picks its own tile. `TapAim.REACH`.

@@ -132,6 +132,35 @@ func test_a_push_into_a_wall_does_3_damage() -> void:
 	assert_eq(state.unit(1).hp, state.unit(1).def.max_hp - 3)
 
 
+func test_a_slam_is_marked_with_where_it_stopped_and_what_it_hit() -> void:
+	var state := TestBattles.from_text(["B.R.P"])
+	_turn_of(state, 0)
+	var events := Rules.apply(state, CastCommand.create(0, &"force_wave", Vector2i(2, 0)))
+	var hits: Array[BattleEvent] = _kinds(events, BattleEvent.Kind.DAMAGE)
+	assert_eq(hits.size(), 1)
+	assert_eq(hits[0].ref, Effects.SLAM)
+	assert_eq(hits[0].tiles, [Vector2i(3, 0), Vector2i(4, 0)] as Array[Vector2i], "stopped at 3, the pillar at 4")
+	var clear := TestBattles.from_text(["B.R..."])
+	_turn_of(clear, 0)
+	var free := Rules.apply(clear, CastCommand.create(0, &"force_wave", Vector2i(2, 0)))
+	assert_eq(_kinds(free, BattleEvent.Kind.DAMAGE).size(), 0, "a push with room to spare does no damage")
+
+
+func test_the_cast_preview_names_what_the_hero_slams_into() -> void:
+	var wall := TestBattles.from_text(["B.R#"])
+	_turn_of(wall, 0)
+	var force_wave: AbilityDef = wall.unit(0).ability(&"force_wave")
+	assert_string_contains(BattleText.cast_summary(wall, 0, force_wave, Vector2i(2, 0)),
+		"Ranger -3 (slammed into the wall)")
+	var pillar := TestBattles.from_text(["B.RP"])
+	_turn_of(pillar, 0)
+	assert_string_contains(BattleText.cast_summary(pillar, 0, force_wave, Vector2i(2, 0)), "into a pillar")
+	var crowd := TestBattles.from_text(["B.RK#"])
+	_turn_of(crowd, 0)
+	assert_string_contains(BattleText.cast_summary(crowd, 0, force_wave, Vector2i(2, 0)),
+		"Ranger -3 (slammed into the Knight)")
+
+
 func test_a_push_stopped_halfway_still_hurts() -> void:
 	var state := TestBattles.from_text(["B.R#."])
 	_turn_of(state, 0)

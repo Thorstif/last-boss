@@ -33,6 +33,9 @@ const ENTER_OUTSIDE: int = 2
 const GATE_SECONDS: float = 0.22
 const OUTCOME_SECONDS: float = 0.6
 const CALLOUT_SECONDS: float = 0.6
+## A slam (pushed into a wall, pillar or unit) lingers a little longer than a plain hit.
+const SLAM_SECONDS: float = 0.2
+const SLAM_COLOR: Color = Color(1.0, 0.78, 0.36)
 
 var playing: bool = false
 ## The player's game-feel settings.
@@ -229,7 +232,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 						_bark(Barks.LOW)
 					elif event.amount >= Feel.BIG_HIT:
 						_bark(Barks.HURT)
-				await _pause(HIT_SECONDS + _hitstop(event.amount))
+				await _pause(HIT_SECONDS + _hitstop(event.amount) + (SLAM_SECONDS if _slam(event) else 0.0))
 		BattleEvent.Kind.HEAL:
 			view.set_hp(event.result)
 			if not _skipping:
@@ -345,12 +348,25 @@ func _aim_point(tiles: Array[Vector2i], ability: AbilityDef, from: Vector3) -> V
 
 ## A hit lands: flash and squash with hit-stop, the number, a shake, and a buzz if it was the boss.
 func _hit(view: UnitView, event: BattleEvent) -> void:
-	view.body.impact(_hitstop(event.amount), speed)
-	view.pop_number(event.amount, false, event.source_id < 0)
+	if _slam(event):
+		# Thrown into a wall, pillar or unit: it jolts into it, dust bursts off the contact.
+		var obstacle: Vector3 = _board_view.cell_to_world(event.tiles[1])
+		view.body.impact(_hitstop(event.amount), speed, obstacle - view.global_position)
+		SpellFx.dust(_board_view, view.global_position.lerp(obstacle, 0.5), 0.5)
+		view.pop_text("Slam! -%d" % event.amount, SLAM_COLOR, Feel.pop_size(event.amount) + 6)
+		_shake(0.15)
+		_cue("slam")
+	else:
+		view.body.impact(_hitstop(event.amount), speed)
+		view.pop_number(event.amount, false, event.source_id < 0)
 	_shake(Feel.shake_for(event.amount))
 	if event.unit_id == boss_id:
 		_vibrate(40 if event.amount >= Feel.BIG_HIT else 20)
 	_cue("hit:%d" % event.amount)
+
+
+func _slam(event: BattleEvent) -> bool:
+	return event.ref == Effects.SLAM and event.tiles.size() == 2
 
 
 func _hitstop(amount: int) -> float:

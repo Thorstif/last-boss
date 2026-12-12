@@ -4,6 +4,10 @@ extends RefCounted
 ## the two can never disagree about what an ability does. Effects run in array order; that order
 ## is gameplay (damage then push differs from push then damage).
 
+## `ref` of the DAMAGE event when a pushed unit slams into what stopped it; that event's `tiles`
+## are [where it stopped, the tile it slammed into].
+const SLAM: StringName = &"slam"
+
 
 ## Runs every effect of `ability`, cast by `caster` at `target`, on whoever stands in `tiles`.
 static func apply(
@@ -79,8 +83,8 @@ static func _units_in(
 
 ## Pushes each victim `effect.amount` tiles directly away from the caster along the lane, furthest
 ## first so a unit never runs into one that is about to move. A negative amount pulls towards the
-## caster instead, nearest first. A victim stopped short by a wall, pillar or another unit takes
-## `blocked_damage`. A push or pull always cancels a declared wind-up.
+## caster instead, nearest first. A victim stopped short by a wall, pillar or another unit slams
+## into it and takes `blocked_damage` (a SLAM). A push or pull always cancels a declared wind-up.
 static func _push(
 		state: BattleState, caster: UnitState, victims: Array[UnitState], target: Vector2i,
 		effect: EffectDef, events: Array[BattleEvent]) -> void:
@@ -112,7 +116,12 @@ static func _push(
 			Combat.touch_ground(state, victim, victim.pos, events)
 		Combat.cancel_windup(victim, events)
 		if moved < steps:
+			var slam_from: int = events.size()
 			Combat.damage(victim, effect.blocked_damage, caster.id, events)
+			for i: int in range(slam_from, events.size()):
+				if events[i].kind == BattleEvent.Kind.DAMAGE:
+					events[i].ref = SLAM
+					events[i].tiles = [victim.pos, victim.pos + dir]
 
 
 ## Each enemy the ability hit passes half its direct damage to the nearest other enemy within

@@ -17,6 +17,8 @@ const TURN_SECONDS: float = 0.12
 const HOP_HEIGHT: float = 0.14
 ## How far a lunge reaches toward its target (board units).
 const LUNGE_REACH: float = 0.38
+## How far a slammed unit jolts into what stopped it.
+const SLAM_JOLT: float = 0.3
 const CHARGE_COLOR: Color = Color(1.0, 0.4, 0.25)
 const LOW_COLOR: Color = Color(1.0, 0.1, 0.05)
 ## Idle motion: how high the boss hovers.
@@ -180,11 +182,20 @@ func appear(speed: float = 1.0) -> void:
 
 
 ## Struck: flashes white and squashes, holds for `hold` seconds (hit-stop), then springs back.
-func impact(hold: float = 0.0, speed: float = 1.0) -> void:
+## Given `thrown` (a world direction), it was slammed that way into a wall or unit: it jolts into
+## it, flattened against it, before springing back.
+func impact(hold: float = 0.0, speed: float = 1.0, thrown: Vector3 = Vector3.ZERO) -> void:
 	_new_pose(speed)
 	_figure.act(&"hit", speed)
 	flash = 1.0
-	scale = Vector3(1.22, 0.78, 1.22)
+	thrown.y = 0.0
+	if thrown.length() > 0.01:
+		_pose.tween_property(self, "position", thrown.normalized() * SLAM_JOLT, 0.05).set_ease(Tween.EASE_IN)
+		_pose.parallel().tween_property(self, "scale", Vector3(0.75, 1.15, 0.75), 0.05)
+		_pose.tween_interval(0.06)
+		_pose.tween_property(self, "position", Vector3.ZERO, 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	else:
+		scale = Vector3(1.22, 0.78, 1.22)
 	if hold > 0.0:
 		_pose.tween_interval(hold)
 	_pose.tween_property(self, "flash", 0.0, 0.14)
