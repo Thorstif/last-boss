@@ -36,6 +36,11 @@ const CALLOUT_SECONDS: float = 0.6
 ## A slam (pushed into a wall, pillar or unit) lingers a little longer than a plain hit.
 const SLAM_SECONDS: float = 0.2
 const SLAM_COLOR: Color = Color(1.0, 0.78, 0.36)
+## "Slam!" lingers and drifts slower than the damage number popped with it, so the two part.
+const SLAM_PACE: float = 1.8
+const SLAM_NUMBER_DELAY: float = 0.16
+## "Slam!" starts this much lower than a damage number: across the hero, under its health bar.
+const SLAM_DROP: float = 0.5
 
 var playing: bool = false
 ## The player's game-feel settings.
@@ -353,9 +358,11 @@ func _hit(view: UnitView, event: BattleEvent) -> void:
 		var obstacle: Vector3 = _board_view.cell_to_world(event.tiles[1])
 		view.body.impact(_hitstop(event.amount), speed, obstacle - view.global_position)
 		SpellFx.dust(_board_view, view.global_position.lerp(obstacle, 0.5), 0.5)
-		view.pop_text("Slam! -%d" % event.amount, SLAM_COLOR, Feel.pop_size(event.amount) + 6)
+		view.pop_text("Slam!", SLAM_COLOR, 48, SLAM_PACE, SLAM_DROP)
 		_shake(0.15)
 		_cue("slam")
+		# The number follows a beat later, above it, and outpaces it.
+		get_tree().create_timer(SLAM_NUMBER_DELAY / speed).timeout.connect(view.pop_number.bind(event.amount))
 	else:
 		view.body.impact(_hitstop(event.amount), speed)
 		view.pop_number(event.amount, false, event.source_id < 0)

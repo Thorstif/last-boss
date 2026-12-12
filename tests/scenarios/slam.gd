@@ -29,6 +29,10 @@ func run(ctx: ScenarioContext) -> void:
 	await _tap_cell(ctx, 6, 4)
 	await ctx.wait_until(func() -> bool: return (ctx.state().get("cues", []) as Array).has("slam"), "the slam")
 	await ctx.step("the knight slams into the wall")
+	await ctx.wait_seconds(0.2)
+	await ctx.step("the damage number follows above it")
+	await ctx.wait_seconds(0.3)
+	await ctx.step("slam and damage number drift apart")
 
 	await _idle(ctx)
 	var knight: Dictionary = _unit(ctx.state(), 1)

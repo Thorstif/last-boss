@@ -164,8 +164,10 @@ func pop_number(amount: int, heal: bool = false, burn: bool = false) -> void:
 	pop_text(("+%d" if heal else "-%d") % amount, color, Feel.pop_size(amount))
 
 
-## Text that pops off the unit like a damage number.
-func pop_text(text: String, color: Color, size: int = 44) -> void:
+## Text that pops off the unit like a damage number. `pace` above 1 makes it linger longer and
+## drift up less; `drop` starts it that much lower (over the body), so it parts from a number
+## popped with it.
+func pop_text(text: String, color: Color, size: int = 44, pace: float = 1.0, drop: float = 0.0) -> void:
 	var pop := Label3D.new()
 	pop.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	pop.no_depth_test = true
@@ -175,15 +177,16 @@ func pop_text(text: String, color: Color, size: int = 44) -> void:
 	pop.outline_size = 10
 	pop.text = text
 	pop.modulate = color
-	var base: float = POP_HEIGHT + _lift + POP_STACK * _pops_alive
+	var base: float = POP_HEIGHT + _lift + POP_STACK * _pops_alive - drop
 	pop.position = Vector3(0.12 * (_pops_alive % 2), base, 0.0)
 	pop.scale = Vector3.ONE * 1.6
 	_pops_alive += 1
 	add_child(pop)
 	var rise: Tween = create_tween().set_parallel()
 	rise.tween_property(pop, "scale", Vector3.ONE, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	rise.tween_property(pop, "position:y", base + 0.7, POP_SECONDS).set_ease(Tween.EASE_OUT).set_delay(0.12)
-	rise.tween_property(pop, "modulate:a", 0.0, POP_SECONDS * 0.6).set_delay(POP_SECONDS * 0.55)
+	var seconds: float = POP_SECONDS * pace
+	rise.tween_property(pop, "position:y", base + 0.7 / (pace * pace), seconds).set_ease(Tween.EASE_OUT).set_delay(0.12)
+	rise.tween_property(pop, "modulate:a", 0.0, seconds * 0.6).set_delay(seconds * 0.55)
 	rise.chain().tween_callback(func() -> void:
 		_pops_alive = maxi(_pops_alive - 1, 0)
 		pop.queue_free())
