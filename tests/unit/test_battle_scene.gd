@@ -124,6 +124,24 @@ func test_acting_before_the_heroes_are_in_shuts_the_portcullis_at_once() -> void
 	assert_true(board.gate_down(), "the heroes snap in and the gate drops behind them")
 
 
+func test_aiming_a_tap_on_a_heros_body_reaches_the_hero_and_a_wild_tap_does_not() -> void:
+	var board: BoardView = _battle.get_node("%BoardView")
+	var camera: Camera3D = _battle.get_node("%Camera")
+	var state: BattleState = _battle.get("_state")
+	var hero: UnitState = state.living(Team.HERO)[0]
+	var feet: Vector3 = board.cell_to_world(hero.pos)
+	var head: Vector2 = camera.unproject_position(feet + Vector3.UP * 0.8)
+	var under: Variant = TapAim.cell_at(camera, board, ROOM, head)
+	assert_ne(under, hero.pos, "the head is drawn over the tile behind the hero")
+	var targets: Array[Vector2i] = [hero.pos]
+	var occupied: Callable = func(cell: Vector2i) -> bool: return state.unit_at(cell) != null
+	assert_eq(TapAim.aim(camera, board, head, targets, occupied, under), hero.pos, "aim assist finds the hero")
+	var beside: Vector2 = camera.unproject_position(feet + Vector3(0.45, 0.0, 0.2))
+	assert_eq(TapAim.aim(camera, board, beside, targets, occupied, null), hero.pos, "so does a near miss")
+	var wild: Vector2 = camera.unproject_position(feet + Vector3(3.0, 0.0, 0.0))
+	assert_eq(TapAim.aim(camera, board, wild, targets, occupied, null), null, "three tiles off is not aiming at it")
+
+
 func _view_of(unit_id: int) -> UnitView:
 	for node: Node in _battle.find_children("*", "", true, false):
 		if node is UnitView and (node as UnitView).unit_id == unit_id:

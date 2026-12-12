@@ -1,8 +1,8 @@
 class_name Title
 extends Control
 ## The title screen. Its tap is also what browsers need before they allow audio. With a saved run
-## the first button continues it; a new run is always one tap away. Two toggles under them turn
-## screen shake and vibration off for players who prefer it.
+## the first button continues it; a new run is always one tap away. Toggles under them turn
+## screen shake and vibration off for players who prefer it (vibration only where the device can).
 
 signal new_run_pressed
 signal continue_pressed
@@ -29,6 +29,7 @@ func _ready() -> void:
 	_vibration_toggle = _toggle("VibrationToggle", Feel.VIBRATION_KEY)
 	toggles.add_child(_shake_toggle)
 	toggles.add_child(_vibration_toggle)
+	_vibration_toggle.visible = Feel.can_vibrate()
 	_version.add_sibling(toggles)
 	_version.get_parent().move_child(toggles, _version.get_index())
 	_refresh_toggles()
@@ -45,7 +46,7 @@ func setup(saved_fight: int) -> void:
 func debug_state() -> Dictionary:
 	var feel: Feel = Feel.from_settings(HintBook.new(settings_path))
 	return {"screen": "title", "continue": _continue.visible, "start_text": _start.text,
-		"shake": feel.shake, "vibration": feel.vibration}
+		"shake": feel.shake, "vibration": feel.vibration, "vibration_toggle": _vibration_toggle.visible}
 
 
 ## Uses another settings file (tests), and shows what it holds.

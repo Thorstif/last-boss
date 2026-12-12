@@ -176,3 +176,14 @@ func test_every_ability_gets_the_look_its_kind_calls_for() -> void:
 
 func test_an_untagged_ability_still_gets_a_bolt() -> void:
 	assert_eq(SpellFx.style_for(AbilityDef.new()), SpellFx.Style.BOLT)
+
+
+func test_the_title_offers_vibration_only_where_the_device_can_vibrate() -> void:
+	assert_false(Feel.can_vibrate(), "a desktop has nothing to vibrate")
+	for able: bool in [true, false]:
+		Feel.can_vibrate_override = able
+		var title: Title = (load("res://scenes/title/title.tscn") as PackedScene).instantiate()
+		add_child_autofree(title)
+		assert_eq(title.debug_state().get("vibration_toggle"), able)
+		assert_true(title.debug_state().has("shake"))
+	Feel.can_vibrate_override = null

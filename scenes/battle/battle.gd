@@ -454,7 +454,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _presenter.playing:
 		_presenter.skip()  # a tap while turns play out skips to the end
 		return
-	var cell: Variant = _cell_at_screen(button.position)
+	var cell: Variant = TapAim.cell_at(_camera, _board_view, board, button.position)
+	if _input_state in [InputState.TARGETING, InputState.CAST_PREVIEW]:  # aim assist: see TapAim
+		var targets: Array[Vector2i] = Targeting.valid_targets(_state, _state.unit(BOSS_ID), _ability)
+		cell = TapAim.aim(_camera, _board_view, button.position, targets, _occupied, cell)
 	if cell != null:
 		_on_cell_tapped(cell as Vector2i)
 
@@ -767,7 +770,7 @@ func _on_presenter_finished() -> void:
 		_log.last_battle = BattleRecord.capture(_log.version, _setup, _state).to_dict()
 		_outcome = _run.record_result(_state)
 		if _outcome == Run.Outcome.CONTINUE:
-			_show_offer(_run.offer(), "Victory! The Archmage heals to %d/%d. Fight %d is next.%s" % [
+			_show_offer(_run.offer(), "Victory! The Evil Archmage heals to %d/%d. Fight %d is next.%s" % [
 				_run.boss_hp, _run.boss_max_hp(boss_def), _run.index + 1, _quip(Barks.VICTORY)])
 			_save(true)
 		else:
@@ -923,7 +926,7 @@ func _hint(boss: UnitState) -> String:
 		"boss":
 			if _outcome == Run.Outcome.RUN_WON:
 				return "Run won! All %d fights cleared." % _run.encounter_count()
-			return "Victory! The Archmage heals to %d/%d." % [_run.boss_hp, _run.boss_max_hp(boss_def)]
+			return "Victory! The Evil Archmage heals to %d/%d." % [_run.boss_hp, _run.boss_max_hp(boss_def)]
 		"heroes":
 			return "Defeat in fight %d. The run is over." % _encounter_number
 	if _hero_turns_playing:
@@ -981,15 +984,8 @@ func _spawn_view(unit: UnitState) -> void:
 	_presenter.register(view)
 
 
-## The board cell under a window position, or null if the ray misses the floor or the board.
-func _cell_at_screen(screen: Vector2) -> Variant:
-	var origin: Vector3 = _camera.project_ray_origin(screen)
-	var direction: Vector3 = _camera.project_ray_normal(screen)
-	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(origin, direction)
-	if hit == null:
-		return null
-	var cell: Vector2i = _board_view.world_to_cell(hit as Vector3)
-	return cell if board.in_bounds(cell) else null
+func _occupied(cell: Vector2i) -> bool:
+	return _state.unit_at(cell) != null
 
 
 func _frame_camera() -> void:

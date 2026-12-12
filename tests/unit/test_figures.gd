@@ -74,6 +74,25 @@ func test_the_boss_is_a_size_up_and_stands_toward_the_front_of_its_tile() -> voi
 	assert_almost_eq(body.get_child(0).position.z, boss.stand.z, 0.001, "its shadow comes along")
 
 
+func test_the_boss_hat_is_trimmed_smaller_around_a_crown_left_as_is() -> void:
+	var lich: Node = Figure.LICH.instantiate()
+	var plain: MeshInstance3D = _part(lich, "Skeleton_Mage_Hat")
+	var figure: Figure = add_child_autofree(Figure.build(&"archmage", Color.PURPLE))
+	var worn: MeshInstance3D = _part(figure, "Skeleton_Mage_Hat")
+	assert_lt(worn.get_aabb().size.x, plain.get_aabb().size.x * 0.95, "a narrower brim")
+	assert_lt(worn.get_aabb().end.y, plain.get_aabb().end.y * 0.9, "a lower tip")
+	var before: PackedVector3Array = (plain.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var after: PackedVector3Array = (worn.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var crown: int = 0
+	for i: int in before.size():
+		var point: Vector3 = before[i]
+		if Vector2(point.x, point.z).length() <= Figure.HAT_CROWN and point.y <= Figure.HAT_BAND:
+			crown += 1
+			assert_eq(after[i], point, "the crown around the skull is untouched, so the skull stays inside")
+	assert_gt(crown, 20)
+	lich.free()
+
+
 func test_a_body_turns_the_short_way_and_keeps_facing_there() -> void:
 	var body: UnitBody = add_child_autofree(UnitBody.new())
 	body.setup(Color.BLUE, &"knight")
@@ -210,6 +229,10 @@ func test_merged_pieces_keep_their_surfaces_materials_and_places() -> void:
 	assert_eq(mesh.get_surface_count(), 2)
 	assert_eq(mesh.surface_get_material(1), blue)
 	assert_almost_eq(mesh.get_aabb().end.y, 3.0, 0.001, "the second piece is stretched and lifted")
+
+
+func _part(model: Node, part: String) -> MeshInstance3D:
+	return model.find_children(part, "MeshInstance3D", true, false)[0] as MeshInstance3D
 
 
 func _hand(figure: Figure, bone: String) -> BoneAttachment3D:

@@ -403,7 +403,7 @@ func _outcome(won: bool) -> void:
 func _bark(kind: StringName) -> void:
 	var line: String = barks.line(kind)
 	if line != "":
-		speech_shown.emit("The Archmage", line, true)
+		speech_shown.emit("The Evil Archmage", line, true)
 		_cue("bark:%s" % kind)
 
 
@@ -473,7 +473,7 @@ func _shut_gate() -> void:
 	await _board_view.set_gate(true, GATE_SECONDS)
 	_shake(0.3)
 	_vibrate(30)
-	SpellFx.dust(_board_view, _board_view.gate_foot())
+	SpellFx.dust(_board_view, _board_view.gate_foot(), _board_view.gate_width())
 
 
 func _blink(view: UnitView, event: BattleEvent) -> void:

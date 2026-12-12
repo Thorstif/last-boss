@@ -18,6 +18,9 @@ const POP_MAX: int = 76
 ## Rounds from the first hint of Resolve to the room at its most tense.
 const TENSION_ROUNDS: float = 6.0
 
+## Test hook: pretend the browser can (true) or cannot (false) vibrate; null asks the platform.
+static var can_vibrate_override: Variant = null
+
 ## Screen shake and hit-stop. Off for players who find motion uncomfortable.
 var shake: bool = true
 ## Short vibrations on hits and kills (Android browsers; iPhones ignore it).
@@ -29,6 +32,17 @@ static func from_settings(book: HintBook) -> Feel:
 	feel.shake = bool(book.setting(SHAKE_KEY, true))
 	feel.vibration = bool(book.setting(VIBRATION_KEY, true))
 	return feel
+
+
+## Whether this device can vibrate for the game at all. In a browser that takes the Vibration
+## API: Android browsers have it; Safari never has, and iOS 26.5 closed the one way around that
+## (a switch toggle's haptic tick), so on an iPhone there is no setting to offer.
+static func can_vibrate() -> bool:
+	if can_vibrate_override != null:
+		return bool(can_vibrate_override)
+	if OS.has_feature("web"):
+		return bool(JavaScriptBridge.eval("typeof navigator.vibrate === 'function'", true))
+	return OS.has_feature("mobile")
 
 
 ## A short vibration, if the player allows them (a no-op on desktops and iPhones).

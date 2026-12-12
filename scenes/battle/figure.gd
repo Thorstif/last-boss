@@ -44,10 +44,17 @@ const ON_FOREARM: Vector3 = Vector3(0.0, 0.0, 0.15)
 ## KayKit's bow, mounted as is, faces the wrong way in the hand: limbs curling back at the archer,
 ## string on the far side. Turned over along its length, the string faces the archer.
 const BOW_TURNED: Vector3 = Vector3(0.0, 0.0, 180.0)
+## The Skeletons' Mage hat (its own mesh units): the crown, which fits the skull, reaches out to
+## `HAT_CROWN` and up to `HAT_BAND`; the brim is what lies further out, below `HAT_BRIM_TOP`; the
+## cone rises above the band. Scaling the whole hat down would push the skull through the band.
+const HAT_CROWN: float = 0.58
+const HAT_BAND: float = 0.3
+const HAT_BRIM_TOP: float = 0.2
+const HAT_TIP: float = 0.85
 ## Per class: the model; gear per hand bone (`[scene, turn in degrees, offset]`); parts to hide;
 ## atlas cells to repaint (TEAM for the team colour); clips that differ from `CLIPS`; size
 ## (times one tile); where it stands on its tile (+z is toward the camera); how tall it stands
-## (for the health bar).
+## (for the health bar); a hat to trim (`[part, brim, cone]`, see `trim_hat`).
 const LOOKS: Dictionary[StringName, Dictionary] = {
 	&"knight": {"model": KNIGHT, "paint": {Vector2i(0, 1): TEAM}, "gear": {
 			"handslot.r": [SWORD, Vector3.ZERO, Vector3.ZERO], "handslot.l": [SHIELD, Vector3.ZERO, ON_FOREARM]},
@@ -62,9 +69,11 @@ const LOOKS: Dictionary[StringName, Dictionary] = {
 	&"cleric": {"model": MAGE, "gear": {"handslot.r": [STAFF, UPRIGHT, Vector3.ZERO]}, "hide": ["Mage_Hat"],
 		"paint": {Vector2i(0, 1): Color(0.95, 0.92, 0.84), Vector2i(2, 1): TEAM,
 			Vector2i(7, 1): Color(0.55, 0.42, 0.28), Vector2i(6, 2): Color(1.0, 0.86, 0.42)}},
-	# The Skeletons' Mage, a size up: hat and robe in the team's colour.
+	# The Skeletons' Mage, a size up: hat and robe in the team's colour, the hat's brim and cone
+	# trimmed so the hat sits a little smaller on the bigger figure.
 	&"archmage": {"model": LICH, "gear": {"handslot.r": [LICH_STAFF, UPRIGHT, Vector3.ZERO]},
-		"paint": {Vector2i(2, 2): TEAM}, "size": 1.3, "stand": Vector3(0.0, 0.0, 0.16), "top": 1.5},
+		"paint": {Vector2i(2, 2): TEAM}, "size": 1.3, "stand": Vector3(0.0, 0.0, 0.16), "top": 1.5,
+		"hat": ["Skeleton_Mage_Hat", 0.6, 0.75]},
 }
 ## Unknown kinds: the Mage with its robe in the team colour.
 const FALLBACK: Dictionary = {"model": MAGE, "paint": {Vector2i(0, 1): TEAM}}
@@ -72,6 +81,8 @@ const FLASH_ENERGY: float = 1.6
 
 ## Repainted atlases, shared by every figure of the same class and colour.
 static var _atlases: Dictionary[String, Texture2D] = {}
+## Trimmed hats, shared by every figure of the same class.
+static var _hats: Dictionary[StringName, Mesh] = {}
 
 ## How tall the figure stands, for placing the health bar above it (heroes 1, the boss more).
 var top: float = 1.0
@@ -113,9 +124,39 @@ static func build(kind: StringName, color: Color) -> Figure:
 	for part: String in look.get("hide", []):
 		for node: Node in figure._model.find_children(part, "MeshInstance3D", true, false):
 			(node as MeshInstance3D).visible = false
+	if look.has("hat"):
+		var trim: Array = look["hat"]
+		for node: Node in figure._model.find_children(trim[0], "MeshInstance3D", true, false):
+			var hat := node as MeshInstance3D
+			if not _hats.has(kind):
+				_hats[kind] = trim_hat(hat.mesh as ArrayMesh, trim[1], trim[2])
+			hat.mesh = _hats[kind]
 	figure._dress("%s|%s" % [kind, color.to_html()], look["paint"], color)
 	figure._animate()
 	return figure
+
+
+## A copy of the Skeletons' Mage hat, smaller without touching the crown that fits the skull: the
+## brim pulled in to `brim` of its width past the crown, the cone above the band `cone` as tall
+## (and its tip as far off-centre). Normals are kept: the shapes only shift a little.
+static func trim_hat(source: ArrayMesh, brim: float, cone: float) -> ArrayMesh:
+	var trimmed := ArrayMesh.new()
+	for surface: int in source.get_surface_count():
+		var arrays: Array = source.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i: int in vertices.size():
+			var point: Vector3 = vertices[i]
+			var across := Vector2(point.x, point.z)
+			if point.y < HAT_BRIM_TOP and across.length() > HAT_CROWN:
+				across = across.normalized() * (HAT_CROWN + (across.length() - HAT_CROWN) * brim)
+			elif point.y > HAT_BAND:
+				across *= lerpf(1.0, cone, clampf((point.y - HAT_BAND) / (HAT_TIP - HAT_BAND), 0.0, 1.0))
+				point.y = HAT_BAND + (point.y - HAT_BAND) * cone
+			vertices[i] = Vector3(across.x, point.y, across.y)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		trimmed.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays)
+		trimmed.surface_set_material(surface, source.surface_get_material(surface))
+	return trimmed
 
 
 ## Recolours the figure: toward `tint` by `amount` (Chilled), then toward white by `flash`

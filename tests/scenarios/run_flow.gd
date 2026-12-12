@@ -23,6 +23,7 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect(not title.get("continue"), "with nothing to continue")
 	ctx.expect_eq(title.get("start_text"), "Tap to start", "and one big button")
 	ctx.expect(title.get("shake") and title.get("vibration"), "screen shake and vibration start on")
+	ctx.expect(not title.get("vibration_toggle"), "a desktop cannot vibrate, so it offers no such setting")
 	await ctx.step("title")
 
 	await _tap_named(ctx, main, "ShakeToggle")
@@ -49,6 +50,7 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(ctx.state().get("gate_down"), false, "the portcullis stays up while they come in")
 	await ctx.step("fight 1, heroes filing in")
 	await ctx.wait_until(func() -> bool: return ctx.state().get("gate_down"), "the portcullis to slam shut", 3.0)
+	await ctx.wait_seconds(0.2)  # it jolts, then the dust goes up along its whole width
 	await ctx.step("the portcullis has slammed shut behind them")
 
 	# Win: heroes on 3 health beside the boss, then Frost Nova.

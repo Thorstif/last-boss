@@ -51,7 +51,7 @@ func test_the_encounter_setup_orders_the_party_and_boss() -> void:
 	var names: Array[String] = []
 	for id: int in state.turn_order:
 		names.append(state.unit(id).def.display_name)
-	assert_eq(names, ["Ranger", "Archmage", "Knight", "Cleric"] as Array[String])
+	assert_eq(names, ["Ranger", "Evil Archmage", "Knight", "Cleric"] as Array[String])
 	for unit: UnitState in state.units:
 		assert_eq(board.tile_at(unit.pos), BoardDef.Tile.FLOOR, "%s stands on floor" % unit.def.display_name)
 	assert_eq(state.units.size(), 4)

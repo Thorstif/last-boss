@@ -169,9 +169,13 @@ static func column(parent: Node3D, at: Vector3, color: Color, seconds: float, ri
 	fall.tween_callback(beam.queue_free)
 
 
-## Little dust puff where something lands or slams.
-static func dust(parent: Node3D, at: Vector3) -> void:
-	var puff := particles(DUST, 14, 0.45, 0.18)
+## Little dust puff where something lands or slams; given a `width`, a cloud along a line that
+## wide (x), as under the portcullis.
+static func dust(parent: Node3D, at: Vector3, width: float = 0.0) -> void:
+	var puff := particles(DUST, 14 + int(16.0 * width), 0.45 + 0.1 * minf(width, 2.0), 0.18 + 0.03 * minf(width, 2.0))
+	if width > 0.0:  # along a line `width` wide (x), as under a falling gate
+		puff.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		puff.emission_box_extents = Vector3(width * 0.5, 0.02, 0.1)
 	puff.direction = Vector3.UP
 	puff.spread = 80.0
 	puff.initial_velocity_min = 0.6

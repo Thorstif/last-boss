@@ -18,15 +18,60 @@ func test_a_ranger_threatens_further_than_it_walks() -> void:
 		"..........R",
 	])
 	var tiles: Array[Vector2i] = Threat.tiles(state, 1)
-	assert_true(tiles.has(Vector2i(0, 0)), "8 tiles of walking plus a 6-range shot reach the corner")
+	assert_true(tiles.has(Vector2i(0, 0)), "6 tiles of walking (2 AP) plus a 6-range shot reach the corner")
 
 
-func test_a_rooted_knight_only_threatens_around_itself() -> void:
+func test_walking_only_uses_the_ap_the_attack_leaves() -> void:
+	# The knight: 4 AP, 2 tiles per AP. Strike costs 2, so it walks 4 tiles and strikes 1 further.
+	var state := TestBattles.from_text([
+		"B.................",
+		"..................",
+		"..........K.......",
+	])
+	var tiles: Array[Vector2i] = Threat.tiles(state, 1)
+	assert_true(tiles.has(Vector2i(5, 2)), "4 tiles of walking, then a strike reaches 5 away")
+	assert_false(tiles.has(Vector2i(4, 2)), "not 6: walking 8 tiles would leave no AP to strike")
+	assert_false(tiles.has(Vector2i(0, 0)), "nowhere near the boss's corner")
+
+
+func test_a_line_attack_reaches_along_its_lanes_not_a_square() -> void:
+	var state := TestBattles.from_text([
+		"B.................",
+		"..................",
+		"..................",
+		"..................",
+		"..........K.......",
+	])
+	var knight: UnitState = state.unit(1)
+	var dash: AbilityDef = knight.ability(&"charge").duplicate()
+	dash.is_windup = false  # Charge, if it struck at once
+	knight.def = knight.def.duplicate()
+	knight.def.abilities = [dash] as Array[AbilityDef]
+	knight.statuses[Status.ROOTED] = 1
+	var tiles: Array[Vector2i] = Threat.tiles(state, 1)
+	assert_true(tiles.has(Vector2i(5, 4)), "5 along its row")
+	assert_true(tiles.has(Vector2i(6, 0)), "and along a diagonal")
+	assert_false(tiles.has(Vector2i(7, 0)), "but not off its lanes")
+
+
+func test_an_ability_still_recharging_next_turn_is_not_a_threat() -> void:
+	var state := TestBattles.from_text(["B...........", "............", "..........K."])
+	state.unit(1).statuses[Status.ROOTED] = 1
+	var ready: Array[Vector2i] = Threat.tiles(state, 1)
+	state.unit(1).cooldowns[&"strike"] = 1  # ready again when its turn starts
+	assert_eq(Threat.tiles(state, 1).size(), ready.size())
+	state.unit(1).cooldowns[&"strike"] = 2
+	assert_eq(Threat.tiles(state, 1).size(), 0, "two turns away: left out")
+
+
+func test_a_rooted_knight_only_threatens_the_tiles_around_it() -> void:
+	# Charge is a wind-up (it lands the turn after) and Taunt does no harm, so only Strike counts.
 	var state := TestBattles.from_text(["B...........", "............", "..........K."])
 	state.unit(1).statuses[Status.ROOTED] = 1
 	var tiles: Array[Vector2i] = Threat.tiles(state, 1)
+	assert_eq(tiles.size(), 5, "the 5 neighbours on the board (it stands on the bottom row)")
 	assert_true(tiles.has(Vector2i(9, 1)))
-	assert_false(tiles.has(Vector2i(0, 0)), "it cannot walk, and Charge only reaches 5")
+	assert_false(tiles.has(Vector2i(10, 0)), "not two rows up, where a Taunt would reach")
 
 
 func test_threat_does_not_change_the_state() -> void:

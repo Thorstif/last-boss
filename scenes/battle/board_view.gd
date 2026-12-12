@@ -107,9 +107,13 @@ func gate_down() -> bool:
 	return _dressing != null and _dressing.gate_down()
 
 
-## Where the portcullis meets the floor.
+## Where the portcullis meets the floor, and how wide it is.
 func gate_foot() -> Vector3:
 	return _dressing.gate_foot() if _dressing != null else centre()
+
+
+func gate_width() -> float:
+	return _dressing.gate_width() if _dressing != null else 0.0
 
 
 ## Centre of a cell on the floor, in world space.

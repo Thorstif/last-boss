@@ -36,6 +36,7 @@ var _time: float = 0.0
 ## The portcullis, hanging from its top edge: scaled to nothing while it is up (inside the
 ## wall over the arch), to full length when down.
 var _gate: Node3D
+var _gate_width: float = 0.0
 var _drop: Tween
 
 
@@ -47,6 +48,7 @@ func dress(board: BoardDef, world_of: Callable) -> void:
 	_pools.clear()
 	_halos.clear()
 	_gate = null
+	_gate_width = 0.0
 	for spot: Array in torch_spots(board):
 		_add_torch(world_of, spot[0], spot[1])
 	if not board.doors.is_empty():
@@ -84,6 +86,11 @@ func gate_down() -> bool:
 ## Where the portcullis meets the floor (the middle of its bottom edge).
 func gate_foot() -> Vector3:
 	return Vector3(_gate.position.x, 0.0, _gate.position.z) if _gate != null else Vector3.ZERO
+
+
+## How wide the portcullis is (along x).
+func gate_width() -> float:
+	return _gate_width
 
 
 ## Where the torches go: `[wall cell, inward step]` pairs. Two on the far wall either side of
@@ -193,6 +200,7 @@ func _add_gate(middle: Vector3, width: float, length: float) -> void:
 	var cross := _box(Vector3(width + BAR_WIDTH, BAR_WIDTH * 1.2, BAR_WIDTH * 1.4))
 	for along: float in [0.12, 0.45, 0.78]:
 		pieces.append([cross, Transform3D(Basis.IDENTITY, Vector3(0.0, -length * along, 0.0)), iron])
+	_gate_width = width
 	_gate = MeshInstance3D.new()
 	_gate.name = "Portcullis"
 	(_gate as MeshInstance3D).mesh = BoardView.merge(pieces)

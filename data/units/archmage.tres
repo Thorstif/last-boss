@@ -11,7 +11,7 @@
 [resource]
 script = ExtResource("1_unit")
 id = &"archmage"
-display_name = "Archmage"
+display_name = "Evil Archmage"
 max_hp = 60
 ap_per_turn = 6
 ap_bank_max = 2

@@ -8,10 +8,10 @@ extends RefCounted
 ## One line of the Guild's flavour per fight, in order.
 ## TODO(review): wording and tone are mine (the design's "wry villainy"); see DECISIONS_TO_REVIEW.md.
 const NOTICE_LINES: Array[String] = [
-	"Posted on the tavern door: slay the Archmage, claim the hoard. Two applicants.",
+	"Posted on the tavern door: slay the Evil Archmage, claim the hoard. Two applicants.",
 	"The Guild notes that the last party is no longer accepting contracts.",
 	"Hazard pay has been doubled. So, oddly, have the applicants.",
-	"Reminder to members: the Archmage is not a myth. Please stop asking.",
+	"Reminder to members: the Evil Archmage is not a myth. Please stop asking.",
 	"The Guild's insurers have asked to be removed from this mailing list.",
 	"Veterans only. Previous applicants may not reapply, for obvious reasons.",
 ]

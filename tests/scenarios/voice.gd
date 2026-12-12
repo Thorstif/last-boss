@@ -49,7 +49,7 @@ func run(ctx: ScenarioContext) -> void:
 	await _tap_button(ctx, "Ability_frost_nova")
 	await ctx.wait_until(func() -> bool: return _has_cue(ctx, "bark:multi_kill"), "the Archmage's remark")
 	await ctx.wait_seconds(0.3)
-	ctx.expect((ctx.state().get("subtitle") as String).begins_with("The Archmage:"), "the Archmage remarks")
+	ctx.expect((ctx.state().get("subtitle") as String).begins_with("The Evil Archmage:"), "the Archmage remarks")
 	await ctx.step("double kill remark")
 	await ctx.wait_until(func() -> bool: return ctx.state().get("picking", false), "the upgrade pick")
 	await ctx.wait_seconds(0.6)

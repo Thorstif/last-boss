@@ -91,8 +91,22 @@ as you go.
 
 - [ ] **End turn asks every time more than 2 AP would be lost**, not just the first time in a
   run. If that nags, make it once per fight. `Battle.WASTE_WARNING`.
-- [ ] **The threat overlay** (tap a hero) counts every harmful ability's range from every tile
-  the hero could walk to, including wind-ups, which actually land a turn later. `Threat.tiles`.
+- [ ] **The threat overlay** (tap a hero, "where it can hit next turn"). You saw the Knight's
+  cover nearly the whole board: it counted Charge (a wind-up, which lands the turn *after*) and
+  Taunt (no damage) from every tile it could walk to. Now only abilities that damage or push at
+  once count, walking only as far as the AP left after paying for them, skipping abilities still
+  recharging, lines along their lanes, area spells with their blast. The Knight shows walk 4 +
+  Strike; wind-ups keep their own striped warning when declared. The Ranger still covers nearly
+  everything, because it really can shoot that far. `Threat.tiles`.
+- [ ] **Aim assist** while a spell is armed: a tap within 0.9 of a tile (on screen) of a valid
+  target goes to the nearest one, measured to the whole figure for units, so a tap on a hero's
+  head counts. A tap further off still picks its own tile. `TapAim.REACH`.
+- [ ] **Vibration on iPhones is impossible from a web page**: Safari has no Vibration API and
+  iOS 26.5 closed the switch-toggle haptic workaround. The title now hides the Vibration toggle
+  where the browser cannot vibrate (iPhones, desktops) instead of offering a setting that does
+  nothing. `Feel.can_vibrate`. A native iOS build could vibrate; that is outside MVP.
+- [ ] **"Evil Archmage"**: the boss's name in the turn list, speech, victory text, tavern
+  notices and the title. Code ids and the design document still say archmage.
 - [ ] **Hint wording.** The Taunt hint says "single-target spells must aim at the Knight"
   instead of the doc's "Bolt must target the Knight", because the rule covers every
   single-target spell. `scenes/battle/hint_book.gd`.
@@ -203,6 +217,9 @@ as you go.
   - They are only drawn: they don't block movement or sight.
   - Judge them in `tests/scenarios/trophies.gd`'s screenshots (fight 3 with a pile, a hero's
     threat shown, and a Fireball aimed). To remove them, revert this commit.
+- [ ] **The boss's hat is trimmed** (brim pulled in to 60% past the crown, cone 75% as tall)
+  rather than scaled: scaling it down at all pushed the skull through the hatband.
+  `Figure.trim_hat`, the archmage's `"hat"` look.
 - [ ] **KayKit models (free tiers, CC0; my picks of pieces, tints and poses).** The packs you
   linked (Adventurers 2.0, Dungeon Pack 1.1, Skeletons 1.1, Character Animations 1.1, all FREE)
   are kept whole in `Documents\KayKit`. Only the pieces in use are copied to `art/kaykit/`
