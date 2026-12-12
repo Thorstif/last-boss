@@ -4,8 +4,10 @@ extends Node3D
 ## (art/kaykit, CC0) that flicker and pool warm light on the floor, and a stone arch over the hero
 ## doors. Nothing here stands on a walkable tile or hides one. The torch light is faked (an
 ## additive glow on the floor and around the flame) because real lights cost too much on a phone
-## browser.
-## TODO(review): torches and the arch are my call (DECISIONS_TO_REVIEW.md, "KayKit models").
+## browser. An iron portcullis hangs in the arch: up while the heroes file in, then it slams shut
+## behind them (`set_gate`). It stands beyond the door tiles, so it never hides one.
+## TODO(review): torches, the arch and the portcullis are my call (DECISIONS_TO_REVIEW.md,
+## "KayKit models").
 
 const TORCH: PackedScene = preload("res://art/kaykit/dungeon/torch_mounted.gltf")
 ## KayKit's mounted torch is about 1 unit tall; this makes it about a third of a wall.
@@ -19,6 +21,11 @@ const POOL_SIZE: float = 2.6
 const HALO_SIZE: float = 0.7
 const ARCH_COLOR: Color = Color(0.26, 0.26, 0.32)
 const KEYSTONE: Color = Color(0.42, 0.42, 0.5)
+const IRON: Color = Color(0.38, 0.38, 0.45)
+## The portcullis: bars this far apart and this thick, hanging from just under the lintel.
+const BAR_SPACING: float = 0.24
+const BAR_WIDTH: float = 0.06
+const SPIKE_LENGTH: float = 0.12
 
 ## Per torch: the halo round its flame, the floor glow and the halo materials, and a phase so
 ## they flicker apart.
@@ -26,6 +33,10 @@ var _flames: Array[MeshInstance3D] = []
 var _pools: Array[StandardMaterial3D] = []
 var _halos: Array[StandardMaterial3D] = []
 var _time: float = 0.0
+## The portcullis, hanging from its top edge: scaled to nothing while it is up (inside the
+## wall over the arch), to full length when down.
+var _gate: Node3D
+var _drop: Tween
 
 
 ## Places the dressing for `board`. `world_of` is BoardView.cell_to_world.
@@ -35,6 +46,7 @@ func dress(board: BoardDef, world_of: Callable) -> void:
 	_flames.clear()
 	_pools.clear()
 	_halos.clear()
+	_gate = null
 	for spot: Array in torch_spots(board):
 		_add_torch(world_of, spot[0], spot[1])
 	if not board.doors.is_empty():
@@ -43,6 +55,35 @@ func dress(board: BoardDef, world_of: Callable) -> void:
 
 func torch_count() -> int:
 	return _flames.size()
+
+
+## Raises (`down` false) or drops the portcullis, over `seconds` (at once for 0). A drop
+## falls faster and faster and lands with a jolt; returns once it has landed.
+func set_gate(down: bool, seconds: float = 0.0) -> void:
+	if _gate == null:
+		return
+	if _drop != null:
+		_drop.kill()
+	if not down or seconds <= 0.0:
+		_gate.scale.y = 1.0 if down else 0.0
+		_gate.visible = down
+		return
+	_gate.visible = true
+	_drop = create_tween()
+	_drop.tween_property(_gate, "scale:y", 1.0, seconds).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_drop.tween_property(_gate, "scale:y", 0.94, 0.05).set_ease(Tween.EASE_OUT)
+	_drop.tween_property(_gate, "scale:y", 1.0, 0.08).set_ease(Tween.EASE_IN)
+	await _drop.finished
+
+
+## Whether the portcullis is down (shut), for tests and traces.
+func gate_down() -> bool:
+	return _gate != null and _gate.visible and _gate.scale.y > 0.99
+
+
+## Where the portcullis meets the floor (the middle of its bottom edge).
+func gate_foot() -> Vector3:
+	return Vector3(_gate.position.x, 0.0, _gate.position.z) if _gate != null else Vector3.ZERO
 
 
 ## Where the torches go: `[wall cell, inward step]` pairs. Two on the far wall either side of
@@ -126,6 +167,38 @@ func _add_arch(board: BoardDef, world_of: Callable) -> void:
 	lintel.name = "Arch"
 	add_child(lintel)
 	add_child(_mesh(_box(Vector3(0.34, 0.36, 0.34)), KEYSTONE, middle + Vector3(0.0, height + 0.02, 0.04)))
+	_add_gate(middle, span - 0.5, height - 0.18)
+
+
+## Iron bars with spiked feet and three cross bars, `width` wide, hanging `length` from its top
+## edge at `middle` (in the lintel's plane), shut to begin with.
+func _add_gate(middle: Vector3, width: float, length: float) -> void:
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = IRON
+	iron.metallic = 0.4
+	iron.roughness = 0.6
+	var pieces: Array = []
+	var bars: int = int(width / BAR_SPACING) + 1
+	var bar := _box(Vector3(BAR_WIDTH, length - SPIKE_LENGTH, BAR_WIDTH))
+	var spike := CylinderMesh.new()
+	spike.top_radius = BAR_WIDTH * 0.7
+	spike.bottom_radius = 0.0
+	spike.height = SPIKE_LENGTH
+	spike.radial_segments = 4
+	spike.rings = 1
+	for index: int in bars:
+		var x: float = -width * 0.5 + index * width / (bars - 1)
+		pieces.append([bar, Transform3D(Basis.IDENTITY, Vector3(x, -(length - SPIKE_LENGTH) * 0.5, 0.0)), iron])
+		pieces.append([spike, Transform3D(Basis.IDENTITY, Vector3(x, -length + SPIKE_LENGTH * 0.5, 0.0)), iron])
+	var cross := _box(Vector3(width + BAR_WIDTH, BAR_WIDTH * 1.2, BAR_WIDTH * 1.4))
+	for along: float in [0.12, 0.45, 0.78]:
+		pieces.append([cross, Transform3D(Basis.IDENTITY, Vector3(0.0, -length * along, 0.0)), iron])
+	_gate = MeshInstance3D.new()
+	_gate.name = "Portcullis"
+	(_gate as MeshInstance3D).mesh = BoardView.merge(pieces)
+	(_gate as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_gate)
+	_gate.position = middle + Vector3(0.0, length, 0.0)
 
 
 func _glow_material(color: Color) -> StandardMaterial3D:

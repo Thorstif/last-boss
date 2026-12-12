@@ -41,6 +41,14 @@ func test_staffs_stand_head_up_in_an_idle_hand() -> void:
 		assert_gt(up.y, 0.9, "%s's staff points up, its head on top" % kind)
 
 
+func test_the_bows_string_faces_the_archer_at_full_draw() -> void:
+	var ranger: Figure = add_child_autofree(Figure.build(&"ranger", Color.GREEN))
+	ranger.act(&"cast")  # looses from full draw
+	var grip: Vector3 = _held_point(ranger, "handslot.l", Vector3.ZERO, 0.0)
+	var string: Vector3 = _held_point(ranger, "handslot.l", Vector3(-0.8, 0.0, 0.0), 0.0)
+	assert_lt(string.z, grip.z - 0.15, "the string is between the archer and the grip, not beyond it")
+
+
 func test_the_shield_rests_outside_the_forearm_not_around_the_fist() -> void:
 	var knight: Figure = autofree(Figure.build(&"knight", Color.BLUE))
 	var hand: BoneAttachment3D = _hand(knight, "handslot.l")
@@ -209,6 +217,17 @@ func _hand(figure: Figure, bone: String) -> BoneAttachment3D:
 		if (node as BoneAttachment3D).bone_name == bone:
 			return node
 	return null
+
+
+## Where a point on a held item (its own units) sits in the figure's space, `seconds` into the
+## clip playing now.
+func _held_point(figure: Figure, bone: String, point: Vector3, seconds: float) -> Vector3:
+	var player: AnimationPlayer = figure.find_children("*", "AnimationPlayer", true, false)[0]
+	player.seek(seconds, true)
+	var skeleton: Skeleton3D = figure.find_children("*", "Skeleton3D", true, false)[0]
+	var pose: Transform3D = skeleton.get_bone_global_pose(skeleton.find_bone(bone))
+	var held: Node3D = _hand(figure, bone).get_child(0)
+	return figure.global_transform.affine_inverse() * skeleton.global_transform * pose * held.transform * point
 
 
 ## Where a held item's local `axis` points, in the figure's space, part way through its idle.

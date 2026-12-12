@@ -217,8 +217,10 @@ as you go.
       tile"; I read it as down the screen).
     - Gear: KayKit's own hold points a staff forward, so from an idle hand it hung head-down. Both
       staffs now stand upright, head on top. The shield sits 0.15 out from the fist so the forearm
-      no longer pokes through it. The bow keeps KayKit's hold, which matches its bow clips: the
-      string faces up toward the body at rest.
+      no longer pokes through it. KayKit's bow, mounted as shipped, sat backwards in the hand
+      (limbs curling at the archer, string on the far side); it is turned over along its length,
+      so the string runs between the archer and the bow at full draw and faces up toward the
+      body at rest.
     - Facing: a unit turns to face each step it walks and whatever it casts at, and keeps facing
       there. The boss starts each fight facing the doors (its back to the camera) until it acts.
   - Team colours: KayKit paints every model from one gradient atlas, so each class repaints one
@@ -251,6 +253,12 @@ as you go.
     - Sizes and layout are unchanged.
   - Torches (`lair_dressing.gd`) are KayKit's mounted torch, keeping the faked glow and floor
     light. The arch over the doors is still a plain lintel, recoloured to match.
+  - Portcullis (your request): iron bars with spiked feet in the arch, built in code (KayKit's
+    gated wall has its bars baked into the wall). It is up while the party waits and walks in,
+    and drops in 0.22 s once the last hero is inside (at once if you act first), with a small
+    shake, a buzz and dust. It stays down for the rest of the fight, and is down from the start
+    when a fight resumes without the Guild notice. It stands beyond the door tiles, so it hides
+    none.
   - Model textures import lossless at 512 px, never VRAM-compressed, so they work on phone
     browsers that lack desktop texture formats.
 

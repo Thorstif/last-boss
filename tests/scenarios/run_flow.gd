@@ -40,12 +40,16 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect((fight.get("notice") as String).begins_with("Fight 1 of 6"), "the Guild notice names the fight")
 	await _settled(ctx)
 	ctx.expect_eq(ctx.state().get("waiting_to_enter"), 2, "the party waits outside the door")
+	ctx.expect_eq(ctx.state().get("gate_down"), false, "under a raised portcullis")
 	await ctx.step("guild notice")
 	await _tap_battle_button(ctx, "NoticeButton")
 	ctx.expect_eq(ctx.state().get("notice"), "", "Begin closes the notice")
 	await ctx.wait_seconds(0.35)
 	ctx.expect_eq(ctx.state().get("waiting_to_enter"), 0, "and walks in once the notice is closed")
+	ctx.expect_eq(ctx.state().get("gate_down"), false, "the portcullis stays up while they come in")
 	await ctx.step("fight 1, heroes filing in")
+	await ctx.wait_until(func() -> bool: return ctx.state().get("gate_down"), "the portcullis to slam shut", 3.0)
+	await ctx.step("the portcullis has slammed shut behind them")
 
 	# Win: heroes on 3 health beside the boss, then Frost Nova.
 	var slot: int = 0
@@ -86,8 +90,9 @@ func run(ctx: ScenarioContext) -> void:
 	await _tap_battle_button(ctx, "NoticeButton")
 	ctx.expect_eq(picked.get("upgrades"), [offer[0]], "the pick is taken")
 	ctx.expect_eq(picked.get("input_state"), "IDLE", "and fight 2 is playable")
-	if offer[0] == "vitality":
-		ctx.expect_eq(picked.get("boss_carry"), 64, "and Vitality is in the fight it was picked for")
+	if offer[0] == "vitality":  # +15 health on top of what the boss carried out of fight 1
+		ctx.expect_eq(picked.get("boss_carry"), int(picking.get("boss_carry")) + 15,
+			"and Vitality is in the fight it was picked for")
 
 	await _reload(ctx)
 	await _tap_named(ctx, ctx.current(), "ContinueButton")

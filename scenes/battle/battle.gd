@@ -301,6 +301,7 @@ func debug_state() -> Dictionary:
 		"refused": _refused,
 		"tethers": _presenter.tethers(),
 		"waiting_to_enter": _presenter.waiting_to_enter(),
+		"gate_down": _board_view.gate_down(),
 		"grade": _grade.state(),
 		"effects": _effects_shown(),
 		"subtitle": _hud.subtitle.text(),

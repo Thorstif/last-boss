@@ -41,6 +41,9 @@ const LICH_STAFF: PackedScene = preload("res://art/kaykit/weapons/Skeleton_Staff
 const UPRIGHT: Vector3 = Vector3(-73.0, 164.0, -67.0)
 ## The shield sits on the outside of the forearm instead of around the fist.
 const ON_FOREARM: Vector3 = Vector3(0.0, 0.0, 0.15)
+## KayKit's bow, mounted as is, faces the wrong way in the hand: limbs curling back at the archer,
+## string on the far side. Turned over along its length, the string faces the archer.
+const BOW_TURNED: Vector3 = Vector3(0.0, 0.0, 180.0)
 ## Per class: the model; gear per hand bone (`[scene, turn in degrees, offset]`); parts to hide;
 ## atlas cells to repaint (TEAM for the team colour); clips that differ from `CLIPS`; size
 ## (times one tile); where it stands on its tile (+z is toward the camera); how tall it stands
@@ -49,10 +52,10 @@ const LOOKS: Dictionary[StringName, Dictionary] = {
 	&"knight": {"model": KNIGHT, "paint": {Vector2i(0, 1): TEAM}, "gear": {
 			"handslot.r": [SWORD, Vector3.ZERO, Vector3.ZERO], "handslot.l": [SHIELD, Vector3.ZERO, ON_FOREARM]},
 		"clips": {&"cast": [&"Melee_1H_Attack_Chop", 0.35], &"hit": [&"Melee_Block_Hit", 0.0]}},
-	# KayKit's bow clips hold the bow its own way: relaxed at the side with the string up toward
-	# the body, upright when shooting.
+	# KayKit's bow clips: the bow rests low with its string up toward the body, and stands upright
+	# at full draw, string between the archer and the bow.
 	&"ranger": {"model": RANGER, "paint": {Vector2i(0, 1): TEAM},
-		"gear": {"handslot.l": [BOW, Vector3.ZERO, Vector3.ZERO]},
+		"gear": {"handslot.l": [BOW, BOW_TURNED, Vector3.ZERO]},
 		"clips": {&"idle": [&"Ranged_Bow_Idle", 0.0], &"cast": [&"Ranged_Bow_Release", 0.0]}},
 	# The Adventurers' Mage, hatless, in a cream robe under a cape of the team's colour, its staff's
 	# green crystals turned holy gold.

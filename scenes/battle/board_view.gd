@@ -97,6 +97,21 @@ func torch_count() -> int:
 	return _dressing.torch_count() if _dressing != null else 0
 
 
+## Raises or drops the portcullis over the doors (LairDressing.set_gate); returns once done.
+func set_gate(down: bool, seconds: float = 0.0) -> void:
+	if _dressing != null:
+		await _dressing.set_gate(down, seconds)
+
+
+func gate_down() -> bool:
+	return _dressing != null and _dressing.gate_down()
+
+
+## Where the portcullis meets the floor.
+func gate_foot() -> Vector3:
+	return _dressing.gate_foot() if _dressing != null else centre()
+
+
 ## Centre of a cell on the floor, in world space.
 func cell_to_world(cell: Vector2i) -> Vector3:
 	return _grid.to_global(_grid.map_to_local(Vector3i(cell.x, 0, _row(cell.y))))

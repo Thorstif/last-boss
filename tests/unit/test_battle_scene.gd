@@ -2,6 +2,7 @@ extends GutTest
 ## The battle scene's board view: cell <-> world conversion and the screen mapping.
 
 const BATTLE := preload("res://scenes/battle/battle.tscn")
+const ROOM: BoardDef = preload("res://data/boards/boss_room.tres")
 
 var _battle: Battle
 
@@ -95,6 +96,32 @@ func test_the_boss_awaits_the_heroes_facing_the_doors_and_turns_to_cast() -> voi
 	await presenter.play([cast])
 	var aim: Vector3 = board.cell_to_world(Vector2i(7, 2)) - throne
 	assert_almost_eq(boss.body.facing(), wrapf(atan2(aim.x, aim.z), -PI, PI), 0.01, "toward what it cast at")
+
+
+func test_the_portcullis_rises_for_the_heroes_and_slams_shut_behind_them() -> void:
+	var board: BoardView = _battle.get_node("%BoardView")
+	assert_true(board.gate_down(), "shut when nobody is coming in")
+	var presenter: EventPresenter = _battle.get("_presenter")
+	var state: BattleState = _battle.get("_state")
+	presenter.stage_entrance(state.living(Team.HERO), ROOM)
+	assert_false(board.gate_down(), "up while the party waits outside")
+	presenter.enter()
+	await wait_seconds(0.3)
+	assert_false(board.gate_down(), "still up while they walk in")
+	await wait_until(func() -> bool: return board.gate_down(), 3.0)
+	assert_true(board.gate_down(), "down once the last one is in")
+	assert_true(presenter.cues.has("portcullis"))
+
+
+func test_acting_before_the_heroes_are_in_shuts_the_portcullis_at_once() -> void:
+	var board: BoardView = _battle.get_node("%BoardView")
+	var presenter: EventPresenter = _battle.get("_presenter")
+	var state: BattleState = _battle.get("_state")
+	presenter.stage_entrance(state.living(Team.HERO), ROOM)
+	presenter.enter()
+	await presenter.play([])
+	await wait_seconds(EventPresenter.GATE_SECONDS + 0.25)
+	assert_true(board.gate_down(), "the heroes snap in and the gate drops behind them")
 
 
 func _view_of(unit_id: int) -> UnitView:

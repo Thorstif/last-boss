@@ -29,6 +29,8 @@ const MAX_CUES: int = 40
 ## a tile further back, and set off this far apart.
 const ENTER_STAGGER: float = 0.1
 const ENTER_OUTSIDE: int = 2
+## How long the portcullis takes to fall shut behind the heroes.
+const GATE_SECONDS: float = 0.22
 const OUTCOME_SECONDS: float = 0.6
 const CALLOUT_SECONDS: float = 0.6
 
@@ -64,6 +66,8 @@ var _tethers: Dictionary[int, Tether] = {}
 var _entering: Dictionary[int, Array] = {}
 ## The staged heroes have set off (their walks stay listed so a playback can snap them).
 var _walking: bool = false
+## The portcullis is up, waiting for the heroes to come in.
+var _gate_open: bool = false
 ## Where the latest death happened, for the victory push-in.
 var _last_death: Vector3 = Vector3.ZERO
 ## Indices into the playing events of heroes who fall alone (they get last words).
@@ -99,6 +103,7 @@ func clear() -> void:
 	_tethers.clear()
 	_entering.clear()
 	_walking = false
+	_gate_open = false
 	heroes.clear()
 	barks.new_fight()
 
@@ -125,6 +130,8 @@ func stage_entrance(heroes: Array[UnitState], board: BoardDef) -> void:
 			points.append(_board_view.cell_to_world(tile))
 		_entering[hero.id] = points
 		_views[hero.id].teleport_to(points[0])
+	_gate_open = true
+	_board_view.set_gate(false)
 
 
 ## The staged heroes walk in, one after another. Any playback or sync snaps them into place.
@@ -133,13 +140,17 @@ func enter() -> void:
 		return
 	_walking = true
 	var order: int = 0
+	var longest: float = 0.0
 	for id: int in _entering:
 		var points: Array[Vector3] = []
 		points.assign(_entering[id])
 		_views[id].move_along(points.slice(1), 1.0, order * ENTER_STAGGER)
+		longest = maxf(longest, order * ENTER_STAGGER + (points.size() - 1) * UnitView.STEP_SECONDS)
 		order += 1
 	if not _entering.is_empty():
 		_cue("entrance")
+	# The last one in, the portcullis slams shut behind them.
+	get_tree().create_timer(longest + 0.1).timeout.connect(_shut_gate)
 
 
 ## Heroes still waiting outside the door, for traces.
@@ -447,6 +458,22 @@ func _finish_entrance() -> void:
 		_views[id].teleport_to(points[-1])
 	_entering.clear()
 	_walking = false
+	_shut_gate()
+
+
+## The heroes are in: the portcullis drops behind them with a jolt and a puff of dust.
+func _shut_gate() -> void:
+	if not _gate_open:
+		return
+	_gate_open = false
+	_cue("portcullis")
+	if _skipping:
+		_board_view.set_gate(true)
+		return
+	await _board_view.set_gate(true, GATE_SECONDS)
+	_shake(0.3)
+	_vibrate(30)
+	SpellFx.dust(_board_view, _board_view.gate_foot())
 
 
 func _blink(view: UnitView, event: BattleEvent) -> void:
