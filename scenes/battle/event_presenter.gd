@@ -390,18 +390,18 @@ func _die(view: UnitView, final: bool) -> void:
 		# The Archmage crumbles: shards of its magic scatter as it falls.
 		SpellFx.burst(_board_view, view.chest(), SpellFx.ARCANE, 40, 2.8)
 		SpellFx.ring(_board_view, feet, SpellFx.ARCANE, 0.3, 1.6, 0.5)
+	# Dust where the body hits the floor (it falls off its tile's centre), as it hits.
+	view.body.fell.connect(func(where: Vector3) -> void: SpellFx.dust(_board_view, where), CONNECT_ONE_SHOT)
 	if final:
 		_cue("final_blow")
 		_shake(0.6)
 		_vibrate(80)
 		await view.die(FINAL_DEATH_SECONDS / speed)
-		SpellFx.dust(_board_view, feet)
 		await _pause(FINAL_HOLD_SECONDS)
 		return
 	_cue("death")
 	_vibrate(30)
 	await view.die(DEATH_SECONDS / speed)
-	SpellFx.dust(_board_view, feet)
 
 
 ## The fight is decided. Victory: the view pushes in on the last fall and sparkles ring the boss.

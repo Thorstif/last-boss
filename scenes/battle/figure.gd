@@ -90,6 +90,7 @@ var top: float = 1.0
 var stand: Vector3 = Vector3.ZERO
 
 var _model: Node3D
+var _skeleton: Skeleton3D
 var _player: AnimationPlayer
 var _clips: Dictionary[StringName, Array] = {}
 var _walking: bool = false
@@ -112,6 +113,7 @@ static func build(kind: StringName, color: Color) -> Figure:
 	figure._model.scale = Vector3.ONE * MODEL_SCALE * float(look.get("size", 1.0))
 	figure.add_child(figure._model)
 	var skeleton: Skeleton3D = figure._model.find_children("*", "Skeleton3D", true, false)[0]
+	figure._skeleton = skeleton
 	var gear: Dictionary = look.get("gear", {})
 	for bone: String in gear:
 		var hand := BoneAttachment3D.new()
@@ -157,6 +159,15 @@ static func trim_hat(source: ArrayMesh, brim: float, cone: float) -> ArrayMesh:
 		trimmed.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays)
 		trimmed.surface_set_material(surface, source.surface_get_material(surface))
 	return trimmed
+
+
+## Where the body lies on the floor now (between its hips and head): after the death clip, the
+## spot it fell on, not where it stood.
+func lying_point() -> Vector3:
+	var hips: Vector3 = _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone("hips")).origin
+	var head: Vector3 = _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone("head")).origin
+	var middle: Vector3 = hips.lerp(head, 0.5)
+	return Vector3(middle.x, 0.0, middle.z)
 
 
 ## Recolours the figure: toward `tint` by `amount` (Chilled), then toward white by `flash`

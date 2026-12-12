@@ -10,6 +10,9 @@ extends Node3D
 ## The figure turns (`face`) toward wherever the unit last acted or stepped, and keeps facing
 ## there; turning is the figure's alone, so it never fights a pose either.
 
+## The body has hit the floor while dying, at `where` (on the floor, where it lies).
+signal fell(where: Vector3)
+
 ## Height of the figures (heroes; the boss's hat pokes a little higher).
 const HEIGHT: float = 1.0
 ## How long a turn to face somewhere takes.
@@ -220,6 +223,7 @@ func topple(seconds: float, side: float) -> void:
 	_figure.act(&"die", _figure.length(&"die") / maxf(seconds * 0.55, 0.05))
 	_pose.tween_property(self, "rotation:y", side * deg_to_rad(25.0), seconds * 0.55) \
 		.set_ease(Tween.EASE_OUT)
+	_pose.tween_callback(func() -> void: fell.emit(_figure.lying_point()))
 	_pose.tween_property(self, "position:y", -0.35, seconds * 0.45)
 	_pose.parallel().tween_property(self, "fade", 0.0, seconds * 0.45)
 	await _pose.finished

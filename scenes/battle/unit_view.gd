@@ -15,6 +15,8 @@ const POP_SECONDS: float = 0.8
 ## Floating numbers start above the health text and stack this far apart (board units).
 const POP_HEIGHT: float = 1.8
 const POP_STACK: float = 0.38
+## Draw order of floating numbers and words: over the health bar.
+const POP_PRIORITY: int = 7
 const DODGE_COLOR: Color = Color(1.0, 0.86, 0.4)
 const BURN_COLOR: Color = Color(1.0, 0.62, 0.2)
 ## The health text while a spell is aimed at the unit: what it would lose ("-5").
@@ -171,7 +173,9 @@ func pop_text(text: String, color: Color, size: int = 44, pace: float = 1.0, dro
 	var pop := Label3D.new()
 	pop.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	pop.no_depth_test = true
-	pop.render_priority = 3
+	# Above every layer of the health bar (strips 0-4, skull 5), outline included.
+	pop.render_priority = POP_PRIORITY
+	pop.outline_render_priority = POP_PRIORITY - 1
 	pop.pixel_size = 0.01
 	pop.font_size = size
 	pop.outline_size = 10

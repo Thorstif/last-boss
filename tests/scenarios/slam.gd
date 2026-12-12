@@ -1,6 +1,7 @@
 extends Scenario
 ## Force Wave throws a hero into the side wall: the preview says so, and the hero slams into the
-## wall (a jolt, dust and "Slam!") and takes the blocked-push damage.
+## wall (a jolt, dust and "Slam!") and takes the blocked-push damage. Then a hero falls, and the
+## dust rises where its body lands.
 
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 
@@ -39,6 +40,19 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(knight.get("cell"), [7, 4], "pushed one tile, up against the wall")
 	ctx.expect_eq(knight.get("hp"), knight_hp - 3, "and hurt by the slam")
 	await ctx.step("after the slam")
+
+	# A hero falls: the dust goes up where its body lands, not where it stood.
+	ctx.call_scene(&"debug_place_unit", [2, 4, 2, 1])
+	await ctx.wait_frames(2)
+	await _tap_button(ctx, "Ability_arcane_bolt")
+	await _tap_cell(ctx, 4, 2)
+	await _tap_cell(ctx, 4, 2)
+	await ctx.wait_until(func() -> bool: return (ctx.state().get("cues", []) as Array).has("death"), "the ranger to fall")
+	await ctx.wait_seconds(0.25)
+	await ctx.step("the ranger falls")
+	await ctx.wait_seconds(0.15)
+	await ctx.step("dust rises where it landed")
+	await _idle(ctx)
 
 
 func _idle(ctx: ScenarioContext) -> void:

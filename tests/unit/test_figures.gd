@@ -111,6 +111,18 @@ func test_a_body_turns_the_short_way_and_keeps_facing_there() -> void:
 	assert_almost_eq(body.facing(), PI / 2.0, 0.01, "turning takes a moment")
 
 
+func test_a_dying_body_reports_where_it_fell_off_its_tile() -> void:
+	var body: UnitBody = add_child_autofree(UnitBody.new())
+	body.setup(Color.BLUE, &"knight")
+	watch_signals(body)
+	body.topple(0.4, 1.0)
+	await wait_seconds(0.3)
+	assert_signal_emitted(body, "fell", "it hits the floor partway through, before it fades")
+	var where: Vector3 = get_signal_parameters(body, "fell")[0]
+	assert_almost_eq(where.y, 0.0, 0.001, "on the floor")
+	assert_gt(Vector2(where.x, where.z).length(), 0.15, "away from where it stood: it fell over")
+
+
 func test_a_unit_walks_facing_each_step_then_idles() -> void:
 	var view: UnitView = add_child_autofree(UnitView.new())
 	view.setup(1, Color.BLUE, 30, false, {}, &"knight")
