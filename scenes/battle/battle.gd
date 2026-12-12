@@ -191,6 +191,7 @@ func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] =
 	_encounter_number = _run.index + 1
 	_setup = _run.to_dict()
 	_state = _run.new_battle(board, boss_def, party_override)
+	_hud.set_abilities(_state.unit(BOSS_ID).def.abilities)  # with this run's upgrades
 	_ai_rng = _run.stream("ai")
 	var opening: Array[BattleEvent] = Rules.begin(_state)
 	_log.begin_encounter(_encounter_number, _state)
@@ -969,10 +970,10 @@ func _winner_name() -> String:
 	return ""
 
 
-## The Archmage's word on how the fight went, on a line of its own, or "".
+## The boss's word on how the fight went, on a line of its own and named as its, or "".
 func _quip(kind: StringName) -> String:
 	var line: String = _presenter.barks.line(kind)
-	return "\n\u201c%s\u201d" % line if line != "" else ""
+	return "\n%s: \u201c%s\u201d" % [_state.unit(BOSS_ID).def.display_name, line] if line != "" else ""
 
 
 func _spawn_view(unit: UnitState) -> void:

@@ -124,6 +124,17 @@ func test_acting_before_the_heroes_are_in_shuts_the_portcullis_at_once() -> void
 	assert_true(board.gate_down(), "the heroes snap in and the gate drops behind them")
 
 
+func test_spell_buttons_show_upgraded_costs_in_later_fights() -> void:
+	var bolt: Button = _battle.find_child("Ability_arcane_bolt", true, false)
+	assert_string_contains(bolt.text, "2 AP")
+	_battle.debug_jump(1, ["overcharge"])  # Arcane Bolt: +1 AP
+	await wait_process_frames(2)
+	assert_string_contains(bolt.text, "3 AP", "the button shows what the spell now costs")
+	_battle.get("_state").unit(Battle.BOSS_ID).ap.current = 2
+	_battle.call("_update_status")
+	assert_true(bolt.disabled, "and greys out when that is more than the AP left")
+
+
 func test_aiming_a_tap_on_a_heros_body_reaches_the_hero_and_a_wild_tap_does_not() -> void:
 	var board: BoardView = _battle.get_node("%BoardView")
 	var camera: Camera3D = _battle.get_node("%Camera")
