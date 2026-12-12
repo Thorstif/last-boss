@@ -23,24 +23,30 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect(off_screen.is_empty(), "every cell is on screen; off screen: %s" % ", ".join(off_screen))
 	await ctx.wait_frames(2)
 	if ctx.can_screenshot:
-		# debug_cell_to_screen must land on the cell it names. The boss stands on the throne, and
-		# every reachable floor tile, doors included, carries the move-range tint over its colour.
-		var boss_colour: Color = (load("res://data/units/archmage.tres") as UnitDef).color
+		# debug_cell_to_screen must land on the cell it names. The throne is the only gold tile; the
+		# boss stands on its middle, so look at its front edge. Every reachable floor tile, doors
+		# included, carries the move-range tint over its colour.
 		var door_under_tint: Color = Color(0.50, 0.30, 0.16).lerp(Battle.REACH_COLOR, Battle.REACH_COLOR.a)
-		_expect_colour_at(ctx, battle, Vector2i(4, 2), boss_colour, "throne cell (the boss stands on it)")
+		_expect_colour_at(ctx, battle, Vector2i(4, 2), BoardView.THRONE_TINT, "throne cell's front edge", 0.4)
 		_expect_colour_at(ctx, battle, Vector2i(4, 10), door_under_tint, "door cell (under the range tint)")
 	await ctx.step("boss room shown")
 
 
 ## Samples the rendered frame at a cell's screen position and compares hue, ignoring shading.
+## `toward_front` moves the sample that far (in cells) toward the cell's edge nearest the camera.
 func _expect_colour_at(
-		ctx: ScenarioContext, battle: Node, cell: Vector2i, want: Color, what: String) -> void:
+		ctx: ScenarioContext, battle: Node, cell: Vector2i, want: Color, what: String,
+		toward_front: float = 0.0) -> void:
 	var image: Image = battle.get_viewport().get_texture().get_image()
 	var visible: Vector2 = battle.get_viewport().get_visible_rect().size
 	var screen: Variant = ctx.call_scene(&"debug_cell_to_screen", [cell.x, cell.y])
 	if not (screen is Vector2):
 		ctx.expect(false, "%s: debug_cell_to_screen returned a Vector2" % what)
 		return
+	if toward_front > 0.0:
+		var front: Variant = ctx.call_scene(&"debug_cell_to_screen", [cell.x, cell.y - 1])
+		if front is Vector2:
+			screen = (screen as Vector2).lerp(front as Vector2, toward_front)
 	var scale: Vector2 = Vector2(image.get_size()) / visible
 	var pixel: Color = image.get_pixelv(Vector2i((screen as Vector2) * scale))
 	ctx.expect(

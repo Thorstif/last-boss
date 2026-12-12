@@ -1,41 +1,59 @@
 class_name BoardView
 extends Node3D
-## Draws a BoardDef as a GridMap of stand-in stone pieces and owns the ONE conversion between
-## grid cells and world space. Nothing else may do that maths. Pure view: it never changes
-## the board, it only renders it. The walls are part of the board (the design's lair has
-## them inside the 9 x 11 grid), so there is nothing drawn outside it.
+## Draws a BoardDef as a GridMap of KayKit dungeon pieces (art/kaykit, CC0) and owns the ONE
+## conversion between grid cells and world space. Nothing else may do that maths. Pure view: it
+## never changes the board, it only renders it. The walls are part of the board (the design's lair
+## has them inside the 9 x 11 grid), so there is nothing drawn outside it.
 ##
 ## Board rows are drawn flipped: row 0 (the throne's end) is nearest the camera, so the boss sits
 ## at the bottom of the screen and the hero doors at the top. Only this file knows; every other
 ## script goes through cell_to_world / world_to_cell.
 ##
-## Layer 0 (cell y = 0) holds floor slabs, with the top face at world y = 0.
-## Layer 1 (cell y = 1) holds the tall pieces (walls, pillars) standing on that floor.
+## Layer 0 (cell y = 0) holds floor tiles, with the top face at world y = 0.
+## Layer 1 (cell y = 1) holds the tall pieces (walls, pillars) standing on that floor. A wall
+## cell shows a KayKit wall on its side facing the floor (the cell's orientation turns it) with
+## solid stone behind, so the room reads as thick walls from above.
+## TODO(review): which KayKit pieces and tints make the room is my call
+## (DECISIONS_TO_REVIEW.md, "KayKit models").
 
-enum Item { FLOOR_A, FLOOR_B, THRONE, DOOR, WALL, PILLAR, CURB, FLOOR_A_WORN, FLOOR_B_WORN }
+enum Item { FLOOR_A, FLOOR_B, THRONE, DOOR, WALL, PILLAR, CURB, FLOOR_A_WORN, FLOOR_B_WORN, WALL_BACK }
 ## How a highlight layer fills its tiles. Layers that mean danger differ by pattern as well as
 ## colour, so they stay apart for colour-blind players: wind-ups are striped, burning ground is
 ## dotted, a hero's threat range is outlined.
 enum Pattern { SOLID, STRIPES, DOTS, OUTLINE }
 
 const WALL_HEIGHT: float = 1.2
-## Walls on the row nearest the camera are low curbs: a full wall there would project up
+## Walls on the row nearest the camera are a low railing: a full wall there would project up
 ## the screen and hide the floor row behind it.
 const CURB_HEIGHT: float = 0.25
 const PILLAR_HEIGHT: float = 0.8
-const PILLAR_WIDTH: float = 0.7
-## Thin, over a dark bed, so the gaps between slabs show in both directions from the tilted camera.
-const SLAB_HEIGHT: float = 0.04
-const BED_DEPTH: float = 0.08
-const BED_COLOR: Color = Color(0.08, 0.075, 0.1)
-## Floor slabs are a little smaller than their cell: the dark gaps read as grout and make
-## tiles easy to count.
-const SLAB_SIZE: float = 0.94
-## The lighter band on top of walls and curbs, so their edges stand out from the floor.
-const CAP_HEIGHT: float = 0.07
-const STONE: Color = Color(0.62, 0.55, 0.48)
-const WALL_COLOR: Color = Color(0.13, 0.13, 0.17)
-const WALL_CAP: Color = Color(0.21, 0.2, 0.26)
+const PILLAR_WIDTH: float = 0.63
+## How thick a wall's KayKit face is; the rest of the wall cell is plain stone behind it.
+const WALL_FACE: float = 0.25
+const FLOOR_TILE: PackedScene = preload("res://art/kaykit/dungeon/floor_tile_small.gltf")
+const FLOOR_WORN_A: PackedScene = preload("res://art/kaykit/dungeon/floor_tile_small_broken_A.gltf")
+const FLOOR_WORN_B: PackedScene = preload("res://art/kaykit/dungeon/floor_tile_small_broken_B.gltf")
+const FLOOR_WOOD: PackedScene = preload("res://art/kaykit/dungeon/floor_wood_small.gltf")
+const WALL_PIECE: PackedScene = preload("res://art/kaykit/dungeon/wall.gltf")
+const BARRIER_PIECE: PackedScene = preload("res://art/kaykit/dungeon/barrier.gltf")
+const PILLAR_PIECE: PackedScene = preload("res://art/kaykit/dungeon/pillar.gltf")
+## KayKit sizes: floor tiles are 2 x 2, walls 4 wide and 4 tall, barriers 4 wide and 1.1 tall,
+## pillars 1.5 wide and 4 tall. Board cells are 1 x 1.
+const KAYKIT_TILE: float = 2.0
+const KAYKIT_WALL: float = 4.0
+const KAYKIT_BARRIER_HEIGHT: float = 1.1
+const KAYKIT_PILLAR: Vector2 = Vector2(1.5, 4.0)
+## The KayKit floor's top face sits this high above its origin.
+const KAYKIT_FLOOR_TOP: float = 0.05
+## KayKit's stone is pale; the lair is darker and cooler. Alternate tiles are a shade apart so
+## tiles are easy to count.
+const FLOOR_A_TINT: Color = Color(0.6, 0.58, 0.68)
+const FLOOR_B_TINT: Color = Color(0.5, 0.48, 0.58)
+const THRONE_TINT: Color = Color(1.0, 0.78, 0.3)
+const WALL_TINT: Color = Color(0.5, 0.5, 0.6)
+const PILLAR_TINT: Color = Color(0.66, 0.64, 0.74)
+## The plain stone behind a wall's face, close to the colour of the wall's top.
+const WALL_TOP: Color = Color(0.2, 0.2, 0.25)
 const HIGHLIGHT_SIZE: float = 0.92
 const HIGHLIGHT_LIFT: float = 0.01
 ## Side of the generated pattern textures, in pixels.
@@ -65,7 +83,7 @@ func show_board(board: BoardDef) -> void:
 				_grid.set_cell_item(Vector3i(x, 0, _row(y)), _floor_item(board, cell))
 			var tall: int = _tall_item(board, cell)
 			if tall >= 0:
-				_grid.set_cell_item(Vector3i(x, 1, _row(y)), tall)
+				_grid.set_cell_item(Vector3i(x, 1, _row(y)), tall, _facing(board, cell))
 	if _dressing == null:
 		_dressing = LairDressing.new()
 		_dressing.name = "Dressing"
@@ -187,71 +205,95 @@ func _floor_item(board: BoardDef, cell: Vector2i) -> int:
 	return Item.FLOOR_B_WORN if worn else Item.FLOOR_B
 
 
-## The tall piece on a cell, or -1 for none.
+## The tall piece on a cell, or -1 for none. A wall with no floor beside it (a corner) is
+## plain stone.
 func _tall_item(board: BoardDef, cell: Vector2i) -> int:
 	match board.tile_at(cell):
 		BoardDef.Tile.WALL:
+			if _open_side(board, cell) == Vector2i.ZERO:
+				return Item.WALL_BACK
 			return Item.CURB if _row(cell.y) == board.height - 1 else Item.WALL
 		BoardDef.Tile.PILLAR:
 			return Item.PILLAR
 	return -1
 
 
+## Which way a wall faces (a board step toward open floor), or ZERO for none. Faces toward the
+## camera win, since the camera sees those; then the sides; then away.
+func _open_side(board: BoardDef, cell: Vector2i) -> Vector2i:
+	for step: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
+		var next: Vector2i = cell + step
+		if board.in_bounds(next) and board.tile_at(next) != BoardDef.Tile.WALL:
+			return step
+	return Vector2i.ZERO
+
+
+## The GridMap orientation that turns a wall piece (built facing +z) toward its open side.
+func _facing(board: BoardDef, cell: Vector2i) -> int:
+	var side: Vector2i = _open_side(board, cell) if board.tile_at(cell) == BoardDef.Tile.WALL else Vector2i.ZERO
+	if side == Vector2i.ZERO:
+		return 0
+	# Board rows run the other way from GridMap rows, so a board step of +y is -z.
+	var toward := Vector3(side.x, 0.0, -side.y)
+	return _grid.get_orthogonal_index_from_basis(Basis(Vector3.UP, atan2(toward.x, toward.z)))
+
+
 func _make_library() -> MeshLibrary:
 	var library := MeshLibrary.new()
-	_add_slab(library, Item.FLOOR_A, "floor_a", Color(0.36, 0.34, 0.40))
-	_add_slab(library, Item.FLOOR_B, "floor_b", Color(0.30, 0.28, 0.34))
-	_add_slab(library, Item.FLOOR_A_WORN, "floor_a_worn", Color(0.39, 0.36, 0.41))
-	_add_slab(library, Item.FLOOR_B_WORN, "floor_b_worn", Color(0.27, 0.26, 0.32))
-	_add_slab(library, Item.THRONE, "throne", Color(0.85, 0.68, 0.20))
-	_add_slab(library, Item.DOOR, "door", Color(0.50, 0.30, 0.16))
-	_add_capped(library, Item.WALL, "wall", WALL_HEIGHT)
-	_add_capped(library, Item.CURB, "curb", CURB_HEIGHT)
-	_add_pillar(library)
+	_add_floor(library, Item.FLOOR_A, "floor_a", FLOOR_TILE, FLOOR_A_TINT)
+	_add_floor(library, Item.FLOOR_B, "floor_b", FLOOR_TILE, FLOOR_B_TINT)
+	_add_floor(library, Item.FLOOR_A_WORN, "floor_a_worn", FLOOR_WORN_A, FLOOR_A_TINT)
+	_add_floor(library, Item.FLOOR_B_WORN, "floor_b_worn", FLOOR_WORN_B, FLOOR_B_TINT)
+	_add_floor(library, Item.THRONE, "throne", FLOOR_TILE, THRONE_TINT)
+	_add_floor(library, Item.DOOR, "door", FLOOR_WOOD, Color.WHITE)
+	# Cell y = 1 has its origin at world y = 1, so everything on layer 1 is dropped by 1.
+	var face_at: float = 0.5 - WALL_FACE * 0.5
+	var back: float = 1.0 - WALL_FACE
+	_add_item(library, Item.WALL, "wall", merge([
+		_piece(WALL_PIECE, Vector3(1.0 / KAYKIT_WALL, WALL_HEIGHT / KAYKIT_WALL, WALL_FACE),
+			Vector3(0.0, -1.0, face_at), WALL_TINT),
+		[_box(Vector3(1.0, WALL_HEIGHT, back)), Transform3D(Basis.IDENTITY,
+			Vector3(0.0, WALL_HEIGHT * 0.5 - 1.0, -0.5 + back * 0.5)), _flat(WALL_TOP)],
+	]))
+	_add_item(library, Item.WALL_BACK, "wall_back", merge([
+		[_box(Vector3(1.0, WALL_HEIGHT, 1.0)), Transform3D(Basis.IDENTITY, Vector3(0.0, WALL_HEIGHT * 0.5 - 1.0, 0.0)),
+			_flat(WALL_TOP)],
+	]))
+	_add_item(library, Item.CURB, "curb", merge([
+		_piece(BARRIER_PIECE, Vector3(1.0 / KAYKIT_WALL, CURB_HEIGHT / KAYKIT_BARRIER_HEIGHT, 0.5),
+			Vector3(0.0, -1.0, 0.5 - 0.125), WALL_TINT),
+		[_box(Vector3(1.0, CURB_HEIGHT * 0.5, 0.8)), Transform3D(Basis.IDENTITY,
+			Vector3(0.0, CURB_HEIGHT * 0.25 - 1.0, -0.1)), _flat(WALL_TOP)],
+	]))
+	var pillar := Vector3(PILLAR_WIDTH / KAYKIT_PILLAR.x, PILLAR_HEIGHT / KAYKIT_PILLAR.y, PILLAR_WIDTH / KAYKIT_PILLAR.x)
+	_add_item(library, Item.PILLAR, "pillar", merge([_piece(PILLAR_PIECE, pillar, Vector3(0.0, -1.0, 0.0), PILLAR_TINT)]))
 	return library
 
 
-func _add_slab(library: MeshLibrary, id: int, item_name: String, color: Color) -> void:
-	# Cell y = 0 has its origin at world y = 0, so lower the slab until its top face is at 0.
-	var mesh: ArrayMesh = stack([
-		[_box(Vector3(SLAB_SIZE, SLAB_HEIGHT, SLAB_SIZE)), Vector3(0.0, -SLAB_HEIGHT * 0.5, 0.0), color],
-		[_box(Vector3(1.0, BED_DEPTH, 1.0)), Vector3(0.0, -SLAB_HEIGHT - BED_DEPTH * 0.5, 0.0), BED_COLOR],
-	])
-	_add_item(library, id, item_name, mesh)
+## A floor tile filling its cell, top face at y = 0, tinted `tint`.
+func _add_floor(library: MeshLibrary, id: int, item_name: String, scene: PackedScene, tint: Color) -> void:
+	var size: float = 1.0 / KAYKIT_TILE
+	_add_item(library, id, item_name, merge([
+		_piece(scene, Vector3.ONE * size, Vector3(0.0, -KAYKIT_FLOOR_TOP * size, 0.0), tint),
+	]))
 
 
-## A wall block with a lighter cap. Cell y = 1 has its origin at world y = 1, so everything on
-## layer 1 is dropped by 1 to stand on the floor.
-func _add_capped(library: MeshLibrary, id: int, item_name: String, height: float) -> void:
-	var body: float = height - CAP_HEIGHT
-	var mesh: ArrayMesh = stack([
-		[_box(Vector3(1.0, body, 1.0)), Vector3(0.0, body * 0.5 - 1.0, 0.0), WALL_COLOR],
-		[_box(Vector3(1.0, CAP_HEIGHT, 1.0)), Vector3(0.0, height - CAP_HEIGHT * 0.5 - 1.0, 0.0), WALL_CAP],
-	])
-	_add_item(library, id, item_name, mesh)
+## `[mesh, transform, material]` for the first mesh in a KayKit piece, scaled by `size` and
+## moved by `offset`, its material tinted by `tint`.
+func _piece(scene: PackedScene, size: Vector3, offset: Vector3, tint: Color) -> Array:
+	var root: Node = scene.instantiate()
+	var part: MeshInstance3D = root.find_children("*", "MeshInstance3D", true, false)[0]
+	var mesh: Mesh = part.mesh
+	var material := (mesh.surface_get_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+	material.albedo_color = tint
+	root.free()
+	return [mesh, Transform3D(Basis.from_scale(size), offset), material]
 
 
-## A stone column: square plinth, round shaft, a round cap, PILLAR_HEIGHT tall in all.
-func _add_pillar(library: MeshLibrary) -> void:
-	var plinth: float = 0.14
-	var cap: float = 0.08
-	var shaft_height: float = PILLAR_HEIGHT - plinth - cap
-	var shaft := CylinderMesh.new()
-	shaft.top_radius = PILLAR_WIDTH * 0.36
-	shaft.bottom_radius = PILLAR_WIDTH * 0.4
-	shaft.height = shaft_height
-	shaft.radial_segments = 16
-	var top := CylinderMesh.new()
-	top.top_radius = PILLAR_WIDTH * 0.43
-	top.bottom_radius = PILLAR_WIDTH * 0.43
-	top.height = cap
-	top.radial_segments = 16
-	var mesh: ArrayMesh = stack([
-		[_box(Vector3(PILLAR_WIDTH, plinth, PILLAR_WIDTH)), Vector3(0.0, plinth * 0.5 - 1.0, 0.0), STONE.darkened(0.2)],
-		[shaft, Vector3(0.0, plinth + shaft_height * 0.5 - 1.0, 0.0), STONE],
-		[top, Vector3(0.0, PILLAR_HEIGHT - cap * 0.5 - 1.0, 0.0), STONE.lightened(0.12)],
-	])
-	_add_item(library, Item.PILLAR, "pillar", mesh)
+func _flat(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	return material
 
 
 func _add_item(library: MeshLibrary, id: int, item_name: String, mesh: Mesh) -> void:
@@ -266,22 +308,29 @@ func _box(size: Vector3) -> BoxMesh:
 	return mesh
 
 
-## One mesh from several primitive pieces, each `[PrimitiveMesh, offset: Vector3, colour]`,
-## one surface (and material) per piece.
-static func stack(pieces: Array) -> ArrayMesh:
-	var mesh := ArrayMesh.new()
+## One mesh from several pieces, each `[Mesh, Transform3D, Material]`: every surface of each
+## piece, moved by its transform, drawn with its material.
+static func merge(pieces: Array) -> ArrayMesh:
+	var merged := ArrayMesh.new()
 	for piece: Array in pieces:
-		var arrays: Array = (piece[0] as PrimitiveMesh).get_mesh_arrays()
-		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var offset: Vector3 = piece[1]
-		for index: int in vertices.size():
-			vertices[index] += offset
-		arrays[Mesh.ARRAY_VERTEX] = vertices
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var material := StandardMaterial3D.new()
-		material.albedo_color = piece[2]
-		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
-	return mesh
+		var mesh: Mesh = piece[0]
+		var place: Transform3D = piece[1]
+		var normal_basis: Basis = place.basis.inverse().transposed()
+		for surface: int in mesh.get_surface_count():
+			var arrays: Array = mesh.surface_get_arrays(surface)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for index: int in vertices.size():
+				vertices[index] = place * vertices[index]
+			arrays[Mesh.ARRAY_VERTEX] = vertices
+			if arrays[Mesh.ARRAY_NORMAL] != null:
+				var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+				for index: int in normals.size():
+					normals[index] = (normal_basis * normals[index]).normalized()
+				arrays[Mesh.ARRAY_NORMAL] = normals
+			arrays[Mesh.ARRAY_TANGENT] = null  # stale after scaling; the lair uses no normal maps
+			merged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			merged.surface_set_material(merged.get_surface_count() - 1, piece[2])
+	return merged
 
 
 ## Board row <-> GridMap row. Its own inverse.

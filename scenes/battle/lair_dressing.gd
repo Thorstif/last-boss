@@ -1,22 +1,27 @@
 class_name LairDressing
 extends Node3D
-## Set dressing that makes the room read as a lair without touching play: torches on the walls
-## that flicker and pool warm light on the floor, and a stone arch over the hero doors. Nothing
-## here stands on a walkable tile or hides one. The torch light is faked (an additive glow on the
-## floor and around the flame) because real lights cost too much on a phone browser.
-## TODO(review): torches and the arch are my call (DECISIONS_TO_REVIEW.md, "Stand-in art").
+## Set dressing that makes the room read as a lair without touching play: KayKit wall torches
+## (art/kaykit, CC0) that flicker and pool warm light on the floor, and a stone arch over the hero
+## doors. Nothing here stands on a walkable tile or hides one. The torch light is faked (an
+## additive glow on the floor and around the flame) because real lights cost too much on a phone
+## browser.
+## TODO(review): torches and the arch are my call (DECISIONS_TO_REVIEW.md, "KayKit models").
 
-const TORCH_HEIGHT: float = 0.82
-const FLAME_COLOR: Color = Color(1.0, 0.62, 0.22)
+const TORCH: PackedScene = preload("res://art/kaykit/dungeon/torch_mounted.gltf")
+## KayKit's mounted torch is about 1 unit tall; this makes it about a third of a wall.
+const TORCH_SCALE: float = 0.4
+## Its bracket's height on the wall, and its flame's height above that (KayKit units x scale).
+const TORCH_HEIGHT: float = 0.62
+const FLAME_HEIGHT: float = 0.6 * TORCH_SCALE
 const POOL_COLOR: Color = Color(1.0, 0.6, 0.3, 0.2)
 const HALO_COLOR: Color = Color(1.0, 0.6, 0.25, 0.55)
-const IRON: Color = Color(0.16, 0.15, 0.17)
 const POOL_SIZE: float = 2.6
 const HALO_SIZE: float = 0.7
-const ARCH_COLOR: Color = Color(0.36, 0.34, 0.42)
-const KEYSTONE: Color = Color(0.62, 0.55, 0.48)
+const ARCH_COLOR: Color = Color(0.26, 0.26, 0.32)
+const KEYSTONE: Color = Color(0.42, 0.42, 0.5)
 
-## Per torch: the flame, the floor glow and the halo materials, and a phase so they flicker apart.
+## Per torch: the halo round its flame, the floor glow and the halo materials, and a phase so
+## they flicker apart.
 var _flames: Array[MeshInstance3D] = []
 var _pools: Array[StandardMaterial3D] = []
 var _halos: Array[StandardMaterial3D] = []
@@ -66,7 +71,7 @@ func _process(delta: float) -> void:
 	for index: int in _flames.size():
 		var phase: float = index * 2.3
 		var flicker: float = 0.6 * sin(_time * 7.3 + phase) + 0.4 * sin(_time * 13.1 + phase * 1.7)
-		_flames[index].scale = Vector3(1.0 - 0.06 * flicker, 1.0 + 0.18 * flicker, 1.0 - 0.06 * flicker)
+		_flames[index].scale = Vector3.ONE * (1.0 + 0.1 * flicker)
 		_pools[index].albedo_color.a = POOL_COLOR.a * (0.88 + 0.12 * flicker)
 		_halos[index].albedo_color.a = HALO_COLOR.a * (0.85 + 0.15 * flicker)
 
@@ -74,16 +79,13 @@ func _process(delta: float) -> void:
 func _add_torch(world_of: Callable, wall: Vector2i, inward: Vector2i) -> void:
 	var centre: Vector3 = world_of.call(wall)
 	var step: Vector3 = (world_of.call(wall + inward) as Vector3) - centre
-	var mount: Vector3 = centre + step * 0.5
-	var torch := Node3D.new()
+	var mount: Vector3 = centre + step * 0.5  # the wall's face
+	var torch := TORCH.instantiate() as Node3D
 	torch.name = "Torch"
 	add_child(torch)
-	torch.position = mount + step * 0.09 + Vector3(0.0, TORCH_HEIGHT, 0.0)
-	torch.add_child(_mesh(_cylinder(0.035, 0.22), IRON, Vector3(0.0, -0.12, 0.0)))
-	torch.add_child(_mesh(_cylinder(0.075, 0.08, 0.04), IRON, Vector3.ZERO))
-	var flame := _mesh(_sphere(0.075, 0.26), FLAME_COLOR, Vector3(0.0, 0.1, 0.0), true)
-	torch.add_child(flame)
-	_flames.append(flame)
+	torch.position = mount + Vector3(0.0, TORCH_HEIGHT, 0.0)
+	torch.rotation.y = atan2(step.x, step.z)  # KayKit's torch sticks out along +z
+	torch.scale = Vector3.ONE * TORCH_SCALE
 	var halo := MeshInstance3D.new()
 	var halo_quad := QuadMesh.new()
 	halo_quad.size = Vector2(HALO_SIZE, HALO_SIZE)
@@ -91,8 +93,9 @@ func _add_torch(world_of: Callable, wall: Vector2i, inward: Vector2i) -> void:
 	var halo_material := _glow_material(HALO_COLOR)
 	halo_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	halo.material_override = halo_material
-	halo.position = Vector3(0.0, 0.1, 0.0)
-	torch.add_child(halo)
+	add_child(halo)
+	halo.position = torch.position + Vector3(0.0, FLAME_HEIGHT, 0.0) + step.normalized() * 0.12
+	_flames.append(halo)
 	_halos.append(halo_material)
 	# The pool of light on the floor in front of the wall.
 	var pool := MeshInstance3D.new()
@@ -145,11 +148,9 @@ func _glow_material(color: Color) -> StandardMaterial3D:
 	return material
 
 
-func _mesh(mesh: PrimitiveMesh, color: Color, at: Vector3, glow: bool = false) -> MeshInstance3D:
+func _mesh(mesh: PrimitiveMesh, color: Color, at: Vector3) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	if glow:
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
@@ -161,22 +162,4 @@ func _mesh(mesh: PrimitiveMesh, color: Color, at: Vector3, glow: bool = false) -
 func _box(size: Vector3) -> BoxMesh:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	return mesh
-
-
-func _cylinder(radius: float, height: float, bottom: float = -1.0) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = bottom if bottom >= 0.0 else radius
-	mesh.height = height
-	mesh.radial_segments = 10
-	return mesh
-
-
-func _sphere(radius: float, height: float) -> SphereMesh:
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = height
-	mesh.radial_segments = 10
-	mesh.rings = 6
 	return mesh

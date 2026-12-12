@@ -203,23 +203,42 @@ as you go.
   - They are only drawn: they don't block movement or sight.
   - Judge them in `tests/scenarios/trophies.gd`'s screenshots (fight 3 with a pile, a hero's
     threat shown, and a Fireball aimed). To remove them, revert this commit.
-- [ ] **Stand-in art until KayKit arrives (my look; swap freely).** No art was downloaded:
-  everything below is built from primitive shapes in code.
-  - Units are tabletop miniatures on round bases (`scenes/battle/figure.gd`). Knight: helmet
-    with a crest, sword and shield. Ranger: hood, bow and quiver. Cleric: robe, belt, halo and
-    sun staff. Archmage: robe, beard, pointed hat and a glowing staff.
-  - Each figure keeps its team colour, so it still matches its turn-strip chip. Every figure
-    faces the camera, and each one has a soft shadow that stays on the floor when it hops or
-    hovers.
-  - The board (`board_view.gd`): thin slabs over a dark bed, so the grout shows the grid both
-    ways. A few slabs are a shade off. Walls have a lighter cap, and the pillars are round
-    columns. The board's layout and sizes are unchanged.
-  - The lair (`lair_dressing.gd`) has six wall torches that flicker and a stone arch over the
-    doors. Their light is faked with glows, not real lights, to stay cheap on phones. Nothing
-    stands on a tile you can walk on.
-  - The light is a little more directional: ambient 0.55 instead of 0.7, sun 1.15 and warm.
-  - When real art arrives, `Figure.build` and `BoardView._make_library` are the two places to
-    swap.
+- [ ] **KayKit models (free tiers, CC0; my picks of pieces, tints and poses).** The packs you
+  linked (Adventurers 2.0, Dungeon Pack 1.1, Skeletons 1.1, all FREE) are kept whole in
+  `Documents\KayKit`. Only the pieces in use are copied to `art/kaykit/` (2.6 MB, licences
+  included).
+  - Units (`scenes/battle/figure.gd`, the `LOOKS` table):
+    - Knight: sword and badge shield.
+    - Ranger: bow (its quiver is part of the model).
+    - Cleric: the Adventurers' Mage, hat hidden, with a staff.
+    - Boss: the Skeleton Mage with its skull staff.
+    - Size: about one tile tall (scale 0.44). The boss still hovers.
+  - Team colours: KayKit paints every model from one gradient atlas, so each class repaints one
+    atlas cell in its team colour. That keeps each figure matching its turn-strip chip.
+    - Knight: cape and tabard.
+    - Ranger: hood scarf and cape.
+    - Cleric: cape, plus a cream robe and brown trousers.
+    - Boss: hat and robe, purple instead of crimson.
+    - The knight still reads mostly steel-grey, since its blue is on the back.
+  - Animation: KayKit's free Rig_Medium_General clips.
+    - Idle_A loops.
+    - Throw plays as a unit winds up a cast or attack.
+    - Hit_A plays on a hit, alongside the white flash and squash.
+    - Death_A replaces the old topple: the unit falls, turns a little, then sinks and fades.
+    - The free tier has no sword-swing or spell clips; the paid tiers and Kay's free Character
+      Animations pack have more.
+  - The board (`board_view.gd`):
+    - Floor: KayKit small floor tiles, cracked ones on the "worn" cells and wood on the doors,
+      tinted darker and cooler (alternate rows a shade apart), the throne tile tinted gold.
+    - Walls: a KayKit wall face on the side facing the floor, with plain dark stone filling the
+      rest of the wall cell.
+    - The near row: KayKit's low railing.
+    - Pillars: KayKit pillars squashed to 0.8 tall.
+    - Sizes and layout are unchanged.
+  - Torches (`lair_dressing.gd`) are KayKit's mounted torch, keeping the faked glow and floor
+    light. The arch over the doors is still a plain lintel, recoloured to match.
+  - Model textures import lossless at 512 px, never VRAM-compressed, so they work on phone
+    browsers that lack desktop texture formats.
 
 ## Web and build size
 

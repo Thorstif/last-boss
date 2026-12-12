@@ -1,25 +1,27 @@
 class_name UnitBody
 extends Node3D
 ## A unit's figure (Figure) and how it moves in place: it hangs off this node, which sits at the
-## unit's feet, so squashes, hops, lunges and topples all pivot from the floor. It never changes
+## unit's feet, so squashes, hops, lunges and falls all pivot from the floor. It never changes
 ## where the unit is (UnitView's position); every pose ends back at rest. Underneath the poses the
-## figure never quite stands still: heroes breathe, the boss hovers, and a unit low on health
-## flickers red. That idle motion moves only the figure inside this node, so poses never fight it.
-## A soft shadow stays on the floor under it through hops and hovering.
+## figure never quite stands still: it plays its idle animation, the boss hovers, and a unit low
+## on health flickers red. The hover moves only the figure inside this node, so poses never fight
+## it. Poses also cue the figure's own animations: casting before acting, flinching when hit,
+## falling when it dies. A soft shadow stays on the floor under it through hops and hovering.
 
 ## Height of the figures (heroes; the boss's hat pokes a little higher).
 const HEIGHT: float = 1.0
+## Length of the figure's death animation (Death_A), to fit it into a topple.
+const DEATH_SECONDS: float = 0.8
 const HOP_HEIGHT: float = 0.14
 ## How far a lunge reaches toward its target (board units).
 const LUNGE_REACH: float = 0.38
 const CHARGE_COLOR: Color = Color(1.0, 0.4, 0.25)
 const LOW_COLOR: Color = Color(1.0, 0.1, 0.05)
-## Idle motion: how much heroes breathe (fraction of height) and how high the boss hovers.
-const BREATH: float = 0.03
+## Idle motion: how high the boss hovers.
 const HOVER: float = 0.07
 const HOVER_BOB: float = 0.05
 
-## Hovers instead of breathing (the boss).
+## Hovers above the floor (the boss).
 var floating: bool = false
 
 ## How far toward white the figure is flashed (hits, gathering itself), 0 to 1.
@@ -45,6 +47,8 @@ var _aura_material: StandardMaterial3D
 var _charge_time: float = 0.0
 var _idle_time: float = 0.0
 var _low: bool = false
+## Lying down after dying (until `rest`).
+var _fallen: bool = false
 
 
 ## `kind` picks the figure (`UnitDef.id`); `color` is the unit's team colour.
@@ -93,6 +97,8 @@ func rest() -> void:
 	position = Vector3.ZERO
 	rotation = Vector3.ZERO
 	scale = Vector3.ONE
+	_fallen = false
+	_figure.idle()
 	_figure.set_transparent(false)
 	flash = 0.0
 	fade = 1.0
@@ -108,6 +114,7 @@ func squash(pose: Vector3, seconds: float) -> void:
 ## Gathers itself before acting: rises a little and brightens. Returns once wound up; it
 ## settles back on its own.
 func anticipate(speed: float = 1.0) -> void:
+	_figure.act(&"cast", 1.6 * speed)
 	_new_pose(speed)
 	_pose.tween_property(self, "position:y", 0.16, 0.12).set_ease(Tween.EASE_OUT)
 	_pose.parallel().tween_property(self, "flash", 0.45, 0.12)
@@ -146,6 +153,7 @@ func appear(speed: float = 1.0) -> void:
 ## Struck: flashes white and squashes, holds for `hold` seconds (hit-stop), then springs back.
 func impact(hold: float = 0.0, speed: float = 1.0) -> void:
 	_new_pose(speed)
+	_figure.act(&"hit", speed)
 	flash = 1.0
 	scale = Vector3(1.22, 0.78, 1.22)
 	if hold > 0.0:
@@ -163,13 +171,15 @@ func sidestep(speed: float = 1.0) -> void:
 	_pose.tween_property(self, "position:x", 0.0, 0.12)
 
 
-## Topples over from its feet, sinks and fades over `seconds`; returns once gone. `side` is the
-## direction it falls (1 or -1).
+## Falls down dead (its death animation, turned a little toward `side`, 1 or -1), then sinks and
+## fades, all over `seconds`; returns once gone.
 func topple(seconds: float, side: float) -> void:
 	_new_pose(1.0)
+	_fallen = true
 	_figure.set_transparent(true)
-	_pose.tween_property(self, "rotation:z", side * deg_to_rad(88.0), seconds * 0.55) \
-		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_figure.act(&"die", DEATH_SECONDS / maxf(seconds * 0.55, 0.05))
+	_pose.tween_property(self, "rotation:y", side * deg_to_rad(25.0), seconds * 0.55) \
+		.set_ease(Tween.EASE_OUT)
 	_pose.tween_property(self, "position:y", -0.35, seconds * 0.45)
 	_pose.parallel().tween_property(self, "fade", 0.0, seconds * 0.45)
 	await _pose.finished
@@ -188,16 +198,14 @@ func charging() -> bool:
 func _process(delta: float) -> void:
 	_idle_time += delta
 	if floating:
-		_figure.scale = Vector3.ONE
 		_figure.position.y = HOVER + HOVER_BOB * sin(_idle_time * 2.1)
 	else:
-		_figure.scale = Vector3(1.0, 1.0 + BREATH * sin(_idle_time * 2.6), 1.0)  # feet stay put
 		_figure.position.y = 0.0
 	# The shadow stays on the floor and shrinks the higher the figure rises.
 	var lift: float = maxf(position.y + _figure.position.y, 0.0)
 	_shadow.position.y = 0.004 - position.y
 	_shadow.scale = Vector3.ONE * clampf(1.0 - lift * 0.9, 0.55, 1.0)
-	_shadow.visible = rotation.z == 0.0
+	_shadow.visible = not _fallen
 	if _low:
 		_figure.warn(0.55 * (0.5 + 0.5 * sin(_idle_time * TAU * 1.3)))
 	if _aura.visible:

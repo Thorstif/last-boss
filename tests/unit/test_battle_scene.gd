@@ -68,3 +68,15 @@ func test_columns_are_at_least_43_px_wide_on_a_390_px_phone() -> void:
 	camera.frame(view.centre(), view.board_size(), BoardView.WALL_HEIGHT, aspect)
 	var pixels_per_tile: float = 844.0 / camera.size
 	assert_gte(pixels_per_tile, 43.0)
+
+
+func test_walls_face_the_floor() -> void:
+	var view: BoardView = _battle.get_node("%BoardView")
+	var grid: GridMap = view.get_node("%Grid")
+	# The far wall (board row 10, GridMap row 0) faces the camera (+z); the left wall faces +x.
+	var far: Basis = grid.get_basis_with_orthogonal_index(grid.get_cell_item_orientation(Vector3i(1, 1, 0)))
+	assert_almost_eq((far * Vector3.BACK).z, 1.0, 0.001)
+	var left: Basis = grid.get_basis_with_orthogonal_index(grid.get_cell_item_orientation(Vector3i(0, 1, 5)))
+	assert_almost_eq((left * Vector3.BACK).x, 1.0, 0.001)
+	assert_eq(grid.get_cell_item(Vector3i(0, 1, 0)), BoardView.Item.WALL_BACK, "a corner is plain stone")
+	assert_eq(view.torch_count(), 6)
