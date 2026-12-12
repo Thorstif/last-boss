@@ -109,9 +109,10 @@ func test_the_ranger_backs_off_from_the_boss() -> void:
 
 
 func test_the_knight_closes_in_and_strikes() -> void:
+	# 4 AP: 2 steps, then a 2 AP strike.
 	var state := TestBattles.from_text([
-		"B...K",
-		".....",
+		"B..K",
+		"....",
 	])
 	_play(state, 1)
 	assert_eq(Grid.distance(state.unit(1).pos, state.unit(0).pos), 1, "next to the boss")

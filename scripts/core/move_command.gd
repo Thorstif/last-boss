@@ -43,7 +43,7 @@ func illegal_reason(state: BattleState) -> String:
 		return "the path ends where it starts"
 	if state.unit_at(from) != null:
 		return "%s is occupied" % from
-	var cost: int = unit.ap.move_cost(path.size(), unit.move_rate())
+	var cost: int = unit.move_cost(path.size())
 	if cost < 0 or not unit.ap.can_afford(cost):
 		return "not enough AP: %d steps need %d AP" % [path.size(), cost]
 	return ""
@@ -52,7 +52,7 @@ func illegal_reason(state: BattleState) -> String:
 func execute(state: BattleState, events: Array[BattleEvent]) -> void:
 	var unit: UnitState = state.unit(unit_id)
 	var ap_before: int = unit.ap.current
-	unit.ap.spend_move(path.size(), unit.move_rate())
+	unit.ap.spend_move(path.size(), unit.move_rate(), unit.move_ap())
 	unit.pos = path[path.size() - 1]
 	var spent: int = ap_before - unit.ap.current
 	var moved := BattleEvent.make(BattleEvent.Kind.UNIT_MOVED, unit.id)

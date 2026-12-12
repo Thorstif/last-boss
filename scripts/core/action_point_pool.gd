@@ -4,8 +4,9 @@ extends RefCounted
 ##
 ## Per turn a unit gains `per_turn` AP. Unused AP carry over up to `bank_max` (the boss
 ## banks 2, heroes bank 0), so a pool never holds more than `maximum = per_turn + bank_max`.
-## Moving is paid in AP too: 1 AP fills a "move pool" with `move_rate` steps, and steps
-## left in the pool last until the end of the turn.
+## Moving is paid in AP too: `group_ap` AP (normally 1) fills a "move pool" with `move_rate`
+## steps, and steps left in the pool last until the end of the turn. At a move rate of 1 every
+## step simply costs `group_ap` AP and the pool stays empty.
 ##
 ## The numbers are arguments, not constants: they belong in unit data, not in code.
 
@@ -89,28 +90,29 @@ func refill() -> void:
 	changed.emit(current, maximum)
 
 
-## AP needed to walk `steps` tiles at `move_rate` tiles per AP, or -1 if it can't be
+## AP needed to walk `steps` tiles at `move_rate` tiles per `group_ap` AP, or -1 if it can't be
 ## done (a move rate of 0 or less, with steps the pool doesn't already cover).
-## Steps come out of the move pool first; the rest costs ceil(remaining / move_rate).
-func move_cost(steps: int, move_rate: int) -> int:
+## Steps come out of the move pool first; the rest costs ceil(remaining / move_rate) groups.
+func move_cost(steps: int, move_rate: int, group_ap: int = 1) -> int:
 	var needed: int = maxi(0, steps - move_pool)
 	if needed == 0:
 		return 0
 	if move_rate <= 0:
 		return -1
-	return _ceil_div(needed, move_rate)
+	return _ceil_div(needed, move_rate) * group_ap
 
 
 ## Pays for a walk of `steps` tiles and leaves any spare steps in the move pool.
 ## Returns false and changes nothing if the walk is empty, impossible or unaffordable.
-func spend_move(steps: int, move_rate: int) -> bool:
+func spend_move(steps: int, move_rate: int, group_ap: int = 1) -> bool:
 	if steps <= 0:
 		return false
-	var cost: int = move_cost(steps, move_rate)
+	var cost: int = move_cost(steps, move_rate, group_ap)
 	if cost < 0 or not can_afford(cost):
 		return false
 	current -= cost
-	move_pool = move_pool + cost * move_rate - steps
+	@warning_ignore("integer_division")
+	move_pool = move_pool + cost / group_ap * move_rate - steps
 	changed.emit(current, maximum)
 	return true
 

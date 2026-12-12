@@ -55,7 +55,7 @@ static func reachable_tiles(state: BattleState, unit_id: int) -> Dictionary[Vect
 		return tiles
 	var flood: FloodResult = movement_flood(state, unit)
 	for tile: Vector2i in Grid.stoppable(flood, state.ally_cells(unit)):
-		tiles[tile] = unit.ap.move_cost(flood.cost[tile], unit.move_rate())
+		tiles[tile] = unit.move_cost(flood.cost[tile])
 	return tiles
 
 
@@ -70,7 +70,8 @@ static func path_for(state: BattleState, unit_id: int, target: Vector2i) -> Arra
 ## The flood fill of everywhere `unit` could walk with the steps it has left: what is already in
 ## its move pool plus what its AP buys. Reach and paths both come from this one fill.
 static func movement_flood(state: BattleState, unit: UnitState) -> FloodResult:
-	var budget: int = unit.ap.move_pool + unit.ap.current * unit.move_rate()
+	@warning_ignore("integer_division")
+	var budget: int = unit.ap.move_pool + unit.ap.current / unit.move_ap() * unit.move_rate()
 	if unit.statuses.has(Status.ROOTED):
 		budget = 0
 	return Grid.flood(state.board, unit.pos, budget, state.enemy_cells(unit))

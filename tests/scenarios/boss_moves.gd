@@ -1,7 +1,7 @@
 extends Scenario
 ## Phase 6 item 4: tap a reachable tile to preview the walk, tap it again to move.
-## The boss starts on the throne (4,2) with 6 AP, 2 tiles per AP.
-##   3 steps cost 2 AP and leave 1 free step; that step then costs nothing.
+## The boss starts on the throne (4,2) with 6 AP, and every step costs 1 AP.
+##   3 steps cost 3 AP, and one more step costs 1 more.
 ## Run at RES=390x844 too.
 
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
@@ -29,8 +29,8 @@ func run(ctx: ScenarioContext) -> void:
 		func() -> bool: return not ctx.state().get("animating", true), "move animation to finish")
 	var moved: Dictionary = ctx.state()
 	ctx.expect_eq(_boss_cell(moved), [7, 2], "boss walked to (7,2)")
-	ctx.expect_eq(moved.get("boss_ap"), 4, "3 steps cost 2 AP")
-	ctx.expect_eq((moved.get("ap") as Dictionary).get("move_pool"), 1, "one free step left over")
+	ctx.expect_eq(moved.get("boss_ap"), 3, "3 steps cost 3 AP")
+	ctx.expect_eq((moved.get("ap") as Dictionary).get("move_pool"), 0, "no free steps left over")
 	ctx.expect_eq(moved.get("input_state"), "IDLE", "input is unlocked again")
 	_expect_top_bar_on_screen(ctx, battle)
 	await ctx.step("boss moved 3 cells")
@@ -40,10 +40,9 @@ func run(ctx: ScenarioContext) -> void:
 	await ctx.wait_until(
 		func() -> bool: return not ctx.state().get("animating", true), "second move to finish")
 	var spare: Dictionary = ctx.state()
-	ctx.expect_eq(_boss_cell(spare), [7, 3], "boss took the spare step")
-	ctx.expect_eq(spare.get("boss_ap"), 4, "the spare step was free")
-	ctx.expect_eq((spare.get("ap") as Dictionary).get("move_pool"), 0, "pool used up")
-	await ctx.step("spare step taken for free")
+	ctx.expect_eq(_boss_cell(spare), [7, 3], "boss took one more step")
+	ctx.expect_eq(spare.get("boss_ap"), 2, "for 1 more AP")
+	await ctx.step("one more step for 1 AP")
 
 	# A tap on a wall must not preview anything.
 	await _tap_cell(ctx, 0, 0)

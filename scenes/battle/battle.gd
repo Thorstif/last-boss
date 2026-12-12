@@ -913,7 +913,7 @@ func _update_status() -> void:
 func _previewed_cost(boss: UnitState) -> int:
 	match _input_state:
 		InputState.MOVE_PREVIEW:
-			return boss.ap.move_cost(_preview_path.size(), boss.move_rate())
+			return boss.move_cost(_preview_path.size())
 		InputState.TARGETING, InputState.CAST_PREVIEW:
 			return _ability.ap_cost if _ability != null else 0
 	return 0
@@ -941,7 +941,7 @@ func _hint(boss: UnitState) -> String:
 			% boss.ap.wasted_if_ended()
 	match _input_state:
 		InputState.MOVE_PREVIEW:
-			var cost: int = boss.ap.move_cost(_preview_path.size(), boss.move_rate())
+			var cost: int = boss.move_cost(_preview_path.size())
 			return "Move %d steps for %d AP. Tap again to go." % [_preview_path.size(), cost]
 		InputState.TARGETING:
 			return "%s: pick a target." % _ability.display_name

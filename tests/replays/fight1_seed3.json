@@ -1,5 +1,5 @@
 {
-	"checksum": 2021491092,
+	"checksum": 816243551,
 	"record": {
 		"build": "golden",
 		"commands": [
@@ -7,28 +7,8 @@
 				"kind": "move",
 				"path": [
 					[
-						4,
-						7
-					],
-					[
 						5,
-						6
-					],
-					[
-						6,
-						5
-					],
-					[
-						7,
-						4
-					],
-					[
-						7,
-						3
-					],
-					[
-						7,
-						2
+						7
 					]
 				],
 				"unit": 2
@@ -43,6 +23,16 @@
 				"unit": 2
 			},
 			{
+				"kind": "move",
+				"path": [
+					[
+						4,
+						6
+					]
+				],
+				"unit": 2
+			},
+			{
 				"kind": "end_turn",
 				"unit": 2
 			},
@@ -50,25 +40,18 @@
 				"kind": "move",
 				"path": [
 					[
-						4,
+						3,
 						3
-					],
-					[
-						5,
-						4
-					],
-					[
-						6,
-						5
-					],
-					[
-						7,
-						6
-					],
-					[
-						7,
-						7
 					]
+				],
+				"unit": 0
+			},
+			{
+				"ability": "fireball",
+				"kind": "cast",
+				"target": [
+					4,
+					7
 				],
 				"unit": 0
 			},
@@ -76,17 +59,8 @@
 				"ability": "arcane_bolt",
 				"kind": "cast",
 				"target": [
-					7,
-					2
-				],
-				"unit": 0
-			},
-			{
-				"ability": "blink",
-				"kind": "cast",
-				"target": [
-					4,
-					4
+					3,
+					8
 				],
 				"unit": 0
 			},
@@ -108,22 +82,7 @@
 					[
 						3,
 						5
-					]
-				],
-				"unit": 1
-			},
-			{
-				"ability": "strike",
-				"kind": "cast",
-				"target": [
-					4,
-					4
-				],
-				"unit": 1
-			},
-			{
-				"kind": "move",
-				"path": [
+					],
 					[
 						3,
 						4
@@ -139,290 +98,47 @@
 				"kind": "move",
 				"path": [
 					[
-						7,
-						1
+						4,
+						7
+					],
+					[
+						3,
+						8
 					]
 				],
 				"unit": 2
 			},
 			{
 				"ability": "shot",
-				"kind": "cast",
-				"target": [
-					4,
-					4
-				],
-				"unit": 2
-			},
-			{
-				"kind": "end_turn",
-				"unit": 2
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						5,
-						4
-					],
-					[
-						5,
-						5
-					],
-					[
-						6,
-						6
-					]
-				],
-				"unit": 0
-			},
-			{
-				"ability": "arcane_bolt",
-				"kind": "cast",
-				"target": [
-					7,
-					1
-				],
-				"unit": 0
-			},
-			{
-				"ability": "arcane_bolt",
-				"kind": "cast",
-				"target": [
-					7,
-					1
-				],
-				"unit": 0
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						5,
-						6
-					]
-				],
-				"unit": 0
-			},
-			{
-				"kind": "end_turn",
-				"unit": 0
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						4,
-						4
-					],
-					[
-						5,
-						4
-					],
-					[
-						5,
-						5
-					],
-					[
-						6,
-						6
-					]
-				],
-				"unit": 1
-			},
-			{
-				"ability": "strike",
-				"kind": "cast",
-				"target": [
-					5,
-					6
-				],
-				"unit": 1
-			},
-			{
-				"kind": "end_turn",
-				"unit": 1
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						5,
-						5
-					],
-					[
-						5,
-						4
-					],
-					[
-						4,
-						4
-					],
-					[
-						3,
-						3
-					]
-				],
-				"unit": 0
-			},
-			{
-				"ability": "arcane_bolt",
-				"kind": "cast",
-				"target": [
-					6,
-					6
-				],
-				"unit": 0
-			},
-			{
-				"ability": "arcane_bolt",
-				"kind": "cast",
-				"target": [
-					6,
-					6
-				],
-				"unit": 0
-			},
-			{
-				"kind": "end_turn",
-				"unit": 0
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						6,
-						5
-					],
-					[
-						5,
-						4
-					],
-					[
-						4,
-						3
-					]
-				],
-				"unit": 1
-			},
-			{
-				"ability": "strike",
 				"kind": "cast",
 				"target": [
 					3,
 					3
 				],
-				"unit": 1
+				"unit": 2
+			},
+			{
+				"kind": "end_turn",
+				"unit": 2
 			},
 			{
 				"kind": "move",
 				"path": [
 					[
 						4,
-						4
-					]
-				],
-				"unit": 1
-			},
-			{
-				"kind": "end_turn",
-				"unit": 1
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						3,
-						4
-					],
-					[
-						2,
-						4
-					],
-					[
-						1,
-						5
-					]
-				],
-				"unit": 0
-			},
-			{
-				"ability": "arcane_bolt",
-				"kind": "cast",
-				"target": [
-					4,
-					4
-				],
-				"unit": 0
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						1,
-						4
-					]
-				],
-				"unit": 0
-			},
-			{
-				"ability": "arcane_bolt",
-				"kind": "cast",
-				"target": [
-					4,
-					4
-				],
-				"unit": 0
-			},
-			{
-				"kind": "end_turn",
-				"unit": 0
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						3,
-						4
-					],
-					[
-						2,
-						4
-					]
-				],
-				"unit": 1
-			},
-			{
-				"ability": "strike",
-				"kind": "cast",
-				"target": [
-					1,
-					4
-				],
-				"unit": 1
-			},
-			{
-				"kind": "end_turn",
-				"unit": 1
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						2,
-						5
-					],
-					[
-						3,
-						4
-					],
-					[
-						3,
 						3
 					],
 					[
-						4,
-						2
+						5,
+						4
+					],
+					[
+						5,
+						5
+					],
+					[
+						6,
+						6
 					]
 				],
 				"unit": 0
@@ -431,8 +147,154 @@
 				"ability": "arcane_bolt",
 				"kind": "cast",
 				"target": [
-					2,
-					4
+					3,
+					8
+				],
+				"unit": 0
+			},
+			{
+				"kind": "end_turn",
+				"unit": 0
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						4,
+						4
+					]
+				],
+				"unit": 1
+			},
+			{
+				"ability": "taunt",
+				"kind": "cast",
+				"target": [
+					6,
+					6
+				],
+				"unit": 1
+			},
+			{
+				"kind": "end_turn",
+				"unit": 1
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						3,
+						7
+					],
+					[
+						3,
+						6
+					]
+				],
+				"unit": 2
+			},
+			{
+				"ability": "shot",
+				"kind": "cast",
+				"target": [
+					6,
+					6
+				],
+				"unit": 2
+			},
+			{
+				"kind": "end_turn",
+				"unit": 2
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						5,
+						6
+					],
+					[
+						4,
+						6
+					],
+					[
+						3,
+						7
+					]
+				],
+				"unit": 0
+			},
+			{
+				"ability": "fireball",
+				"kind": "cast",
+				"target": [
+					3,
+					5
+				],
+				"unit": 0
+			},
+			{
+				"kind": "end_turn",
+				"unit": 0
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						5,
+						4
+					],
+					[
+						5,
+						5
+					]
+				],
+				"unit": 1
+			},
+			{
+				"ability": "charge",
+				"kind": "windup",
+				"target": [
+					3,
+					7
+				],
+				"unit": 1
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						4,
+						8
+					]
+				],
+				"unit": 0
+			},
+			{
+				"ability": "arcane_bolt",
+				"kind": "cast",
+				"target": [
+					5,
+					5
+				],
+				"unit": 0
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						4,
+						7
+					]
+				],
+				"unit": 0
+			},
+			{
+				"ability": "arcane_bolt",
+				"kind": "cast",
+				"target": [
+					5,
+					5
 				],
 				"unit": 0
 			}
@@ -440,10 +302,11 @@
 		"setup": {
 			"boss_hp": 60,
 			"index": 0,
+			"legends": [],
 			"seed": 3,
 			"upgrades": []
 		}
 	},
-	"rounds": 5,
+	"rounds": 4,
 	"winner": 0
 }

@@ -98,6 +98,14 @@ as you go.
   recharging, lines along their lanes, area spells with their blast. The Knight shows walk 4 +
   Strike; wind-ups keep their own striped warning when declared. The Ranger still covers nearly
   everything, because it really can shoot that far. `Threat.tiles`.
+- [ ] **1 AP per tile for everyone** (your call, to test for tactical depth). Was 2 tiles per AP
+  (the Ranger 3), with spare steps kept for the turn. `move_rate = 1` in each `data/units/*.tres`;
+  the step pool still works for any unit given more. Follow-on decisions of mine:
+  - **Chilled** used to take a tile per AP off the move rate, which at 1 would do nothing. Now
+    each step costs 2 AP while Chilled (`Status.CHILL_STEP_AP`); at the old rate of 2 that comes
+    out exactly as before.
+  - AP per turn (boss 6, heroes 4), spell costs and ranges are unchanged. See the simulator
+    numbers in the commit message before deciding whether to retune them.
 - [ ] **Slams.** You asked for push-into-wall damage; it already existed (Force Wave:
   `blocked_damage = 3`, 6 with Shockwave, also when stopped by a pillar or a unit) but looked
   like any other hit. Kept at 3, and made visible instead: the preview says "Knight -3 (slammed

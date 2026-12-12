@@ -49,10 +49,19 @@ func is_alive() -> bool:
 	return hp > 0
 
 
-## Tiles per AP. Statuses such as Chilled will change this; everything reads it here.
+## Tiles per group of steps (normally per AP).
 func move_rate() -> int:
-	var slow: int = Status.CHILL_SLOW if statuses.has(Status.CHILLED) else 0
-	return maxi(1, def.move_rate - slow)
+	return maxi(1, def.move_rate)
+
+
+## AP a group of `move_rate` steps costs: 1, or more while Chilled. Everything reads it here.
+func move_ap() -> int:
+	return Status.CHILL_STEP_AP if statuses.has(Status.CHILLED) else 1
+
+
+## AP this unit needs to walk `steps` tiles now (its move pool first), or -1 if it cannot.
+func move_cost(steps: int) -> int:
+	return ap.move_cost(steps, move_rate(), move_ap())
 
 
 ## One of this unit's abilities by id, or null.

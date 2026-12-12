@@ -24,11 +24,11 @@ func run(ctx: ScenarioContext) -> void:
 	await ctx.wait_frames(2)
 	if ctx.can_screenshot:
 		# debug_cell_to_screen must land on the cell it names. The throne is the only gold tile; the
-		# boss stands on its middle, so look at its front edge. Every reachable floor tile, doors
-		# included, carries the move-range tint over its colour.
-		var door_under_tint: Color = Color(0.50, 0.30, 0.16).lerp(Battle.REACH_COLOR, Battle.REACH_COLOR.a)
+		# boss stands on its middle, so look at its front edge. The doors are 8 steps from the
+		# throne, out of the boss's reach, so they show their own colour, with no move-range tint.
+		var door: Color = Color(0.50, 0.30, 0.16)
 		_expect_colour_at(ctx, battle, Vector2i(4, 2), BoardView.THRONE_TINT, "throne cell's front edge", 0.4)
-		_expect_colour_at(ctx, battle, Vector2i(4, 10), door_under_tint, "door cell (under the range tint)")
+		_expect_colour_at(ctx, battle, Vector2i(4, 10), door, "door cell (out of reach, untinted)")
 	await ctx.step("boss room shown")
 
 

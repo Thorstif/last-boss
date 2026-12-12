@@ -89,22 +89,24 @@ func test_the_last_hero_burning_to_death_ends_the_battle() -> void:
 	assert_eq(events[-1].kind, BattleEvent.Kind.BATTLE_ENDED)
 
 
-func test_chilled_lowers_the_move_rate_by_1_for_one_of_its_turns() -> void:
+func test_chilled_doubles_what_steps_cost_for_one_of_its_turns() -> void:
 	var state := TestBattles.from_text(["BH"])
 	_cast(state, &"frost_nova", Vector2i(0, 0))
 	var hero: UnitState = state.unit(1)
-	assert_eq(hero.move_rate(), 1, "2 minus 1")
+	hero.def.move_rate = 1
+	assert_eq(hero.move_cost(3), 6, "2 AP a step")
 	Rules.apply(state, EndTurnCommand.create(0))
-	assert_eq(hero.move_rate(), 1, "still chilled on its own turn")
+	assert_eq(hero.move_cost(3), 6, "still chilled on its own turn")
 	Rules.apply(state, EndTurnCommand.create(1))
-	assert_eq(hero.move_rate(), 2, "back to normal once that turn is over")
+	assert_eq(hero.move_cost(3), 3, "back to 1 AP a step once that turn is over")
 
 
-func test_chilled_never_drops_the_move_rate_below_1() -> void:
+func test_chilled_at_two_tiles_per_ap_is_one_tile_per_ap() -> void:
 	var state := TestBattles.from_text(["BH"])
-	state.unit(1).def.move_rate = 1
-	state.unit(1).statuses[Status.CHILLED] = 1
-	assert_eq(state.unit(1).move_rate(), 1)
+	var hero: UnitState = state.unit(1)
+	hero.statuses[Status.CHILLED] = 1
+	assert_eq(hero.move_rate(), 2)
+	assert_eq(hero.move_cost(4), 4, "as when Chilled took a tile per AP off a rate of 2")
 
 
 func test_a_chilled_unit_reaches_less_far() -> void:
@@ -112,7 +114,8 @@ func test_a_chilled_unit_reaches_less_far() -> void:
 	state.unit(0).statuses[Status.CHILLED] = 1
 	var tiles := Rules.reachable_tiles(state, 0)
 	assert_true(tiles.has(Vector2i(4, 0)))
-	assert_eq(tiles[Vector2i(4, 0)], 4, "4 steps at 1 per AP")
+	assert_eq(tiles[Vector2i(4, 0)], 4, "4 steps at 2 per 2 AP")
+	assert_false(tiles.has(Vector2i(7, 0)), "6 AP buys 6 steps, not 12")
 
 
 func test_reapplying_a_status_refreshes_it_to_the_longer_duration() -> void:

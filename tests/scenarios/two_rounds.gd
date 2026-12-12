@@ -24,14 +24,14 @@ func run(ctx: ScenarioContext) -> void:
 	await _tap_cell(ctx, goal.x, goal.y)
 	await _tap_cell(ctx, goal.x, goal.y)
 	await _wait_idle(ctx)
-	ctx.expect_eq(ctx.state().get("boss_ap"), 4, "the move cost 2 AP")
+	ctx.expect_eq(ctx.state().get("boss_ap"), 3, "the 3-step move cost 3 AP")
 
 	await _tap_button(ctx, "EndTurnButton")
 	await _wait_idle(ctx)
 	var second: Dictionary = ctx.state()
 	ctx.expect_eq(second.get("round"), 2, "the whole round ran: round 2 begins")
 	ctx.expect_eq(second.get("turn_owner"), "boss", "back to the boss")
-	ctx.expect_eq(second.get("boss_ap"), 8, "6 new AP plus 2 banked from the 4 left over")
+	ctx.expect_eq(second.get("boss_ap"), 8, "6 new AP plus 2 banked from the 3 left over")
 	ctx.expect_eq((second.get("ap") as Dictionary).get("move_pool"), 0, "free steps do not carry over")
 	await ctx.step("round 2, banked AP")
 

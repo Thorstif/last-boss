@@ -10,8 +10,10 @@ const TAUNTED: StringName = &"taunted"
 
 ## Damage Burning deals at the start of the unit's turn.
 const BURN_DAMAGE: int = 2
-## Tiles per AP that Chilled takes off the move rate (it never drops below 1).
-const CHILL_SLOW: int = 1
+## What each group of steps costs a Chilled unit, in AP (normally 1): at 1 tile per AP, every
+## step costs 2.
+## TODO(review): Chilled used to take 1 tile per AP off the move rate; see DECISIONS_TO_REVIEW.md.
+const CHILL_STEP_AP: int = 2
 ## Cannot move or teleport.
 const ROOTED: StringName = &"rooted"
 ## Skips its next turn and loses any wind-up.
