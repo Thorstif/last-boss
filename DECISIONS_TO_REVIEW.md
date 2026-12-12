@@ -204,36 +204,50 @@ as you go.
   - Judge them in `tests/scenarios/trophies.gd`'s screenshots (fight 3 with a pile, a hero's
     threat shown, and a Fireball aimed). To remove them, revert this commit.
 - [ ] **KayKit models (free tiers, CC0; my picks of pieces, tints and poses).** The packs you
-  linked (Adventurers 2.0, Dungeon Pack 1.1, Skeletons 1.1, all FREE) are kept whole in
-  `Documents\KayKit`. Only the pieces in use are copied to `art/kaykit/` (2.6 MB, licences
-  included).
+  linked (Adventurers 2.0, Dungeon Pack 1.1, Skeletons 1.1, Character Animations 1.1, all FREE)
+  are kept whole in `Documents\KayKit`. Only the pieces in use are copied to `art/kaykit/`
+  (about 2.1 MB, licences included).
   - Units (`scenes/battle/figure.gd`, the `LOOKS` table):
     - Knight: sword and badge shield.
     - Ranger: bow (its quiver is part of the model).
     - Cleric: the Adventurers' Mage, hat hidden, with a staff.
     - Boss: the Skeleton Mage with its skull staff.
-    - Size: about one tile tall (scale 0.44). The boss still hovers.
+    - Size: about one tile tall (scale 0.44). The boss is 1.3 times that, still hovers, and
+      stands 0.16 of a tile toward the camera from its tile's centre (your "further down on its
+      tile"; I read it as down the screen).
+    - Gear: KayKit's own hold points a staff forward, so from an idle hand it hung head-down. Both
+      staffs now stand upright, head on top. The shield sits 0.15 out from the fist so the forearm
+      no longer pokes through it. The bow keeps KayKit's hold, which matches its bow clips: the
+      string faces up toward the body at rest.
+    - Facing: a unit turns to face each step it walks and whatever it casts at, and keeps facing
+      there. The boss starts each fight facing the doors (its back to the camera) until it acts.
   - Team colours: KayKit paints every model from one gradient atlas, so each class repaints one
     atlas cell in its team colour. That keeps each figure matching its turn-strip chip.
     - Knight: cape and tabard.
     - Ranger: hood scarf and cape.
-    - Cleric: cape, plus a cream robe and brown trousers.
+    - Cleric: cape, plus a cream robe and brown trousers. The staff's green crystals are
+      repainted holy gold.
     - Boss: hat and robe, purple instead of crimson.
     - The knight still reads mostly steel-grey, since its blue is on the back.
-  - Animation: KayKit's free Rig_Medium_General clips.
-    - Idle_A loops.
-    - Throw plays as a unit winds up a cast or attack.
-    - Hit_A plays on a hit, alongside the white flash and squash.
+  - Animation: clips from Kay's free Character Animations pack, baked by
+    `tools/bake_animations.gd` into one 100 KB library holding only the 9 clips in use.
+    - Idle: Idle_A loops; the ranger idles with its bow (Ranged_Bow_Idle).
+    - Walking_A plays (sped up 2.5x) while a unit hops from tile to tile.
+    - Acting: the knight chops (Melee_1H_Attack_Chop, started from the raised sword); the ranger
+      looses (Ranged_Bow_Release, from full draw); the cleric and the boss thrust their staffs
+      (Ranged_Magic_Shoot). Each is timed so the blow or release lands as the effect sets off.
+    - Hit: the knight blocks (Melee_Block_Hit), the others flinch (Hit_A), alongside the white
+      flash and squash.
     - Death_A replaces the old topple: the unit falls, turns a little, then sinks and fades.
-    - The free tier has no sword-swing or spell clips; the paid tiers and Kay's free Character
-      Animations pack have more.
+    - Not used: KayKit's overhead spell raise, because it turns an upright staff upside down; the
+      Skeletons' own idle and death, because the boss's hat hides its face in them.
   - The board (`board_view.gd`):
     - Floor: KayKit small floor tiles, cracked ones on the "worn" cells and wood on the doors,
       tinted darker and cooler (alternate rows a shade apart), the throne tile tinted gold.
     - Walls: a KayKit wall face on the side facing the floor, with plain dark stone filling the
       rest of the wall cell.
     - The near row: KayKit's low railing.
-    - Pillars: KayKit pillars squashed to 0.8 tall.
+    - Pillars: KayKit pillars, 0.82 wide and 1.04 tall (1.3 times their first size, as you asked).
     - Sizes and layout are unchanged.
   - Torches (`lair_dressing.gd`) are KayKit's mounted torch, keeping the faked glow and floor
     light. The arch over the doors is still a plain lintel, recoloured to match.

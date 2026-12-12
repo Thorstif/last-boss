@@ -7,11 +7,13 @@ extends Node3D
 ## on health flickers red. The hover moves only the figure inside this node, so poses never fight
 ## it. Poses also cue the figure's own animations: casting before acting, flinching when hit,
 ## falling when it dies. A soft shadow stays on the floor under it through hops and hovering.
+## The figure turns (`face`) toward wherever the unit last acted or stepped, and keeps facing
+## there; turning is the figure's alone, so it never fights a pose either.
 
 ## Height of the figures (heroes; the boss's hat pokes a little higher).
 const HEIGHT: float = 1.0
-## Length of the figure's death animation (Death_A), to fit it into a topple.
-const DEATH_SECONDS: float = 0.8
+## How long a turn to face somewhere takes.
+const TURN_SECONDS: float = 0.12
 const HOP_HEIGHT: float = 0.14
 ## How far a lunge reaches toward its target (board units).
 const LUNGE_REACH: float = 0.38
@@ -42,6 +44,7 @@ var _tint: Color = Color.WHITE
 var _tint_amount: float = 0.0
 ## The pose animation (squash, lunge, rise): one at a time, the newest wins.
 var _pose: Tween
+var _turn: Tween
 var _aura: MeshInstance3D
 var _aura_material: StandardMaterial3D
 var _charge_time: float = 0.0
@@ -59,6 +62,32 @@ func setup(color: Color, kind: StringName = &"") -> void:
 	add_child(_figure)
 	_aura = _make_aura()
 	add_child(_aura)
+
+
+## Turns the figure to face along `direction` (a world direction; its height is ignored) over
+## `seconds`, the short way round. A direction of nothing leaves it as it is.
+func face(direction: Vector3, seconds: float = TURN_SECONDS) -> void:
+	if Vector2(direction.x, direction.z).length() < 0.01:
+		return
+	var current: float = _figure.rotation.y
+	var target: float = current + wrapf(atan2(direction.x, direction.z) - current, -PI, PI)
+	if _turn != null:
+		_turn.kill()
+	if seconds <= 0.0:
+		_figure.rotation.y = target
+		return
+	_turn = create_tween()
+	_turn.tween_property(_figure, "rotation:y", target, seconds).set_ease(Tween.EASE_OUT)
+
+
+## Which way the figure faces: its turn about the vertical, in radians (0 faces +z).
+func facing() -> float:
+	return wrapf(_figure.rotation.y, -PI, PI)
+
+
+## Walks on the spot while UnitView moves it from tile to tile, or stops.
+func walk(on: bool) -> void:
+	_figure.walk(on)
 
 
 ## A different starting point for each unit's idle motion, so they do not move in step.
@@ -177,7 +206,7 @@ func topple(seconds: float, side: float) -> void:
 	_new_pose(1.0)
 	_fallen = true
 	_figure.set_transparent(true)
-	_figure.act(&"die", DEATH_SECONDS / maxf(seconds * 0.55, 0.05))
+	_figure.act(&"die", _figure.length(&"die") / maxf(seconds * 0.55, 0.05))
 	_pose.tween_property(self, "rotation:y", side * deg_to_rad(25.0), seconds * 0.55) \
 		.set_ease(Tween.EASE_OUT)
 	_pose.tween_property(self, "position:y", -0.35, seconds * 0.45)
@@ -197,13 +226,12 @@ func charging() -> bool:
 
 func _process(delta: float) -> void:
 	_idle_time += delta
+	_figure.position = _figure.stand
 	if floating:
-		_figure.position.y = HOVER + HOVER_BOB * sin(_idle_time * 2.1)
-	else:
-		_figure.position.y = 0.0
+		_figure.position.y += HOVER + HOVER_BOB * sin(_idle_time * 2.1)
 	# The shadow stays on the floor and shrinks the higher the figure rises.
 	var lift: float = maxf(position.y + _figure.position.y, 0.0)
-	_shadow.position.y = 0.004 - position.y
+	_shadow.position = Vector3(_figure.stand.x, 0.004 - position.y, _figure.stand.z)
 	_shadow.scale = Vector3.ONE * clampf(1.0 - lift * 0.9, 0.55, 1.0)
 	_shadow.visible = not _fallen
 	if _low:

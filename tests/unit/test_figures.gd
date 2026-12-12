@@ -20,6 +20,86 @@ func test_the_cleric_is_the_mage_without_its_hat() -> void:
 		assert_false((node as MeshInstance3D).visible)
 
 
+func test_each_class_plays_clips_of_its_own_and_every_clip_is_baked() -> void:
+	var knight: Figure = autofree(Figure.build(&"knight", Color.BLUE))
+	assert_eq(knight.clip(&"cast"), &"Melee_1H_Attack_Chop", "the knight swings its sword")
+	assert_eq(knight.clip(&"hit"), &"Melee_Block_Hit", "and takes blows on its shield")
+	var ranger: Figure = autofree(Figure.build(&"ranger", Color.GREEN))
+	assert_eq(ranger.clip(&"idle"), &"Ranged_Bow_Idle", "the ranger rests its bow, string up")
+	assert_eq(ranger.clip(&"cast"), &"Ranged_Bow_Release")
+	for kind: StringName in [&"knight", &"ranger", &"cleric", &"archmage", &"stranger"]:
+		var figure: Figure = autofree(Figure.build(kind, Color.BLUE))
+		for action: StringName in Figure.CLIPS:
+			assert_true(Figure.ANIMATIONS.has_animation(figure.clip(action)), "%s %s is baked" % [kind, action])
+			assert_gt(figure.length(action), 0.0)
+
+
+func test_staffs_stand_head_up_in_an_idle_hand() -> void:
+	for kind: StringName in [&"cleric", &"archmage"]:
+		var figure: Figure = add_child_autofree(Figure.build(kind, Color.BLUE))
+		var up: Vector3 = _held_axis(figure, "handslot.r", Vector3.UP)
+		assert_gt(up.y, 0.9, "%s's staff points up, its head on top" % kind)
+
+
+func test_the_shield_rests_outside_the_forearm_not_around_the_fist() -> void:
+	var knight: Figure = autofree(Figure.build(&"knight", Color.BLUE))
+	var hand: BoneAttachment3D = _hand(knight, "handslot.l")
+	assert_gt((hand.get_child(0) as Node3D).position.z, 0.1, "pushed out along its face")
+
+
+func test_the_clerics_staff_crystals_shine_holy_gold() -> void:
+	var cleric: Figure = autofree(Figure.build(&"cleric", Color.BLUE))
+	var atlas: Image = cleric.materials()[0].albedo_texture.get_image()
+	var crystal: Color = atlas.get_pixel(int(6.5 * atlas.get_width() / 8.0), int(2.3 * atlas.get_height() / 4.0))
+	assert_almost_eq(crystal.h, Color(1.0, 0.86, 0.42).h, 0.03, "gold, not KayKit's green")
+
+
+func test_the_boss_is_a_size_up_and_stands_toward_the_front_of_its_tile() -> void:
+	var boss: Figure = autofree(Figure.build(&"archmage", Color.PURPLE))
+	var hero: Figure = autofree(Figure.build(&"cleric", Color.BLUE))
+	assert_almost_eq(boss.get_child(0).scale.x / hero.get_child(0).scale.x, 1.3, 0.001)
+	assert_gt(boss.stand.z, 0.0, "nudged toward the camera")
+	var body: UnitBody = add_child_autofree(UnitBody.new())
+	body.setup(Color.PURPLE, &"archmage")
+	await wait_frames(1)
+	assert_almost_eq(body.figure().position.z, boss.stand.z, 0.001)
+	assert_almost_eq(body.get_child(0).position.z, boss.stand.z, 0.001, "its shadow comes along")
+
+
+func test_a_body_turns_the_short_way_and_keeps_facing_there() -> void:
+	var body: UnitBody = add_child_autofree(UnitBody.new())
+	body.setup(Color.BLUE, &"knight")
+	assert_almost_eq(body.facing(), 0.0, 0.001, "a new figure faces +z")
+	body.face(Vector3(1.0, 0.5, 0.0), 0.0)
+	assert_almost_eq(body.facing(), PI / 2.0, 0.001, "height is ignored")
+	body.face(Vector3(0.0, 0.0, -1.0), 0.0)
+	body.face(Vector3(-0.01, 0.0, -1.0), 0.0)
+	assert_almost_eq(absf(body.facing()), PI, 0.02, "across the back, not all the way round")
+	body.face(Vector3.ZERO, 0.0)
+	assert_almost_eq(absf(body.facing()), PI, 0.02, "nowhere to face: it stays put")
+	body.rest()
+	assert_almost_eq(absf(body.facing()), PI, 0.02, "resting keeps the facing")
+	body.face(Vector3.RIGHT)
+	await wait_seconds(UnitBody.TURN_SECONDS + 0.1)
+	assert_almost_eq(body.facing(), PI / 2.0, 0.01, "turning takes a moment")
+
+
+func test_a_unit_walks_facing_each_step_then_idles() -> void:
+	var view: UnitView = add_child_autofree(UnitView.new())
+	view.setup(1, Color.BLUE, 30, false, {}, &"knight")
+	var path: Array[Vector3] = [Vector3(0.0, 0.0, -1.0), Vector3(1.0, 0.0, -1.0)]
+	var walk: Callable = func() -> void: await view.move_along(path)
+	walk.call()
+	await wait_frames(3)
+	assert_eq(view.body.figure().animation(), &"Walking_A", "walking while moving")
+	await wait_seconds(0.5)
+	assert_almost_eq(view.body.facing(), PI / 2.0, 0.01, "facing the last step (+x)")
+	assert_eq(view.body.figure().animation(), &"Idle_A", "and idles once there")
+	view.body.figure().walk(true)
+	view.body.figure().act(&"cast")
+	assert_eq(view.body.figure().animation(), &"Melee_1H_Attack_Chop", "an action interrupts a walk")
+
+
 func test_repaint_changes_only_the_listed_cells_and_keeps_their_shading() -> void:
 	var image := Image.create_empty(16, 8, false, Image.FORMAT_RGBA8)  # cells of 2 x 2
 	image.fill(Color(0.5, 0.2, 0.2))
@@ -89,7 +169,7 @@ func test_the_body_rests_back_to_its_own_colours_and_idles() -> void:
 	var body: UnitBody = autofree(UnitBody.new())
 	body.setup(Color.BLUE, &"knight")
 	var material: StandardMaterial3D = body.figure().materials()[0]
-	assert_eq(body.figure().animation(), Figure.IDLE, "it idles from the start")
+	assert_eq(body.figure().animation(), &"Idle_A", "it idles from the start")
 	body.flash = 1.0
 	body.fade = 0.3
 	assert_almost_eq(material.albedo_color.a, 0.3, 0.001)
@@ -99,7 +179,7 @@ func test_the_body_rests_back_to_its_own_colours_and_idles() -> void:
 	body.rest()
 	assert_eq(material.albedo_color, Color.WHITE, "rest undoes the fade")
 	assert_eq(material.emission_energy_multiplier, 0.0, "and the flash")
-	assert_eq(body.figure().animation(), Figure.IDLE, "and gets back up")
+	assert_eq(body.figure().animation(), &"Idle_A", "and gets back up")
 
 
 func test_torches_hang_on_walls_facing_open_floor() -> void:
@@ -122,3 +202,21 @@ func test_merged_pieces_keep_their_surfaces_materials_and_places() -> void:
 	assert_eq(mesh.get_surface_count(), 2)
 	assert_eq(mesh.surface_get_material(1), blue)
 	assert_almost_eq(mesh.get_aabb().end.y, 3.0, 0.001, "the second piece is stretched and lifted")
+
+
+func _hand(figure: Figure, bone: String) -> BoneAttachment3D:
+	for node: Node in figure.find_children("*", "BoneAttachment3D", true, false):
+		if (node as BoneAttachment3D).bone_name == bone:
+			return node
+	return null
+
+
+## Where a held item's local `axis` points, in the figure's space, part way through its idle.
+func _held_axis(figure: Figure, bone: String, axis: Vector3) -> Vector3:
+	var player: AnimationPlayer = figure.find_children("*", "AnimationPlayer", true, false)[0]
+	player.seek(0.3, true)
+	var skeleton: Skeleton3D = figure.find_children("*", "Skeleton3D", true, false)[0]
+	var pose: Transform3D = skeleton.get_bone_global_pose(skeleton.find_bone(bone))
+	var held: Node3D = _hand(figure, bone).get_child(0)
+	var to_figure: Transform3D = figure.global_transform.affine_inverse() * skeleton.global_transform * pose
+	return ((to_figure.basis * held.basis) * axis).normalized()

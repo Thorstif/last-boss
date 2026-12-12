@@ -81,8 +81,12 @@ func set_abilities(abilities: Dictionary) -> void:
 	_banner = ""
 
 
+## Takes on a unit's view, already in place. The boss starts out facing the doors, awaiting
+## the heroes.
 func register(view: UnitView) -> void:
 	_views[view.unit_id] = view
+	if view.unit_id == boss_id:
+		view.body.face(_board_view.doors() - view.position, 0.0)
 
 
 ## Removes every unit view, for the start of a new encounter.
@@ -265,10 +269,11 @@ func _cast(event: BattleEvent, caster: UnitView) -> void:
 		await _pause(CAST_SECONDS)
 		return
 	_cue("fx:%s" % event.ref)
-	await caster.body.anticipate(speed)
-	var color: Color = SpellFx.color_for(ability)
 	var from: Vector3 = caster.chest()
 	var to: Vector3 = _aim_point(event.tiles, ability, from)
+	caster.body.face(to - from)
+	await caster.body.anticipate(speed)
+	var color: Color = SpellFx.color_for(ability)
 	match SpellFx.style_for(ability):
 		SpellFx.Style.BOLT, SpellFx.Style.ARROW:
 			var arrow: bool = SpellFx.style_for(ability) == SpellFx.Style.ARROW

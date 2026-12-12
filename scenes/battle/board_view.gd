@@ -26,8 +26,9 @@ const WALL_HEIGHT: float = 1.2
 ## Walls on the row nearest the camera are a low railing: a full wall there would project up
 ## the screen and hide the floor row behind it.
 const CURB_HEIGHT: float = 0.25
-const PILLAR_HEIGHT: float = 0.8
-const PILLAR_WIDTH: float = 0.63
+## Pillars: big enough to read as cover (line of sight) at a glance, still under the walls.
+const PILLAR_HEIGHT: float = 1.04
+const PILLAR_WIDTH: float = 0.82
 ## How thick a wall's KayKit face is; the rest of the wall cell is plain stone behind it.
 const WALL_FACE: float = 0.25
 const FLOOR_TILE: PackedScene = preload("res://art/kaykit/dungeon/floor_tile_small.gltf")
@@ -160,6 +161,16 @@ func clear_tiles(layer: StringName) -> void:
 ## World position of the middle of the board.
 func centre() -> Vector3:
 	return _grid.to_global(Vector3(_board.width * 0.5, 0.0, _board.height * 0.5))
+
+
+## Where the heroes come in: the middle of the doors (the board's middle if it has none).
+func doors() -> Vector3:
+	if _board == null or _board.doors.is_empty():
+		return centre()
+	var middle := Vector3.ZERO
+	for door: Vector2i in _board.doors:
+		middle += cell_to_world(door) / _board.doors.size()
+	return middle
 
 
 ## The board in tiles.

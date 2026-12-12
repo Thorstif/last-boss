@@ -90,7 +90,8 @@ func setup(
 
 
 ## Walks through `points` (floor positions) one after another at `speed` times normal, with a
-## little hop per tile, then returns. `delay`: seconds to wait first (heroes filing in).
+## little hop per tile, facing each step, then returns. `delay`: seconds to wait first (heroes
+## filing in).
 func move_along(points: Array[Vector3], speed: float = 1.0, delay: float = 0.0) -> void:
 	if _tween != null:
 		_tween.kill()
@@ -98,10 +99,13 @@ func move_along(points: Array[Vector3], speed: float = 1.0, delay: float = 0.0) 
 	_tween.set_speed_scale(speed)
 	if delay > 0.0:
 		_tween.tween_interval(delay)
+	_tween.tween_callback(body.walk.bind(true))
 	var from: Vector3 = position
 	for point: Vector3 in points:
+		_tween.tween_callback(body.face.bind(point - from))
 		_tween.tween_method(_hop.bind(from, point), 0.0, 1.0, STEP_SECONDS)
 		from = point
+	_tween.tween_callback(body.walk.bind(false))
 	await _tween.finished
 	body.position.y = 0.0
 
@@ -121,6 +125,7 @@ func slide_to(point: Vector3, tiles: int, speed: float = 1.0) -> void:
 func teleport_to(point: Vector3) -> void:
 	if _tween != null:
 		_tween.kill()
+	body.walk(false)
 	position = point
 	body.position = Vector3.ZERO
 

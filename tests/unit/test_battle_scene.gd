@@ -80,3 +80,25 @@ func test_walls_face_the_floor() -> void:
 	assert_almost_eq((left * Vector3.BACK).x, 1.0, 0.001)
 	assert_eq(grid.get_cell_item(Vector3i(0, 1, 0)), BoardView.Item.WALL_BACK, "a corner is plain stone")
 	assert_eq(view.torch_count(), 6)
+
+
+func test_the_boss_awaits_the_heroes_facing_the_doors_and_turns_to_cast() -> void:
+	var board: BoardView = _battle.get_node("%BoardView")
+	var boss: UnitView = _view_of(Battle.BOSS_ID)
+	var throne: Vector3 = board.cell_to_world(Vector2i(4, 2))
+	var doors: Vector3 = board.cell_to_world(Vector2i(4, 10)) - throne
+	assert_almost_eq(boss.body.facing(), wrapf(atan2(doors.x, doors.z), -PI, PI), 0.01, "toward the doors")
+	var presenter: EventPresenter = _battle.get("_presenter")
+	var cast := BattleEvent.make(BattleEvent.Kind.ABILITY_CAST, Battle.BOSS_ID)
+	cast.ref = (presenter.get("_abilities") as Dictionary).keys()[0]
+	cast.tiles = [Vector2i(7, 2)]
+	await presenter.play([cast])
+	var aim: Vector3 = board.cell_to_world(Vector2i(7, 2)) - throne
+	assert_almost_eq(boss.body.facing(), wrapf(atan2(aim.x, aim.z), -PI, PI), 0.01, "toward what it cast at")
+
+
+func _view_of(unit_id: int) -> UnitView:
+	for node: Node in _battle.find_children("*", "", true, false):
+		if node is UnitView and (node as UnitView).unit_id == unit_id:
+			return node
+	return null

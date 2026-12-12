@@ -2,8 +2,9 @@ class_name Figure
 extends Node3D
 ## A unit's model: a KayKit character for its class (art/kaykit, CC0) holding its class's gear,
 ## with its cloak, tabard or robe repainted in the unit's team colour so it still matches its
-## chip on the turn strip. The origin is at the feet; every figure faces the camera (+z), like
-## miniatures turned toward the player. It idles on a loop and can play a few one-shot actions.
+## chip on the turn strip. The origin is at the feet; a new figure faces +z (toward the camera)
+## until UnitBody turns it. It idles on a loop, walks, and plays its class's one-shot actions
+## (KayKit Character Animations, baked into one library by tools/bake_animations.gd).
 ##
 ## Every KayKit model paints itself from one gradient atlas: an 8 x 4 grid of cells, one colour
 ## ramp each, and each region of a model (cape, robe, hat) samples its own cell. Repainting a cell
@@ -11,7 +12,7 @@ extends Node3D
 ##
 ## `paint` recolours the whole figure (a status tint, a white flash, a fade) and `warn` makes it
 ## glow red (low health). Glowing parts (the lich's eyes) keep their glow through both.
-## TODO(review): which KayKit model, gear and repaint each class gets is my call
+## TODO(review): which KayKit model, gear, clips and repaint each class gets is my call
 ## (DECISIONS_TO_REVIEW.md, "KayKit models").
 
 ## KayKit characters are about 2.5 units tall; this makes them about one tile tall.
@@ -19,10 +20,13 @@ const MODEL_SCALE: float = 0.44
 const ATLAS_GRID: Vector2i = Vector2i(8, 4)
 ## Stands for "the unit's team colour" in a look's `paint`.
 const TEAM: Color = Color(0.0, 0.0, 0.0, 0.0)
-const ANIMATIONS: AnimationLibrary = preload("res://art/kaykit/animations/Rig_Medium_General.glb")
-const IDLE: StringName = &"Idle_A"
-## One-shot actions -> KayKit animation.
-const ACTIONS: Dictionary[StringName, StringName] = {&"cast": &"Throw", &"hit": &"Hit_A", &"die": &"Death_A"}
+const ANIMATIONS: AnimationLibrary = preload("res://art/kaykit/animations/clips.res")
+## How fast the walk cycle plays: steps from tile to tile are quick hops.
+const WALK_SPEED: float = 2.5
+## Each action's KayKit clip and where in it to start (seconds), so the blow or release lands as
+## the spell's effect sets off. A class's `clips` override these.
+const CLIPS: Dictionary[StringName, Array] = {&"idle": [&"Idle_A", 0.0], &"walk": [&"Walking_A", 0.0],
+	&"cast": [&"Ranged_Magic_Shoot", 0.0], &"hit": [&"Hit_A", 0.0], &"die": [&"Death_A", 0.0]}
 const KNIGHT: PackedScene = preload("res://art/kaykit/characters/Knight.glb")
 const RANGER: PackedScene = preload("res://art/kaykit/characters/Ranger.glb")
 const MAGE: PackedScene = preload("res://art/kaykit/characters/Mage.glb")
@@ -32,24 +36,35 @@ const SHIELD: PackedScene = preload("res://art/kaykit/weapons/shield_badge_color
 const BOW: PackedScene = preload("res://art/kaykit/weapons/bow_withString.gltf")
 const STAFF: PackedScene = preload("res://art/kaykit/weapons/staff.gltf")
 const LICH_STAFF: PackedScene = preload("res://art/kaykit/weapons/Skeleton_Staff.gltf")
-## Per class: the model, gear per hand bone (`[scene, turn in degrees]`: KayKit's staffs hang
-## upside down from an idle hand, its bow lies flat), parts to hide, atlas cells to repaint (TEAM
-## for the team colour) and how tall it stands (for the health bar).
+## A staff held upright, head up, in the right hand (KayKit's own hold points it forward, which
+## hangs it head-down from an idle hand).
+const UPRIGHT: Vector3 = Vector3(-73.0, 164.0, -67.0)
+## The shield sits on the outside of the forearm instead of around the fist.
+const ON_FOREARM: Vector3 = Vector3(0.0, 0.0, 0.15)
+## Per class: the model; gear per hand bone (`[scene, turn in degrees, offset]`); parts to hide;
+## atlas cells to repaint (TEAM for the team colour); clips that differ from `CLIPS`; size
+## (times one tile); where it stands on its tile (+z is toward the camera); how tall it stands
+## (for the health bar).
 const LOOKS: Dictionary[StringName, Dictionary] = {
-	&"knight": {"model": KNIGHT, "gear": {"handslot.r": [SWORD, Vector3.ZERO], "handslot.l": [SHIELD, Vector3.ZERO]},
-		"hide": [], "paint": {Vector2i(0, 1): TEAM}, "top": 1.0},
-	&"ranger": {"model": RANGER, "gear": {"handslot.l": [BOW, Vector3(90.0, 0.0, 0.0)]}, "hide": [],
-		"paint": {Vector2i(0, 1): TEAM}, "top": 1.0},
-	# The Adventurers' Mage, hatless, in a cream robe under a cape of the team's colour.
-	&"cleric": {"model": MAGE, "gear": {"handslot.r": [STAFF, Vector3(150.0, 0.0, 35.0)]}, "hide": ["Mage_Hat"],
+	&"knight": {"model": KNIGHT, "paint": {Vector2i(0, 1): TEAM}, "gear": {
+			"handslot.r": [SWORD, Vector3.ZERO, Vector3.ZERO], "handslot.l": [SHIELD, Vector3.ZERO, ON_FOREARM]},
+		"clips": {&"cast": [&"Melee_1H_Attack_Chop", 0.35], &"hit": [&"Melee_Block_Hit", 0.0]}},
+	# KayKit's bow clips hold the bow its own way: relaxed at the side with the string up toward
+	# the body, upright when shooting.
+	&"ranger": {"model": RANGER, "paint": {Vector2i(0, 1): TEAM},
+		"gear": {"handslot.l": [BOW, Vector3.ZERO, Vector3.ZERO]},
+		"clips": {&"idle": [&"Ranged_Bow_Idle", 0.0], &"cast": [&"Ranged_Bow_Release", 0.0]}},
+	# The Adventurers' Mage, hatless, in a cream robe under a cape of the team's colour, its staff's
+	# green crystals turned holy gold.
+	&"cleric": {"model": MAGE, "gear": {"handslot.r": [STAFF, UPRIGHT, Vector3.ZERO]}, "hide": ["Mage_Hat"],
 		"paint": {Vector2i(0, 1): Color(0.95, 0.92, 0.84), Vector2i(2, 1): TEAM,
-			Vector2i(7, 1): Color(0.55, 0.42, 0.28)}, "top": 1.0},
-	# The Skeletons' Mage: hat and robe in the team's colour.
-	&"archmage": {"model": LICH, "gear": {"handslot.r": [LICH_STAFF, Vector3(150.0, 0.0, 35.0)]}, "hide": [],
-		"paint": {Vector2i(2, 2): TEAM}, "top": 1.2},
+			Vector2i(7, 1): Color(0.55, 0.42, 0.28), Vector2i(6, 2): Color(1.0, 0.86, 0.42)}},
+	# The Skeletons' Mage, a size up: hat and robe in the team's colour.
+	&"archmage": {"model": LICH, "gear": {"handslot.r": [LICH_STAFF, UPRIGHT, Vector3.ZERO]},
+		"paint": {Vector2i(2, 2): TEAM}, "size": 1.3, "stand": Vector3(0.0, 0.0, 0.16), "top": 1.5},
 }
 ## Unknown kinds: the Mage with its robe in the team colour.
-const FALLBACK: Dictionary = {"model": MAGE, "gear": {}, "hide": [], "paint": {Vector2i(0, 1): TEAM}, "top": 1.0}
+const FALLBACK: Dictionary = {"model": MAGE, "paint": {Vector2i(0, 1): TEAM}}
 const FLASH_ENERGY: float = 1.6
 
 ## Repainted atlases, shared by every figure of the same class and colour.
@@ -57,9 +72,13 @@ static var _atlases: Dictionary[String, Texture2D] = {}
 
 ## How tall the figure stands, for placing the health bar above it (heroes 1, the boss more).
 var top: float = 1.0
+## Where on its tile the figure stands, off the tile's centre (UnitBody places it there).
+var stand: Vector3 = Vector3.ZERO
 
 var _model: Node3D
 var _player: AnimationPlayer
+var _clips: Dictionary[StringName, Array] = {}
+var _walking: bool = false
 var _materials: Array[StandardMaterial3D] = []
 var _glowing: Array[bool] = []
 var _flash: float = 0.0
@@ -71,20 +90,24 @@ static func build(kind: StringName, color: Color) -> Figure:
 	var look: Dictionary = LOOKS.get(kind, FALLBACK)
 	var figure := Figure.new()
 	figure.name = "Figure"
-	figure.top = look["top"]
+	figure.top = look.get("top", 1.0)
+	figure.stand = look.get("stand", Vector3.ZERO)
+	figure._clips = CLIPS.duplicate()
+	figure._clips.merge(look.get("clips", {}) as Dictionary, true)
 	figure._model = (look["model"] as PackedScene).instantiate() as Node3D
-	figure._model.scale = Vector3.ONE * MODEL_SCALE
+	figure._model.scale = Vector3.ONE * MODEL_SCALE * float(look.get("size", 1.0))
 	figure.add_child(figure._model)
 	var skeleton: Skeleton3D = figure._model.find_children("*", "Skeleton3D", true, false)[0]
-	var gear: Dictionary = look["gear"]
+	var gear: Dictionary = look.get("gear", {})
 	for bone: String in gear:
 		var hand := BoneAttachment3D.new()
 		hand.bone_name = bone
 		skeleton.add_child(hand)
 		var held := (gear[bone][0] as PackedScene).instantiate() as Node3D
 		held.rotation_degrees = gear[bone][1]
+		held.position = gear[bone][2]
 		hand.add_child(held)
-	for part: String in look["hide"]:
+	for part: String in look.get("hide", []):
 		for node: Node in figure._model.find_children(part, "MeshInstance3D", true, false):
 			(node as MeshInstance3D).visible = false
 	figure._dress("%s|%s" % [kind, color.to_html()], look["paint"], color)
@@ -115,22 +138,49 @@ func warn(energy: float) -> void:
 	_glow()
 
 
-## Plays a one-shot action (`ACTIONS`: cast, hit, die) at `speed`, then idles again (except
-## after dying: the fallen stay down until `idle`).
+## Plays a one-shot action (cast, hit, die) at `speed`, then idles again (except after dying:
+## the fallen stay down until `idle`).
 func act(action: StringName, speed: float = 1.0) -> void:
-	if _player == null or not ACTIONS.has(action):
+	if _player == null or not _clips.has(action):
 		return
+	_walking = false
 	_player.clear_queue()
-	_player.play(ACTIONS[action], 0.08, speed)
+	_player.play(_clips[action][0], 0.08, speed)
+	_player.seek(_clips[action][1], true)
 	if action != &"die":
-		_player.queue(IDLE)
+		_player.queue(_clips[&"idle"][0])
+
+
+## Seconds an action's clip takes at normal speed (from where it starts).
+func length(action: StringName) -> float:
+	if not _clips.has(action):
+		return 0.0
+	return ANIMATIONS.get_animation(_clips[action][0]).length - float(_clips[action][1])
+
+
+## Walks on the spot (UnitView moves it), or stops and idles.
+func walk(on: bool) -> void:
+	if _player == null or on == _walking:
+		return
+	_walking = on
+	if on:
+		_player.clear_queue()
+		_player.play(_clips[&"walk"][0], 0.1, WALK_SPEED)
+	else:
+		_player.play(_clips[&"idle"][0], 0.15)
 
 
 ## Back to the idle loop at once.
 func idle() -> void:
 	if _player != null:
+		_walking = false
 		_player.clear_queue()
-		_player.play(IDLE)
+		_player.play(_clips[&"idle"][0])
+
+
+## The clip an action plays for this class, for tests.
+func clip(action: StringName) -> StringName:
+	return _clips[action][0] if _clips.has(action) else &""
 
 
 ## The animation playing now ("" for none). For tests and traces.
@@ -201,8 +251,7 @@ func _animate() -> void:
 	_player.name = "Animation"
 	_model.add_child(_player)
 	_player.add_animation_library(&"", ANIMATIONS)
-	ANIMATIONS.get_animation(IDLE).loop_mode = Animation.LOOP_LINEAR
-	_player.play(IDLE)
+	_player.play(_clips[&"idle"][0])
 
 
 ## A copy of a KayKit atlas with `cells` (atlas cell -> colour, TEAM for `team`) repainted: each
