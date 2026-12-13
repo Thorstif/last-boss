@@ -104,7 +104,8 @@ as you go.
   - **Chilled** used to take a tile per AP off the move rate, which at 1 would do nothing. Now
     each step costs 2 AP while Chilled (`Status.CHILL_STEP_AP`); at the old rate of 2 that comes
     out exactly as before.
-  - AP per turn (boss 6, heroes 4), spell costs and ranges are unchanged. See the simulator
+  - Heroes then went from 4 to 5 AP a turn (your call). The boss's 6, spell costs and ranges
+    are unchanged. See the simulator
     numbers in the commit message before deciding whether to retune them.
 - [ ] **Slams.** You asked for push-into-wall damage; it already existed (Force Wave:
   `blocked_damage = 3`, 6 with Shockwave, also when stopped by a pillar or a unit) but looked

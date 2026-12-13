@@ -64,7 +64,7 @@ Combat is individual turns on a 9×11 square grid, paid for with action points, 
 | Board | 9 columns by 11 rows, portrait. Throne at the top, hero door at the bottom, 4–6 pillars between. |
 | Movement | 8-way. A diagonal costs the same as a straight step but cannot cut a wall corner. |
 | Turn order | Every unit acts once per round in a fixed initiative order shown as a portrait strip. |
-| Action points | The boss gets 6 a turn and banks up to 2. Each hero gets 4. Every step costs 1 AP (2 while Chilled); spells cost 1–3. |
+| Action points | The boss gets 6 a turn and banks up to 2. Each hero gets 5. Every step costs 1 AP (2 while Chilled); spells cost 1–3. |
 | Damage | Deterministic. Every preview is exact. |
 | Telegraphs | A hero's strongest move is a wind-up: it marks tiles and resolves on that hero's next turn. The boss can step off, or push or stun the hero to cancel it. |
 | Statuses | Burning, Chilled, Rooted, Stunned, Shielded, Taunted. Heroes never stun the boss. |

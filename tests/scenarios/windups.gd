@@ -15,7 +15,12 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.call_scene(&"debug_place_unit", [1, 3, 7])
 	ctx.call_scene(&"debug_place_unit", [2, 6, 9])
 	await ctx.wait_frames(2)
+	# Whether the AI winds up depends on its AP and the position (with 5 AP the Ranger shoots
+	# twice), so the heroes pass and the Ranger's Aimed Shot is staged: this is about the screen.
+	ctx.call_scene(&"debug_set_hero_ai", [false])
 	await _end_turn(ctx)
+	ctx.call_scene(&"debug_windup", [1, "aimed_shot", 3, 2])
+	await ctx.wait_frames(2)
 	var declared: Dictionary = ctx.state()
 	var windups: Array = declared.get("windups")
 	await ctx.step("the heroes have acted")
@@ -50,7 +55,7 @@ func run(ctx: ScenarioContext) -> void:
 	var after: Dictionary = ctx.state()
 	ctx.expect_eq((after.get("windups") as Array).size(), 0, "the wind-up is gone")
 	ctx.expect(_unit(after, 1).get("cell")[1] > 7, "the Ranger was pushed back")
-	ctx.expect_eq(_unit(after, 0).get("hp"), 54, "and the boss was not hit")
+	ctx.expect_eq(_unit(after, 0).get("hp"), _unit(declared, 0).get("hp"), "and the boss was not hit")
 	await ctx.step("wind-up cancelled")
 
 

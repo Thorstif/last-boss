@@ -1,5 +1,5 @@
 {
-	"checksum": 816243551,
+	"checksum": 1133250784,
 	"record": {
 		"build": "golden",
 		"commands": [
@@ -23,12 +23,11 @@
 				"unit": 2
 			},
 			{
-				"kind": "move",
-				"path": [
-					[
-						4,
-						6
-					]
+				"ability": "shot",
+				"kind": "cast",
+				"target": [
+					4,
+					2
 				],
 				"unit": 2
 			},
@@ -40,8 +39,12 @@
 				"kind": "move",
 				"path": [
 					[
-						3,
+						4,
 						3
+					],
+					[
+						3,
+						4
 					]
 				],
 				"unit": 0
@@ -56,11 +59,11 @@
 				"unit": 0
 			},
 			{
-				"ability": "arcane_bolt",
+				"ability": "blink",
 				"kind": "cast",
 				"target": [
-					3,
-					8
+					4,
+					4
 				],
 				"unit": 0
 			},
@@ -82,11 +85,16 @@
 					[
 						3,
 						5
-					],
-					[
-						3,
-						4
 					]
+				],
+				"unit": 1
+			},
+			{
+				"ability": "strike",
+				"kind": "cast",
+				"target": [
+					4,
+					4
 				],
 				"unit": 1
 			},
@@ -98,12 +106,16 @@
 				"kind": "move",
 				"path": [
 					[
-						4,
-						7
+						5,
+						6
 					],
 					[
-						3,
-						8
+						6,
+						5
+					],
+					[
+						7,
+						4
 					]
 				],
 				"unit": 2
@@ -112,8 +124,8 @@
 				"ability": "shot",
 				"kind": "cast",
 				"target": [
-					3,
-					3
+					4,
+					4
 				],
 				"unit": 2
 			},
@@ -129,16 +141,12 @@
 						3
 					],
 					[
-						5,
-						4
+						3,
+						2
 					],
 					[
-						5,
-						5
-					],
-					[
-						6,
-						6
+						2,
+						2
 					]
 				],
 				"unit": 0
@@ -147,7 +155,242 @@
 				"ability": "arcane_bolt",
 				"kind": "cast",
 				"target": [
-					3,
+					7,
+					4
+				],
+				"unit": 0
+			},
+			{
+				"kind": "end_turn",
+				"unit": 0
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						3,
+						4
+					],
+					[
+						3,
+						3
+					],
+					[
+						3,
+						2
+					]
+				],
+				"unit": 1
+			},
+			{
+				"ability": "taunt",
+				"kind": "cast",
+				"target": [
+					2,
+					2
+				],
+				"unit": 1
+			},
+			{
+				"kind": "end_turn",
+				"unit": 1
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						7,
+						3
+					],
+					[
+						7,
+						2
+					]
+				],
+				"unit": 2
+			},
+			{
+				"ability": "shot",
+				"kind": "cast",
+				"target": [
+					2,
+					2
+				],
+				"unit": 2
+			},
+			{
+				"kind": "end_turn",
+				"unit": 2
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						1,
+						2
+					],
+					[
+						1,
+						3
+					],
+					[
+						1,
+						4
+					],
+					[
+						2,
+						4
+					]
+				],
+				"unit": 0
+			},
+			{
+				"ability": "arcane_bolt",
+				"kind": "cast",
+				"target": [
+					7,
+					2
+				],
+				"unit": 0
+			},
+			{
+				"ability": "blink",
+				"kind": "cast",
+				"target": [
+					1,
+					5
+				],
+				"unit": 0
+			},
+			{
+				"kind": "end_turn",
+				"unit": 0
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						3,
+						3
+					],
+					[
+						3,
+						4
+					],
+					[
+						2,
+						5
+					]
+				],
+				"unit": 1
+			},
+			{
+				"ability": "strike",
+				"kind": "cast",
+				"target": [
+					1,
+					5
+				],
+				"unit": 1
+			},
+			{
+				"kind": "end_turn",
+				"unit": 1
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						2,
+						6
+					],
+					[
+						3,
+						6
+					],
+					[
+						3,
+						7
+					],
+					[
+						4,
+						8
+					]
+				],
+				"unit": 0
+			},
+			{
+				"ability": "arcane_bolt",
+				"kind": "cast",
+				"target": [
+					2,
+					5
+				],
+				"unit": 0
+			},
+			{
+				"kind": "end_turn",
+				"unit": 0
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						3,
+						6
+					],
+					[
+						4,
+						7
+					],
+					[
+						5,
+						8
+					]
+				],
+				"unit": 1
+			},
+			{
+				"ability": "strike",
+				"kind": "cast",
+				"target": [
+					4,
+					8
+				],
+				"unit": 1
+			},
+			{
+				"kind": "end_turn",
+				"unit": 1
+			},
+			{
+				"kind": "move",
+				"path": [
+					[
+						3,
+						8
+					],
+					[
+						2,
+						9
+					]
+				],
+				"unit": 0
+			},
+			{
+				"ability": "arcane_bolt",
+				"kind": "cast",
+				"target": [
+					5,
+					8
+				],
+				"unit": 0
+			},
+			{
+				"ability": "arcane_bolt",
+				"kind": "cast",
+				"target": [
+					5,
 					8
 				],
 				"unit": 0
@@ -161,111 +404,46 @@
 				"path": [
 					[
 						4,
-						4
-					]
-				],
-				"unit": 1
-			},
-			{
-				"ability": "taunt",
-				"kind": "cast",
-				"target": [
-					6,
-					6
-				],
-				"unit": 1
-			},
-			{
-				"kind": "end_turn",
-				"unit": 1
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						3,
-						7
+						9
 					],
 					[
 						3,
-						6
+						10
 					]
 				],
-				"unit": 2
+				"unit": 1
 			},
 			{
-				"ability": "shot",
+				"ability": "strike",
 				"kind": "cast",
 				"target": [
-					6,
-					6
+					2,
+					9
 				],
-				"unit": 2
+				"unit": 1
 			},
 			{
 				"kind": "end_turn",
-				"unit": 2
+				"unit": 1
 			},
 			{
 				"kind": "move",
 				"path": [
 					[
-						5,
-						6
+						3,
+						9
 					],
 					[
 						4,
-						6
-					],
-					[
-						3,
-						7
-					]
-				],
-				"unit": 0
-			},
-			{
-				"ability": "fireball",
-				"kind": "cast",
-				"target": [
-					3,
-					5
-				],
-				"unit": 0
-			},
-			{
-				"kind": "end_turn",
-				"unit": 0
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						5,
-						4
+						9
 					],
 					[
 						5,
-						5
-					]
-				],
-				"unit": 1
-			},
-			{
-				"ability": "charge",
-				"kind": "windup",
-				"target": [
-					3,
-					7
-				],
-				"unit": 1
-			},
-			{
-				"kind": "move",
-				"path": [
+						9
+					],
 					[
-						4,
-						8
+						6,
+						9
 					]
 				],
 				"unit": 0
@@ -274,27 +452,8 @@
 				"ability": "arcane_bolt",
 				"kind": "cast",
 				"target": [
-					5,
-					5
-				],
-				"unit": 0
-			},
-			{
-				"kind": "move",
-				"path": [
-					[
-						4,
-						7
-					]
-				],
-				"unit": 0
-			},
-			{
-				"ability": "arcane_bolt",
-				"kind": "cast",
-				"target": [
-					5,
-					5
+					3,
+					10
 				],
 				"unit": 0
 			}
@@ -307,6 +466,6 @@
 			"upgrades": []
 		}
 	},
-	"rounds": 4,
+	"rounds": 6,
 	"winner": 0
 }

@@ -22,9 +22,10 @@ func _why(state: BattleState, who: int, ability: StringName, target: Vector2i) -
 func test_strike_hits_an_adjacent_enemy_for_3() -> void:
 	var state := TestBattles.from_text(["BK"])
 	_turn_of(state, 1)
+	var before: int = state.unit(1).ap.current
 	_cast(state, 1, &"strike", Vector2i(0, 0))
 	assert_eq(state.unit(0).hp, 57)
-	assert_eq(state.unit(1).ap.current, 2)
+	assert_eq(state.unit(1).ap.current, before - 2, "Strike costs 2 AP")
 
 
 func test_strike_reaches_diagonals_but_not_two_tiles() -> void:

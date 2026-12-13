@@ -22,15 +22,15 @@ func test_a_ranger_threatens_further_than_it_walks() -> void:
 
 
 func test_walking_only_uses_the_ap_the_attack_leaves() -> void:
-	# The knight: 4 AP, a tile per AP. Strike costs 2, so it walks 2 tiles and strikes 1 further.
+	# The knight: 5 AP, a tile per AP. Strike costs 2, so it walks 3 tiles and strikes 1 further.
 	var state := TestBattles.from_text([
 		"B.................",
 		"..................",
 		"..........K.......",
 	])
 	var tiles: Array[Vector2i] = Threat.tiles(state, 1)
-	assert_true(tiles.has(Vector2i(7, 2)), "2 tiles of walking, then a strike reaches 3 away")
-	assert_false(tiles.has(Vector2i(6, 2)), "not 4: walking 4 tiles would leave no AP to strike")
+	assert_true(tiles.has(Vector2i(6, 2)), "3 tiles of walking, then a strike reaches 4 away")
+	assert_false(tiles.has(Vector2i(5, 2)), "not 5: walking 4 tiles would leave too little AP to strike")
 	assert_false(tiles.has(Vector2i(0, 0)), "nowhere near the boss's corner")
 
 

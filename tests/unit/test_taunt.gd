@@ -24,7 +24,7 @@ func _taunted() -> BattleState:
 
 func test_taunt_costs_2_ap_has_range_3_and_cooldown_3() -> void:
 	var state := _taunted()
-	assert_eq(state.unit(1).ap.current, 2)
+	assert_eq(state.unit(1).ap.current, state.unit(1).ap.per_turn - 2, "Taunt costs 2 AP")
 	assert_eq(state.unit(1).cooldowns.get(&"taunt"), 3)
 	var far := TestBattles.from_text(["B...K"])
 	_turn_of(far, 1)
