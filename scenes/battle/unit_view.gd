@@ -25,7 +25,9 @@ const BURN_COLOR: Color = Color(1.0, 0.62, 0.2)
 const PLATE_COLOR: Color = Color(0.03, 0.02, 0.07, 0.62)
 const PLATE_PAD: int = 6
 const PLATE_RADIUS: int = 10
-const PLATE_TOP_TRIM: float = 0.18
+const PLATE_TOP_TRIM: float = 0.45
+## How far the plate sits lower than centred, so the room under the bar matches that above the text.
+const PLATE_DROP: int = 5
 const PREVIEW_COLOR: Color = Color(1.0, 0.5, 0.42)
 ## Status icons: a row just under the health bar, this wide apart (board units).
 const ICON_HEIGHT: float = 1.08
@@ -303,7 +305,7 @@ func _fit_plate() -> void:
 		ceili((top - bar_bottom) / unit) + PLATE_PAD * 2)
 	_plate.texture = _plate_texture(size)
 	_plate.offset = Vector2(-size.x * 0.5, 0.0)
-	_plate.position.y = bar_bottom - PLATE_PAD * unit
+	_plate.position.y = bar_bottom - (PLATE_PAD + PLATE_DROP) * unit
 
 
 ## A white rounded rectangle of `size` pixels, made once per size and shared.
