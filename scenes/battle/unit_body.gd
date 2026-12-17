@@ -29,7 +29,7 @@ const LOW_COLOR: Color = Color(1.0, 0.1, 0.05)
 const SELECT_COLOR: Color = Color(0.55, 0.85, 1.0)
 const SELECT_GLOW: float = 0.3
 const SELECT_PULSE: float = 0.15
-const SELECT_RING: float = 0.56
+const SELECT_RING: float = 0.5
 ## Idle motion: how high the boss hovers.
 const HOVER: float = 0.07
 const HOVER_BOB: float = 0.05

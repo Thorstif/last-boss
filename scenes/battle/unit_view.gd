@@ -16,7 +16,7 @@ const POP_SECONDS: float = 0.8
 const POP_HEIGHT: float = 1.8
 const POP_STACK: float = 0.38
 ## Draw order of floating numbers and words: over the health bar.
-const POP_PRIORITY: int = 7
+const POP_PRIORITY: int = 10
 const DODGE_COLOR: Color = Color(1.0, 0.86, 0.4)
 const BURN_COLOR: Color = Color(1.0, 0.62, 0.2)
 ## The health text while a spell is aimed at the unit: what it would lose ("-5").
@@ -84,6 +84,8 @@ func setup(
 	_label.pixel_size = 0.01
 	_label.font_size = 30
 	_label.outline_size = 8
+	_label.render_priority = 3
+	_label.outline_render_priority = 2
 	_label.position.y = LABEL_HEIGHT + _lift
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM  # extra lines grow up, off the bar
 	if veteran:
@@ -93,7 +95,9 @@ func setup(
 	_plate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_plate.no_depth_test = true
 	_plate.shaded = false
-	_plate.render_priority = -3  # under every label and bar, so it never covers a neighbour's text
+	# Draw order: floor highlights (0), every unit's plate (1), then text and bars, so a plate
+	# never covers a neighbour's text and no highlight covers a plate.
+	_plate.render_priority = 1
 	_plate.pixel_size = _label.pixel_size
 	_plate.centered = false
 	_plate.modulate = PLATE_COLOR

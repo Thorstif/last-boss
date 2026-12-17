@@ -65,7 +65,9 @@ func test_the_clerics_staff_crystals_shine_holy_gold() -> void:
 func test_the_boss_is_a_size_up_and_stands_toward_the_front_of_its_tile() -> void:
 	var boss: Figure = autofree(Figure.build(&"archmage", Color.PURPLE))
 	var hero: Figure = autofree(Figure.build(&"cleric", Color.BLUE))
-	assert_almost_eq(boss.get_child(0).scale.x / hero.get_child(0).scale.x, 1.3, 0.001)
+	assert_almost_eq(boss.get_child(0).scale.x / Figure.MODEL_SCALE, 1.3, 0.001)
+	assert_almost_eq(hero.get_child(0).scale.x / Figure.MODEL_SCALE, Figure.HERO_SIZE, 0.001,
+		"heroes are a little bigger than the base scale too, but still smaller than the boss")
 	assert_gt(boss.stand.z, 0.0, "nudged toward the camera")
 	var body: UnitBody = add_child_autofree(UnitBody.new())
 	body.setup(Color.PURPLE, &"archmage")

@@ -17,9 +17,9 @@ const DISTANCE: float = 3.2
 const FOV: float = 15.5
 ## The camera's turn off straight ahead (degrees), for a three-quarter view.
 const TURN: float = 25.0
-## Units whose frame needs nudging: the boss's hat rises well above its head.
-const AIM_EXTRA: Dictionary[StringName, float] = {&"archmage": 0.06}
-const FOV_EXTRA: Dictionary[StringName, float] = {&"archmage": 4.5}
+## Units whose frame needs nudging: the boss sits higher, its tall hat cropped by the top edge.
+const AIM_EXTRA: Dictionary[StringName, float] = {&"archmage": -0.05}
+const FOV_EXTRA: Dictionary[StringName, float] = {&"archmage": 2.0}
 
 
 func _initialize() -> void:

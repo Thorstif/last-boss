@@ -17,6 +17,9 @@ extends Node3D
 
 ## KayKit characters are about 2.5 units tall; this makes them about one tile tall.
 const MODEL_SCALE: float = 0.44
+## Heroes (every look without its own "size") stand this much bigger than that, and their health
+## bars rise to match.
+const HERO_SIZE: float = 1.1
 const ATLAS_GRID: Vector2i = Vector2i(8, 4)
 ## Stands for "the unit's team colour" in a look's `paint`.
 const TEAM: Color = Color(0.0, 0.0, 0.0, 0.0)
@@ -84,7 +87,7 @@ static var _atlases: Dictionary[String, Texture2D] = {}
 ## Trimmed hats, shared by every figure of the same class.
 static var _hats: Dictionary[StringName, Mesh] = {}
 
-## How tall the figure stands, for placing the health bar above it (heroes 1, the boss more).
+## How tall the figure stands, for placing the health bar above it (heroes 1.1, the boss more).
 var top: float = 1.0
 ## Where on its tile the figure stands, off the tile's centre (UnitBody places it there).
 var stand: Vector3 = Vector3.ZERO
@@ -106,12 +109,12 @@ static func build(kind: StringName, color: Color) -> Figure:
 	var look: Dictionary = LOOKS.get(kind, FALLBACK)
 	var figure := Figure.new()
 	figure.name = "Figure"
-	figure.top = look.get("top", 1.0)
+	figure.top = look.get("top", HERO_SIZE)
 	figure.stand = look.get("stand", Vector3.ZERO)
 	figure._clips = CLIPS.duplicate()
 	figure._clips.merge(look.get("clips", {}) as Dictionary, true)
 	figure._model = (look["model"] as PackedScene).instantiate() as Node3D
-	figure._model.scale = Vector3.ONE * MODEL_SCALE * float(look.get("size", 1.0))
+	figure._model.scale = Vector3.ONE * MODEL_SCALE * float(look.get("size", HERO_SIZE))
 	figure.add_child(figure._model)
 	var skeleton: Skeleton3D = figure._model.find_children("*", "Skeleton3D", true, false)[0]
 	figure._skeleton = skeleton

@@ -60,6 +60,8 @@ const BOARD_LIFT: float = 24.0
 ## and its tap area reaches up into the top margin and down into the gap under the row.
 const SPEED_REACH_UP: float = 24.0
 const SPEED_REACH_DOWN: float = 10.0
+## And its box draws this much inside its slot, top and bottom: shorter to look at, same to tap.
+const SPEED_INSET: float = 5.0
 ## Landscape: width of the right-hand action column, in canvas units.
 const SIDE_WIDTH: float = 460.0
 
@@ -126,7 +128,7 @@ func setup(abilities: Array[AbilityDef], icons: UiIcons) -> void:
 	ButtonFx.dress(_end_turn_button, _icons.end_turn, 40, true)
 	ButtonFx.dress(_cancel_button, _icons.cancel, 36, true)
 	ButtonFx.dress(_speed_button, _icons.speed, 32, true)
-	_reach_beyond_its_look(_speed_button, SPEED_REACH_UP, SPEED_REACH_DOWN)
+	_reach_beyond_its_look(_speed_button, SPEED_REACH_UP, SPEED_REACH_DOWN, SPEED_INSET)
 	for ability: AbilityDef in abilities:
 		var button := Button.new()
 		button.name = "Ability_%s" % ability.id
@@ -305,18 +307,20 @@ func _apply_layout() -> void:
 	layout_changed.emit()
 
 
-## Makes `button`'s tap area reach `up` and `down` canvas units past what it draws: the rect
-## grows, its look (every state's box, and the content inside it) stays where it was.
-func _reach_beyond_its_look(button: Button, up: float, down: float) -> void:
+## Makes `button`'s tap area reach `up` and `down` canvas units past its slot: the rect grows,
+## its look (every state's box, and the content inside it) stays in the slot, drawn `inset`
+## units in from the slot's top and bottom.
+func _reach_beyond_its_look(button: Button, up: float, down: float, inset: float = 0.0) -> void:
 	button.offset_top = -up
 	button.offset_bottom = down
 	for state: StringName in ButtonFx.BUTTON_STATES:
 		var style: StyleBox = button.get_theme_stylebox(state).duplicate() as StyleBox
+		# The content stays centred in the slot: an even inset needs no extra padding.
 		style.content_margin_top = maxf(style.content_margin_top, 0.0) + up
 		style.content_margin_bottom = maxf(style.content_margin_bottom, 0.0) + down
 		if style is StyleBoxFlat:
-			(style as StyleBoxFlat).expand_margin_top = -up
-			(style as StyleBoxFlat).expand_margin_bottom = -down
+			(style as StyleBoxFlat).expand_margin_top = -up - inset
+			(style as StyleBoxFlat).expand_margin_bottom = -down - inset
 		button.add_theme_stylebox_override(state, style)
 	button.add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())  # a focus ring would show the full rect
 

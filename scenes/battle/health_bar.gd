@@ -27,6 +27,9 @@ const LOW_RATIO: float = 0.3
 const SKULL: Texture2D = preload("res://art/icons/lethal.svg")
 ## How far above the bar the skull sits: over the unit's health text.
 const SKULL_RISE: float = 0.95
+## Draw order of the back strip; the others stack above it. Above the floor's highlights (0) and
+## the unit's backplate (1), see `UnitView`.
+const PRIORITY: int = 2
 
 ## White pill textures shared by every bar, one per width and end shape (see `_pill`).
 static var _pills: Dictionary[Vector3i, ImageTexture] = {}
@@ -51,20 +54,20 @@ var _blink_time: float = 0.0
 func setup(max_hp: int) -> void:
 	_max_hp = maxi(max_hp, 1)
 	_hp = max_hp
-	add_child(_strip(BACK, 0))
-	_trail = _strip(TRAIL, 1)
+	add_child(_strip(BACK, PRIORITY))
+	_trail = _strip(TRAIL, PRIORITY + 1)
 	add_child(_trail)
-	_fill = _strip(FULL, 2)
+	_fill = _strip(FULL, PRIORITY + 2)
 	add_child(_fill)
-	_shield_strip = _strip(SHIELD, 3)
+	_shield_strip = _strip(SHIELD, PRIORITY + 3)
 	add_child(_shield_strip)
-	_chunk = _strip(PREVIEW, 4)
+	_chunk = _strip(PREVIEW, PRIORITY + 4)
 	add_child(_chunk)
 	_skull = Sprite3D.new()
 	_skull.texture = SKULL
 	_skull.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_skull.no_depth_test = true
-	_skull.render_priority = 5
+	_skull.render_priority = PRIORITY + 5
 	_skull.pixel_size = 0.4 / maxf(SKULL.get_width(), 1.0)
 	_skull.position = Vector3(0.0, SKULL_RISE, 0.0)
 	add_child(_skull)
