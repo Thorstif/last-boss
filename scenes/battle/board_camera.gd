@@ -6,11 +6,11 @@ extends Camera3D
 
 const PITCH_DEGREES: float = 50.0
 const DISTANCE: float = 30.0
-## Spare world units above and below so nothing touches the screen edge.
-const MARGIN: float = 0.5
+## Spare world units above and below: a sliver, so the walls never touch the HUD or the edge.
+const MARGIN: float = 0.2
 ## How much of the wall ring's depth stays in view on each side (0 to 1): the floor fills the
 ## screen and the walls run off its edges.
-const WALL_SHOWN: float = 0.35
+const WALL_SHOWN: float = 0.2
 ## Shake: the furthest the view jolts at full strength (world units), and how fast it calms.
 const SHAKE_REACH: float = 0.22
 const SHAKE_DECAY: float = 2.6
@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 ## `centre`: the point to look at. `board_size`: the board in tiles, walls included. `max_height`:
 ## the tallest piece, which pokes up and so needs a little more vertical room. `aspect`: width /
 ## height. The view fits the floor plus `WALL_SHOWN` of the wall ring on each side: on a 390 px
-## phone the 7 floor columns get about 51 px each (the design's tap-target floor is 43).
+## phone the 7 floor columns get about 53 px each (the design's tap-target floor is 43).
 ## `top_inset` and `bottom_inset` are the fractions of the screen height the HUD covers: the
 ## board is fitted into the band between them, so no tile sits under a button. `right_inset` is
 ## the fraction of the width a side column covers (landscape); the board centres in what is left.
