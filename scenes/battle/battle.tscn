@@ -99,11 +99,20 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 
-[node name="SpeedButton" type="Button" parent="Hud/UiRoot/TopMargin/Top/HeaderRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(100, 90)
+[node name="SpeedHolder" type="Control" parent="Hud/UiRoot/TopMargin/Top/HeaderRow"]
+custom_minimum_size = Vector2(100, 56)
 layout_mode = 2
 size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="SpeedButton" type="Button" parent="Hud/UiRoot/TopMargin/Top/HeaderRow/SpeedHolder"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 theme_override_font_sizes/font_size = 22
 text = "Speed 1x"
 icon_alignment = 1
@@ -152,7 +161,14 @@ theme_override_constants/separation = 14
 [node name="ApRow" type="HBoxContainer" parent="Hud/UiRoot/ActionBar/Rows"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="StepsLabel" type="Label" parent="Hud/UiRoot/ActionBar/Rows/ApRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 22
 
 [node name="ApPips" type="Control" parent="Hud/UiRoot/ActionBar/Rows/ApRow"]
 unique_name_in_owner = true
@@ -160,12 +176,6 @@ layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 script = ExtResource("9_pips")
-
-[node name="StepsLabel" type="Label" parent="Hud/UiRoot/ActionBar/Rows/ApRow"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 22
 
 [node name="AbilityRow" type="GridContainer" parent="Hud/UiRoot/ActionBar/Rows"]
 unique_name_in_owner = true

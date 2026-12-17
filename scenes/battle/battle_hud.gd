@@ -53,6 +53,10 @@ const LANDSCAPE_ASPECT: float = 1.1
 ## Canvas units at the top kept clear of the board: the header row, the turn strip and a
 ## two-line hint.
 const TOP_RESERVE: float = 300.0
+## The speed button looks this much shorter than it is, above and below: its row stays slim,
+## and its tap area reaches up into the top margin and down into the gap under the row.
+const SPEED_REACH_UP: float = 24.0
+const SPEED_REACH_DOWN: float = 10.0
 ## Landscape: width of the right-hand action column, in canvas units.
 const SIDE_WIDTH: float = 460.0
 
@@ -119,6 +123,7 @@ func setup(abilities: Array[AbilityDef], icons: UiIcons) -> void:
 	ButtonFx.dress(_end_turn_button, _icons.end_turn, 40, true)
 	ButtonFx.dress(_cancel_button, _icons.cancel, 36, true)
 	ButtonFx.dress(_speed_button, _icons.speed, 32, true)
+	_reach_beyond_its_look(_speed_button, SPEED_REACH_UP, SPEED_REACH_DOWN)
 	for ability: AbilityDef in abilities:
 		var button := Button.new()
 		button.name = "Ability_%s" % ability.id
@@ -136,8 +141,8 @@ func setup(abilities: Array[AbilityDef], icons: UiIcons) -> void:
 func refresh(state: BattleState, boss_id: int, model: Model) -> void:
 	_header.text = model.header
 	_ap_pips.set_ap(model.ap_current, model.ap_maximum, model.ap_per_turn, model.preview_cost)
-	# One piece (no-break spaces): on a narrow screen the whole label moves down a line.
-	_steps_label.text = "AP\u00a0%d/%d" % [model.ap_current, model.ap_maximum]
+	# One piece (no-break spaces), so it never splits.
+	_steps_label.text = "%d/%d\u00a0AP" % [model.ap_current, model.ap_maximum]
 	if model.free_steps > 0:
 		_steps_label.text += "  +%d\u00a0free\u00a0step%s" % [model.free_steps, "" if model.free_steps == 1 else "s"]
 	_status.text = model.hint
@@ -295,6 +300,22 @@ func _apply_layout() -> void:
 		banner.anchor_right = 1.0
 		subtitle.place(0.0, -_action_bar.offset_top + 8.0, 600.0)
 	layout_changed.emit()
+
+
+## Makes `button`'s tap area reach `up` and `down` canvas units past what it draws: the rect
+## grows, its look (every state's box, and the content inside it) stays where it was.
+func _reach_beyond_its_look(button: Button, up: float, down: float) -> void:
+	button.offset_top = -up
+	button.offset_bottom = down
+	for state: StringName in ButtonFx.BUTTON_STATES:
+		var style: StyleBox = button.get_theme_stylebox(state).duplicate() as StyleBox
+		style.content_margin_top = maxf(style.content_margin_top, 0.0) + up
+		style.content_margin_bottom = maxf(style.content_margin_bottom, 0.0) + down
+		if style is StyleBoxFlat:
+			(style as StyleBoxFlat).expand_margin_top = -up
+			(style as StyleBoxFlat).expand_margin_bottom = -down
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_stylebox_override(&"focus", StyleBoxEmpty.new())  # a focus ring would show the full rect
 
 
 ## A card is taken: the battle moves on at once, and the card's picture flies to the spell it

@@ -22,7 +22,9 @@ func run(ctx: ScenarioContext) -> void:
 				off_screen.append("(%d,%d)" % [x, y])
 	ctx.expect(off_screen.is_empty(),
 		"every floor cell and the gateway is on screen; off screen: %s" % ", ".join(off_screen))
-	if visible.size.y > visible.size.x:  # portrait: width is what limits the view
+	# A tall phone (390 x 844): width is what limits the view. Wider portraits (600 x 1000, a
+	# phone browser with its bars) are limited by height and keep the side walls in view.
+	if visible.size.x / visible.size.y < 0.5:
 		var side: Vector2 = ctx.call_scene(&"debug_cell_to_screen", [0, 5])
 		ctx.expect(side.x < 0.0, "the left wall runs off the screen's edge (its middle at x %.0f)" % side.x)
 	await ctx.wait_frames(2)
