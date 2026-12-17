@@ -151,7 +151,7 @@ func _ready() -> void:
 	add_child(_grade)
 	_fade = ScreenFade.new()
 	add_child(_fade)
-	_hud.setup(boss_def.abilities, ui_icons, BuildInfo.version())
+	_hud.setup(boss_def.abilities, ui_icons)
 	_hud.ability_pressed.connect(_on_ability_pressed)
 	_hud.ability_held.connect(_on_ability_held)
 	_hud.cancel_pressed.connect(_on_cancel_pressed)

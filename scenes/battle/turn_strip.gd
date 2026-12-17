@@ -3,9 +3,10 @@ extends HBoxContainer
 ## The turn-order strip across the top: every living unit from the one acting now onwards, in
 ## its body colour, with its portrait (or its initial). The one acting has a gold border and
 ## gently pulses; a hero the player has tapped (inspected) has a steady cool-blue border. Tapping
-## a chip reports its unit, so it works like tapping that unit on the board. Chips are tap
-## targets, so they are 48 px or more on a phone; five of them fill a phone's top row, which is
-## why the Resolve counter (`resolve_badge`) sits in the header row instead.
+## a chip reports its unit, so it works like tapping that unit on the board. A chevron between
+## chips points the way the turns go. Chips are tap targets, so they are 48 px or more on a
+## phone; five of them and their chevrons fill a phone's width, which is why the strip has a row
+## of its own and the Resolve counter (`resolve_badge`) sits in the header row.
 
 ## A chip was tapped.
 signal unit_tapped(unit_id: int)
@@ -19,6 +20,8 @@ const VETERAN_STAR: Color = Color(1.0, 0.84, 0.30)
 ## TODO(review): part of the provisional Resolve rule; see DECISIONS_TO_REVIEW.md.
 const RESOLVE_WARNING: int = 2
 const PULSE_GLOW: float = 0.3
+const CHEVRON: String = "\u203a"
+const CHEVRON_COLOR: Color = Color(0.62, 0.6, 0.72)
 
 ## The unit shown as acting, and the one shown as selected (-1: none). Read by traces.
 var acting_id: int = -1
@@ -47,6 +50,8 @@ func show_order(state: BattleState, boss_id: int, acting: int) -> void:
 	for offset: int in order.size():
 		var unit: UnitState = state.unit(order[(start + offset) % order.size()])
 		if unit.is_alive():
+			if not _chips.is_empty():
+				add_child(_chevron())
 			var chip: Button = _chip(unit, unit.id == boss_id)
 			add_child(chip)
 			_chips[unit.id] = chip
@@ -134,6 +139,17 @@ func _chip(unit: UnitState, is_boss: bool) -> Button:
 	return chip
 
 
+## The "then" between two chips.
+func _chevron() -> Label:
+	var chevron := Label.new()
+	chevron.text = CHEVRON
+	chevron.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chevron.add_theme_font_size_override("font_size", 44)
+	chevron.add_theme_color_override("font_color", CHEVRON_COLOR)
+	chevron.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return chevron
+
+
 ## The veteran's mark in a chip's top-right corner (the "*" a lettered chip has).
 func _star() -> Label:
 	var star := Label.new()
@@ -185,7 +201,6 @@ func _restyle(unit_id: int) -> void:
 ## Each chip's text (its first child is always its label), for traces.
 func chip_texts() -> Array:
 	var texts: Array = []
-	for chip: Node in get_children():
-		if not chip.is_queued_for_deletion():
-			texts.append((chip.get_child(0) as Label).text)
+	for chip: Button in _chips.values():
+		texts.append((chip.get_child(0) as Label).text)
 	return texts

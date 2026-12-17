@@ -78,8 +78,12 @@ func test_the_strip_starts_from_the_unit_shown_acting_and_marks_the_selected_one
 	add_child_autofree(strip)
 	strip.show_order(state, 0, 2)
 	assert_eq(strip.acting_id, 2)
-	assert_eq(strip.get_child(0).name, &"Turn_2", "the hero acting on screen comes first")
-	assert_eq(strip.get_child_count(), 3, "then the others, round the order")
+	var names: Array = strip.get_children().map(func(child: Node) -> String:
+		return String(child.name) if child is Button else (child as Label).text)
+	var then: String = TurnStrip.CHEVRON
+	assert_eq(names, ["Turn_2", then, "Turn_0", then, "Turn_1"],
+		"the hero acting on screen first, then the others round the order, a chevron between each two")
+	assert_eq(strip.chip_texts().size(), 3, "traces see only the chips")
 	strip.set_selected(1)
 	assert_eq(strip.selected_id, 1)
 	var selected := strip.get_node("Turn_1") as Button

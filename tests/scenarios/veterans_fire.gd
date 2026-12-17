@@ -42,19 +42,25 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(ctx.state().get("turn_owner"), "boss", "back to the boss")
 	await ctx.step("next boss turn")
 
-	# The fullest top bar: the boss and four veterans beside the speed button, Resolve showing.
+	# The fullest top bar: the boss and four veterans on their own row under the fight, the round,
+	# the Resolve counter and the speed button.
 	ctx.call_scene(&"debug_set_round", [8])
 	await ctx.wait_frames(3)
 	var strip: Array = ctx.state().get("turn_strip")
 	ctx.expect_eq(strip.size(), 5, "five chips (%s)" % [strip])
 	ctx.expect((ctx.state().get("hint") as String).contains("Resolve +2"), "and the Resolve counter in the header")
 	var buttons: Dictionary = ctx.call_scene(&"debug_buttons", [])
-	var speed_left: float = float(buttons["SpeedButton"]["center"][0]) - float(buttons["SpeedButton"]["size"][0]) * 0.5
+	var speed: Dictionary = buttons["SpeedButton"]
+	var speed_right: float = float(speed["center"][0]) + float(speed["size"][0]) * 0.5
+	var speed_bottom: float = float(speed["center"][1]) + float(speed["size"][1]) * 0.5
 	var right: float = 0.0
+	var top: float = INF
 	for name: String in buttons:
 		if name.begins_with("Turn_"):
 			right = maxf(right, float(buttons[name]["center"][0]) + float(buttons[name]["size"][0]) * 0.5)
-	ctx.expect(right < speed_left, "the chips stay clear of the speed button (%d < %d)" % [right, speed_left])
+			top = minf(top, float(buttons[name]["center"][1]) - float(buttons[name]["size"][1]) * 0.5)
+	ctx.expect(right <= speed_right + 1.0, "the chips fit inside the top bar (%d <= %d)" % [right, speed_right])
+	ctx.expect(top >= speed_bottom, "on a row under the speed button (%d >= %d)" % [top, speed_bottom])
 	await ctx.step("full turn strip")
 
 

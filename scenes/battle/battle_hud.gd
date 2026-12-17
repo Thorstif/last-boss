@@ -1,9 +1,9 @@
 class_name BattleHud
 extends Control
-## The battle screen's controls: the top bar (turn order, fight and round, AP pips, hint), the
-## action bar (spells, Cancel / Undo, End turn) and the overlays (upgrade pick, Guild notice, run
-## summary). It only shows what Battle tells it to and reports presses as signals; it never
-## reads or changes the battle itself.
+## The battle screen's controls: the top bar (fight and round with the speed button, then the
+## turn order, then the hint), the action bar (AP pips, spells, Cancel / Undo, End turn) and the
+## overlays (upgrade pick, Guild notice, run summary). It only shows what Battle tells it to and
+## reports presses as signals; it never reads or changes the battle itself.
 ##
 ## Portrait: top bar across the top, action bar across the bottom. Landscape (desktop): the
 ## action bar becomes a column on the right edge, so the board gets the full height.
@@ -50,7 +50,8 @@ class Model:
 const LONG_PRESS_SECONDS: float = 0.5
 ## Wider than this (width / height) is landscape.
 const LANDSCAPE_ASPECT: float = 1.1
-## Canvas units at the top kept clear of the board for the turn strip and three status lines.
+## Canvas units at the top kept clear of the board: the header row, the turn strip and a
+## two-line hint.
 const TOP_RESERVE: float = 300.0
 ## Landscape: width of the right-hand action column, in canvas units.
 const SIDE_WIDTH: float = 460.0
@@ -86,7 +87,6 @@ var _notice: GuildNotice
 @onready var _ability_grid: GridContainer = %AbilityRow
 @onready var _cancel_button: Button = %CancelButton
 @onready var _end_turn_button: Button = %EndTurnButton
-@onready var _version_label: Label = %VersionLabel
 
 
 func _ready() -> void:
@@ -113,13 +113,12 @@ func _ready() -> void:
 
 
 ## Builds the spell buttons and puts the icons on. Call once, before the first refresh.
-func setup(abilities: Array[AbilityDef], icons: UiIcons, version: String) -> void:
+func setup(abilities: Array[AbilityDef], icons: UiIcons) -> void:
 	_icons = icons if icons != null else UiIcons.new()
 	_abilities = abilities
 	ButtonFx.dress(_end_turn_button, _icons.end_turn, 40, true)
 	ButtonFx.dress(_cancel_button, _icons.cancel, 36, true)
 	ButtonFx.dress(_speed_button, _icons.speed, 32, true)
-	_version_label.text = "build %s" % version
 	for ability: AbilityDef in abilities:
 		var button := Button.new()
 		button.name = "Ability_%s" % ability.id
@@ -131,6 +130,7 @@ func setup(abilities: Array[AbilityDef], icons: UiIcons, version: String) -> voi
 		button.gui_input.connect(_on_ability_gui_input.bind(ability.id))
 		_ability_grid.add_child(button)
 		_ability_buttons[ability.id] = button
+	_apply_layout()  # the action bar is as tall as its rows, spell buttons included
 
 
 func refresh(state: BattleState, boss_id: int, model: Model) -> void:
@@ -286,10 +286,10 @@ func _apply_layout() -> void:
 		_action_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		_action_bar.offset_left = 0.0
 		_action_bar.offset_right = 0.0
-		_action_bar.offset_top = -334.0
 		_action_bar.offset_bottom = 0.0
 		_action_bar.add_theme_constant_override("margin_top", 0)
 		_ability_grid.columns = maxi(_ability_grid.get_child_count(), 5)
+		_action_bar.offset_top = -_action_bar.get_combined_minimum_size().y
 		_top.offset_right = 0.0
 		_summary.anchor_right = RunSummary.ANCHOR_RIGHT
 		banner.anchor_right = 1.0

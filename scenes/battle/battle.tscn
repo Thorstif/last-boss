@@ -74,7 +74,7 @@ offset_bottom = 90.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_constants/margin_left = 40
-theme_override_constants/margin_top = 40
+theme_override_constants/margin_top = 28
 theme_override_constants/margin_right = 40
 
 [node name="Top" type="VBoxContainer" parent="Hud/UiRoot/TopMargin"]
@@ -82,53 +82,40 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 12
 
-[node name="TopRow" type="HBoxContainer" parent="Hud/UiRoot/TopMargin/Top"]
+[node name="HeaderRow" type="HBoxContainer" parent="Hud/UiRoot/TopMargin/Top"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 18
 
-[node name="TurnStrip" type="HBoxContainer" parent="Hud/UiRoot/TopMargin/Top/TopRow"]
+[node name="HeaderLabel" type="Label" parent="Hud/UiRoot/TopMargin/Top/HeaderRow"]
 unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"HeaderLabel"
+text = "Fight 1/6 - Round 1"
+
+[node name="HeaderSpacer" type="Control" parent="Hud/UiRoot/TopMargin/Top/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-theme_override_constants/separation = 6
-script = ExtResource("7_strip")
 
-[node name="SpeedButton" type="Button" parent="Hud/UiRoot/TopMargin/Top/TopRow"]
+[node name="SpeedButton" type="Button" parent="Hud/UiRoot/TopMargin/Top/HeaderRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(100, 90)
 layout_mode = 2
+size_flags_vertical = 4
 theme_override_font_sizes/font_size = 22
 text = "Speed 1x"
 icon_alignment = 1
 vertical_icon_alignment = 0
 expand_icon = true
 
-[node name="HeaderRow" type="HFlowContainer" parent="Hud/UiRoot/TopMargin/Top"]
+[node name="TurnStrip" type="HBoxContainer" parent="Hud/UiRoot/TopMargin/Top"]
+unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/h_separation = 18
-theme_override_constants/v_separation = 4
-
-[node name="HeaderLabel" type="Label" parent="Hud/UiRoot/TopMargin/Top/HeaderRow"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"HeaderLabel"
-text = "Fight 1/6 - Round 1"
-
-[node name="ApPips" type="Control" parent="Hud/UiRoot/TopMargin/Top/HeaderRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-script = ExtResource("9_pips")
-
-[node name="StepsLabel" type="Label" parent="Hud/UiRoot/TopMargin/Top/HeaderRow"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 22
+theme_override_constants/separation = 6
+script = ExtResource("7_strip")
 
 [node name="HintPanel" type="PanelContainer" parent="Hud/UiRoot/TopMargin/Top"]
 layout_mode = 2
@@ -155,12 +142,30 @@ grow_vertical = 0
 mouse_filter = 2
 theme_override_constants/margin_left = 40
 theme_override_constants/margin_right = 40
-theme_override_constants/margin_bottom = 56
+theme_override_constants/margin_bottom = 28
 
 [node name="Rows" type="VBoxContainer" parent="Hud/UiRoot/ActionBar"]
 layout_mode = 2
 mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="ApRow" type="HBoxContainer" parent="Hud/UiRoot/ActionBar/Rows"]
+layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 18
+
+[node name="ApPips" type="Control" parent="Hud/UiRoot/ActionBar/Rows/ApRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("9_pips")
+
+[node name="StepsLabel" type="Label" parent="Hud/UiRoot/ActionBar/Rows/ApRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 22
 
 [node name="AbilityRow" type="GridContainer" parent="Hud/UiRoot/ActionBar/Rows"]
 unique_name_in_owner = true
@@ -195,22 +200,3 @@ theme_override_font_sizes/font_size = 30
 disabled = true
 text = "End turn"
 
-[node name="VersionLabel" type="Label" parent="Hud/UiRoot"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -300.0
-offset_top = -50.0
-offset_right = -40.0
-offset_bottom = -22.0
-grow_horizontal = 0
-grow_vertical = 0
-mouse_filter = 2
-theme_type_variation = &"MutedLabel"
-theme_override_font_sizes/font_size = 16
-text = "build dev"
-horizontal_alignment = 2
