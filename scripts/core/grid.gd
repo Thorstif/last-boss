@@ -91,13 +91,18 @@ static func path_to(result: FloodResult, target: Vector2i) -> Array[Vector2i]:
 
 
 ## Whether `from` can see `to`: a straight line between the cell centres that no wall or pillar
-## crosses. Units never block sight. Symmetric: the answer is the same either way round.
+## crosses. Units never block sight. Symmetric both ways round and in mirror image: where the
+## line runs exactly along a pillar's edge, the two ways of stepping past it can disagree, and
+## sight is clear if either way is.
+## TODO(review): a line grazing a pillar's edge counts as clear (see DECISIONS_TO_REVIEW.md).
 static func has_sight(board: BoardDef, from: Vector2i, to: Vector2i) -> bool:
-	var start: Vector2i = from
-	var finish: Vector2i = to
-	if start.x > finish.x or (start.x == finish.x and start.y > finish.y):
-		start = to
-		finish = from
+	return _line_clear(board, from, to) or _line_clear(board, to, from)
+
+
+## Steps from `start` to `finish` one cell at a time (Bresenham) and reports whether no cell in
+## between blocks sight. Where the line passes exactly between two cells it picks one, and which
+## one depends on the direction of the walk: `has_sight` walks both ways.
+static func _line_clear(board: BoardDef, start: Vector2i, finish: Vector2i) -> bool:
 	var dx: int = absi(finish.x - start.x)
 	var dy: int = absi(finish.y - start.y)
 	var step_x: int = 1 if start.x < finish.x else -1

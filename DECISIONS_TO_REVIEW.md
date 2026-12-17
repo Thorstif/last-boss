@@ -7,6 +7,13 @@ as you go.
 
 ## Rules
 
+- [ ] **A line of sight that grazes a pillar's edge counts as clear.** From the throne, the lines
+  to (3, 8) and (5, 8) run exactly along the edge of the middle pillar. The old rule settled such
+  ties by walk direction, so the left one was in sight and its mirror image was not. Now sight is
+  clear if either way of stepping past the edge is, so mirrored positions always agree. The
+  other fair choice was "blocked if either way is": fewer shots past pillars, for both sides.
+  Where: `Grid.has_sight` in `scripts/core/grid.gd`. To flip it: `and` instead of `or`.
+
 - [ ] **The boss opens every fight (your call); how the quicker heroes fit in (mine).** You asked
   for the boss to act first in round 1. I made round 1 start at the boss in the usual
   initiative order, so heroes quicker than the boss (the Ranger, initiative 14) take their first
