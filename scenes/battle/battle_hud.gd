@@ -53,6 +53,9 @@ const LANDSCAPE_ASPECT: float = 1.1
 ## Canvas units at the top kept clear of the board: the header row, the turn strip and a
 ## two-line hint.
 const TOP_RESERVE: float = 300.0
+## Portrait: the board's band sits this much higher than the HUD bars alone would put it, for
+## air between the board and the AP pips. With a two-line hint the far wall's top tucks under it.
+const BOARD_LIFT: float = 24.0
 ## The speed button looks this much shorter than it is, above and below: its row stays slim,
 ## and its tap area reaches up into the top margin and down into the gap under the row.
 const SPEED_REACH_UP: float = 24.0
@@ -237,7 +240,7 @@ func insets() -> Array[float]:
 	var height: float = maxf(visible_size.y, 1.0)
 	if _landscape:
 		return [TOP_RESERVE / height, 0.0, SIDE_WIDTH / maxf(visible_size.x, 1.0)]
-	return [TOP_RESERVE / height, -_action_bar.offset_top / height, 0.0]
+	return [(TOP_RESERVE - BOARD_LIFT) / height, (-_action_bar.offset_top + BOARD_LIFT) / height, 0.0]
 
 
 ## The turn-order strip: Battle marks the selected hero on it and hears its taps.
