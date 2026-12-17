@@ -1,10 +1,11 @@
-[gd_resource type="Resource" script_class="UnitDef" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="UnitDef" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/unit_def.gd" id="1_unit"]
 [ext_resource type="Script" path="res://scripts/data/ability_def.gd" id="2_ability"]
 [ext_resource type="Script" path="res://scripts/data/hero_profile.gd" id="3_profile"]
 [ext_resource type="Resource" path="res://data/abilities/shot.tres" id="4_a"]
 [ext_resource type="Resource" path="res://data/abilities/aimed_shot.tres" id="x_aimed_shot"]
+[ext_resource type="Texture2D" path="res://art/portraits/ranger.png" id="p_portrait"]
 
 [sub_resource type="Resource" id="Resource_profile"]
 script = ExtResource("3_profile")
@@ -28,5 +29,6 @@ ap_bank_max = 0
 move_rate = 1
 initiative = 14
 color = Color(0.30, 0.70, 0.35, 1)
+portrait = ExtResource("p_portrait")
 abilities = Array[ExtResource("2_ability")]([ExtResource("4_a"), ExtResource("x_aimed_shot")])
 ai_profile = SubResource("Resource_profile")

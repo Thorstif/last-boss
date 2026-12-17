@@ -42,6 +42,21 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(ctx.state().get("turn_owner"), "boss", "back to the boss")
 	await ctx.step("next boss turn")
 
+	# The fullest top bar: the boss and four veterans beside the speed button, Resolve showing.
+	ctx.call_scene(&"debug_set_round", [8])
+	await ctx.wait_frames(3)
+	var strip: Array = ctx.state().get("turn_strip")
+	ctx.expect_eq(strip.size(), 5, "five chips (%s)" % [strip])
+	ctx.expect((ctx.state().get("hint") as String).contains("Resolve +2"), "and the Resolve counter in the header")
+	var buttons: Dictionary = ctx.call_scene(&"debug_buttons", [])
+	var speed_left: float = float(buttons["SpeedButton"]["center"][0]) - float(buttons["SpeedButton"]["size"][0]) * 0.5
+	var right: float = 0.0
+	for name: String in buttons:
+		if name.begins_with("Turn_"):
+			right = maxf(right, float(buttons[name]["center"][0]) + float(buttons[name]["size"][0]) * 0.5)
+	ctx.expect(right < speed_left, "the chips stay clear of the speed button (%d < %d)" % [right, speed_left])
+	await ctx.step("full turn strip")
+
 
 func _idle(ctx: ScenarioContext) -> void:
 	await ctx.wait_until(

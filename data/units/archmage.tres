@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="UnitDef" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="UnitDef" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/data/unit_def.gd" id="1_unit"]
 [ext_resource type="Script" path="res://scripts/data/ability_def.gd" id="2_ability"]
@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://data/abilities/frost_nova.tres" id="5_nova"]
 [ext_resource type="Resource" path="res://data/abilities/blink.tres" id="6_blink"]
 [ext_resource type="Resource" path="res://data/abilities/force_wave.tres" id="x_force_wave"]
+[ext_resource type="Texture2D" path="res://art/portraits/archmage.png" id="p_portrait"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -18,4 +19,5 @@ ap_bank_max = 2
 move_rate = 1
 initiative = 12
 color = Color(0.45, 0.2, 0.8, 1)
+portrait = ExtResource("p_portrait")
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_bolt"), ExtResource("4_fireball"), ExtResource("5_nova"), ExtResource("6_blink"), ExtResource("x_force_wave")])

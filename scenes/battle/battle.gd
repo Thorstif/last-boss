@@ -80,8 +80,11 @@ var _outcome: Run.Outcome = Run.Outcome.CONTINUE
 var _encounter_number: int = 1
 ## The upgrades on offer after a win, until one is picked.
 var _offer: Array[UpgradeDef] = []
-## The hero whose info card and threat range are showing, or -1.
+## The hero whose info card and threat range are showing, or -1. It glows, and so does its
+## turn-strip chip (`_set_inspected`).
 var _inspected: int = -1
+## Whose turn is playing out on screen, while events play (-1: the state's active unit).
+var _shown_acting: int = -1
 var _hints: HintBook
 ## A once-only hint, shown under the regular one until the boss next acts.
 var _once_hint: String = ""
@@ -133,6 +136,7 @@ func _ready() -> void:
 	_presenter.setup(_board_view, _camera)
 	_presenter.boss_id = BOSS_ID
 	_presenter.finished.connect(_on_presenter_finished)
+	_presenter.turn_shown.connect(_on_turn_shown)
 	add_child(_presenter)
 	_hints = HintBook.new(hints_path)
 	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed, _hints.setting("legends", []))
@@ -157,6 +161,7 @@ func _ready() -> void:
 	_hud.copy_log_pressed.connect(_on_copy_log)
 	_hud.notice_closed.connect(_on_notice_closed)
 	_hud.ability_refused.connect(_on_ability_refused)
+	_hud.turn_strip().unit_tapped.connect(_on_strip_tapped)
 	_hud.layout_changed.connect(_frame_camera)
 	_presenter.banner_shown.connect(_hud.banner.show_text)
 	_presenter.callout_shown.connect(func(text: String) -> void: _hud.banner.stamp(text, SpellFx.GOLD))
@@ -187,6 +192,7 @@ func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] =
 	_over = false
 	_ability = null
 	_preview_path = []
+	_set_inspected(-1)
 	_undo.clear()
 	_encounter_number = _run.index + 1
 	_setup = _run.to_dict()
@@ -220,40 +226,13 @@ func _begin_encounter(with_notice: bool = true, party_override: Array[UnitDef] =
 
 ## What scenario traces and the dev bridge record at each step.
 func debug_state() -> Dictionary:
-	var pillars: Array = []
-	for y: int in board.height:
-		for x: int in board.width:
-			if board.tile_at(Vector2i(x, y)) == BoardDef.Tile.PILLAR:
-				pillars.append([x, y])
-	var doors: Array = []
-	for door: Vector2i in board.doors:
-		doors.append([door.x, door.y])
-	var units: Array = []
-	for unit: UnitState in _state.units:
-		units.append({
-			"id": unit.id,
-			"name": unit.def.display_name,
-			"team": unit.team,
-			"cell": [unit.pos.x, unit.pos.y],
-			"hp": unit.hp,
-			"statuses": unit.statuses.duplicate(),
-			"shield": unit.shield,
-			"trait": unit.def.trait_name,
-			"hero_name": unit.hero_name,
-			"label": _presenter.label_of(unit.id),
-		})
 	var boss: UnitState = _state.unit(BOSS_ID)
-	var preview: Array = []
-	for step: Vector2i in _preview_path:
-		preview.append([step.x, step.y])
+	var units: Array = BattleTrace.units(_state)
+	for unit: Dictionary in units:
+		unit["label"] = _presenter.label_of(unit["id"])
+	var strip: TurnStrip = _hud.turn_strip()
 	return {
-		"board": {
-			"width": board.width,
-			"height": board.height,
-			"throne": [board.throne.x, board.throne.y],
-			"doors": doors,
-			"pillars": pillars,
-		},
+		"board": BattleTrace.board(board),
 		"turn_owner": "boss" if _state.active().team == Team.BOSS else "hero",
 		"round": _state.round_number,
 		"turn_order": _state.turn_order.duplicate(),
@@ -269,10 +248,13 @@ func debug_state() -> Dictionary:
 		"confirm_end": _confirm_end,
 		"inspected": _inspected,
 		"threat": _board_view.layer_cells(LAYER_THREAT).size(),
-		"turn_strip": _hud.turn_strip_texts(),
+		"turn_strip": strip.chip_texts(),
+		"strip_acting": strip.acting_id,
+		"strip_selected": strip.selected_id,
+		"glowing": _presenter.highlighted(),
 		"ground": _state.ground.keys().map(func(t: Vector2i) -> Array: return [t.x, t.y]),
 		"input_state": InputState.keys()[_input_state],
-		"preview": preview,
+		"preview": _preview_path.map(func(t: Vector2i) -> Array: return [t.x, t.y]),
 		"selected_ability": String(_ability.id) if _ability != null else "",
 		"cast_target": [_cast_target.x, _cast_target.y] if _input_state == InputState.CAST_PREVIEW else [],
 		"winner": _winner_name(),
@@ -288,7 +270,7 @@ func debug_state() -> Dictionary:
 		"undo": _undo.size(),
 		"landscape": _hud.landscape(),
 		"log": _log.to_dict(),
-		"windups": _windups(),
+		"windups": BattleTrace.windups(_state),
 		"offer": _offer.map(func(u: UpgradeDef) -> String: return String(u.id)),
 		"upgrades": _run.upgrades.map(func(u: UpgradeDef) -> String: return String(u.id)),
 		"run_outcome": Run.Outcome.keys()[_outcome] if _over else "",
@@ -296,7 +278,7 @@ func debug_state() -> Dictionary:
 		"speed": _presenter.speed,
 		"cues": _presenter.cues.duplicate(),
 		"banner": _hud.banner.text(),
-		"charging": _charging(),
+		"charging": BattleTrace.charging(_state),
 		"feel": {"shake": _feel.shake, "vibration": _feel.vibration},
 		"hit_preview": _preview_texts(),
 		"refused": _refused,
@@ -329,26 +311,6 @@ func _effects_shown() -> Dictionary:
 		if not effects.is_empty():
 			shown[str(unit.id)] = effects
 	return shown
-
-
-## Units whose wind-up aura is showing, for traces.
-func _charging() -> Array:
-	var found: Array = []
-	for unit: UnitState in _state.units:
-		if unit.has_windup():
-			found.append(unit.id)
-	return found
-
-
-func _windups() -> Array:
-	var found: Array = []
-	for unit: UnitState in _state.units:
-		if unit.is_alive() and unit.has_windup():
-			var tiles: Array = []
-			for tile: Vector2i in unit.windup_tiles:
-				tiles.append([tile.x, tile.y])
-			found.append({"unit": unit.id, "ability": String(unit.windup_ability), "tiles": tiles})
-	return found
 
 
 ## Window-pixel size and centre of each visible button, so scenarios can tap them and check
@@ -481,7 +443,7 @@ func _on_cell_tapped(cell: Vector2i) -> void:
 ## Info card and threat range for a tapped hero.
 func _inspect(hero: UnitState) -> void:
 	_cancel_preview()
-	_inspected = hero.id
+	_set_inspected(hero.id)
 	_board_view.clear_tiles(LAYER_REACH)
 	_board_view.show_tiles(LAYER_THREAT, Threat.tiles(_state, hero.id), THREAT_COLOR, BoardView.Pattern.OUTLINE)
 	_update_status()
@@ -489,7 +451,7 @@ func _inspect(hero: UnitState) -> void:
 
 ## Clears the info card, the tooltip and a pending End turn confirmation.
 func _dismiss_info() -> void:
-	_inspected = -1
+	_set_inspected(-1)
 	_tooltip = ""
 	_confirm_end = false
 	_board_view.clear_tiles(LAYER_THREAT)
@@ -750,7 +712,29 @@ func _pass_hero_turns(events: Array[BattleEvent]) -> void:
 			events.append_array(Rules.apply(_state, EndTurnCommand.create(_state.active().id)))
 
 
+## Makes `unit_id` (-1: nobody) the inspected hero: it glows on the board and on the strip.
+func _set_inspected(unit_id: int) -> void:
+	_inspected = unit_id
+	_presenter.highlight(unit_id)
+	_hud.turn_strip().set_selected(unit_id)
+
+
+## A turn-strip chip was tapped: the same as tapping that unit on the board.
+func _on_strip_tapped(unit_id: int) -> void:
+	var unit: UnitState = _state.unit(unit_id)
+	if _presenter.playing:
+		_presenter.skip()
+	elif unit != null and unit.is_alive():
+		_on_cell_tapped(unit.pos)
+
+
+func _on_turn_shown(unit_id: int) -> void:
+	_shown_acting = unit_id
+	_update_status()
+
+
 func _lock_and_play(events: Array[BattleEvent]) -> void:
+	_shown_acting = -1
 	_log.observe(_state, events)
 	_input_state = InputState.LOCKED
 	_preview_path = []
@@ -888,6 +872,7 @@ func _update_status() -> void:
 	model.free_steps = boss.ap.move_pool
 	model.preview_cost = _previewed_cost(boss)
 	model.hint = _hint(boss)
+	model.acting = _shown_acting if _presenter.playing else -1
 	if _once_hint != "" and _tooltip == "" and _inspected < 0:
 		model.hint += "\n" + _once_hint
 	model.speed = _presenter.speed

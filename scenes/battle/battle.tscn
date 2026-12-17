@@ -97,7 +97,7 @@ script = ExtResource("7_strip")
 
 [node name="SpeedButton" type="Button" parent="Hud/UiRoot/TopMargin/Top/TopRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 96)
+custom_minimum_size = Vector2(100, 96)
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Speed 1x"

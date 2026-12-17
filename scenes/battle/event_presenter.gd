@@ -16,6 +16,8 @@ signal callout_shown(text: String)
 signal outcome_shown(text: String, won: bool)
 ## Someone says something: `speaker` ("Brannoc the Knight", "The Archmage") and the line.
 signal speech_shown(speaker: String, line: String, boss: bool)
+## A unit's turn starts on screen (playback runs behind the state, so the turn strip follows this).
+signal turn_shown(unit_id: int)
 
 const CAST_SECONDS: float = 0.25
 const HIT_SECONDS: float = 0.18
@@ -273,6 +275,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			if event.ref == Status.TAUNTED:
 				_untether(event.unit_id)
 		BattleEvent.Kind.TURN_STARTED:
+			turn_shown.emit(event.unit_id)
 			await _turn_banner(event)
 		BattleEvent.Kind.BATTLE_ENDED:
 			await _outcome(event.result == Team.BOSS)
@@ -545,6 +548,17 @@ func _pause(seconds: float) -> void:
 	if _skipping:
 		return
 	await get_tree().create_timer(seconds / speed).timeout
+
+
+## Makes `unit_id` glow as the selected unit (-1: none), and no other.
+func highlight(unit_id: int) -> void:
+	for id: int in _views:
+		_views[id].body.selected = id == unit_id
+
+
+## The units glowing as selected, for traces.
+func highlighted() -> Array:
+	return _views.keys().filter(func(id: int) -> bool: return _views[id].body.selected)
 
 
 ## The health and status text over a unit, for scenarios.

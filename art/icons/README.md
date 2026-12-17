@@ -13,12 +13,15 @@ path in the resource below), then run `godot --headless --import`.
 | `passive.svg` | `passive` in `data/ui/icons.tres`: upgrade cards for upgrades that change no spell |
 | `arcane_bolt.svg` (again) | the title screen's emblem (`Emblem` in `scenes/title/title.tscn`); point it at a logo when there is one |
 
+Unit portraits are not here: `art/portraits/<unit id>.png` are rendered from each unit's 3D
+figure by `tools/make_portraits.gd` (run `godot -s tools/make_portraits.gd`, without
+`--headless`). They fill `portrait` on each `UnitDef` for the turn-order strip; a unit without
+one shows its initial.
+
 Other slots, empty for now (the UI falls back to text):
 
 - `icon` on each `UpgradeDef` (`data/upgrades/*.tres`). Without one, an upgrade card shows its
   spell's icon, and passives show none.
-- `portrait` on each `UnitDef` (`data/units/*.tres`): the turn-order strip. Without one it shows
-  the unit's initial.
 - Hero wind-ups (`aimed_shot`, `charge`, `prayer`) and hero abilities: nothing shows hero ability
   icons yet.
 

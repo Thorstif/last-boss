@@ -72,6 +72,42 @@ func test_resolve_counter_text() -> void:
 	assert_eq(TurnStrip.resolve_text(state), "Resolve +3")
 
 
+func test_the_strip_starts_from_the_unit_shown_acting_and_marks_the_selected_one() -> void:
+	var state := TestBattles.from_text(["B.K.R"])
+	var strip := TurnStrip.new()
+	add_child_autofree(strip)
+	strip.show_order(state, 0, 2)
+	assert_eq(strip.acting_id, 2)
+	assert_eq(strip.get_child(0).name, &"Turn_2", "the hero acting on screen comes first")
+	assert_eq(strip.get_child_count(), 3, "then the others, round the order")
+	strip.set_selected(1)
+	assert_eq(strip.selected_id, 1)
+	var selected := strip.get_node("Turn_1") as Button
+	var rim: Color = (selected.get_theme_stylebox(&"normal") as StyleBoxFlat).border_color
+	assert_eq(rim, TurnStrip.SELECTED_RIM, "the selected chip has the cool-blue rim")
+	var acting := strip.get_node("Turn_2") as Button
+	assert_eq((acting.get_theme_stylebox(&"normal") as StyleBoxFlat).border_color, TurnStrip.ACTING_RIM)
+	strip.set_selected(-1)
+	assert_ne((selected.get_theme_stylebox(&"normal") as StyleBoxFlat).border_color, TurnStrip.SELECTED_RIM,
+		"and loses it when nothing is selected")
+
+
+func test_tapping_a_strip_chip_reports_its_unit() -> void:
+	var state := TestBattles.from_text(["B.K"])
+	var strip := TurnStrip.new()
+	add_child_autofree(strip)
+	strip.show_order(state, 0, 0)
+	watch_signals(strip)
+	(strip.get_node("Turn_1") as Button).pressed.emit()
+	assert_signal_emitted_with_parameters(strip, "unit_tapped", [1])
+
+
+func test_every_unit_has_a_portrait() -> void:
+	for unit: String in ["archmage", "knight", "ranger", "cleric"]:
+		var def := load("res://data/units/%s.tres" % unit) as UnitDef
+		assert_not_null(def.portrait, "%s has a portrait for the turn strip" % unit)
+
+
 func test_every_boss_spell_has_an_icon_and_the_hud_icons_load() -> void:
 	var boss: UnitDef = load("res://data/units/archmage.tres")
 	for ability: AbilityDef in boss.abilities:

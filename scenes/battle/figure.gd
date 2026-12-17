@@ -98,6 +98,7 @@ var _materials: Array[StandardMaterial3D] = []
 var _glowing: Array[bool] = []
 var _flash: float = 0.0
 var _warn: float = 0.0
+var _select: float = 0.0
 
 
 ## Builds the figure for a unit kind (`UnitDef.id`) in team colour `color`.
@@ -190,6 +191,12 @@ func set_transparent(on: bool) -> void:
 ## Red glow over every part that does not already glow, at `energy` (0 for none).
 func warn(energy: float) -> void:
 	_warn = energy
+	_glow()
+
+
+## Blue selection glow over every part that does not already glow, at `energy` (0 for none).
+func select(energy: float) -> void:
+	_select = energy
 	_glow()
 
 
@@ -293,8 +300,11 @@ func _own(source: StandardMaterial3D, key: String, cells: Dictionary, team: Colo
 
 
 func _glow() -> void:
-	var energy: float = _flash * FLASH_ENERGY + _warn
-	var colour: Color = Color.WHITE.lerp(UnitBody.LOW_COLOR, _warn / energy) if energy > 0.0 else Color.BLACK
+	var flash: float = _flash * FLASH_ENERGY
+	var energy: float = flash + _warn + _select
+	var colour: Color = Color.BLACK
+	if energy > 0.0:  # each glow's colour, weighted by how strongly it glows
+		colour = (Color.WHITE * flash + UnitBody.LOW_COLOR * _warn + UnitBody.SELECT_COLOR * _select) / energy
 	for index: int in _materials.size():
 		if not _glowing[index]:
 			_materials[index].emission = colour

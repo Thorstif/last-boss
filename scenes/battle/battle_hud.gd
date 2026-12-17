@@ -27,6 +27,8 @@ class Model:
 	extends RefCounted
 	var header: String = ""
 	var hint: String = ""
+	## Whose turn the screen shows (during hero playback, behind the state's).
+	var acting: int = -1
 	var ap_current: int = 0
 	var ap_maximum: int = 0
 	var ap_per_turn: int = 0
@@ -66,6 +68,8 @@ var _hold_token: int = 0
 var _swallow_press: bool = false
 ## The last refresh said nothing can be pressed (playback, fight over).
 var _locked: bool = false
+## The Resolve counter, beside the fight and round in the header row.
+var _resolve: Label
 var _landscape: bool = false
 var _summary: RunSummary
 var _pick: UpgradePick
@@ -87,6 +91,8 @@ var _notice: GuildNotice
 
 func _ready() -> void:
 	_speed_button.pressed.connect(func() -> void: speed_pressed.emit())
+	_resolve = TurnStrip.resolve_badge()
+	_header.add_sibling(_resolve)
 	_cancel_button.pressed.connect(func() -> void: cancel_pressed.emit())
 	_end_turn_button.pressed.connect(func() -> void: end_turn_pressed.emit())
 	banner = TurnBanner.new()
@@ -135,7 +141,9 @@ func refresh(state: BattleState, boss_id: int, model: Model) -> void:
 	if model.free_steps > 0:
 		_steps_label.text += "  +%d\u00a0free\u00a0step%s" % [model.free_steps, "" if model.free_steps == 1 else "s"]
 	_status.text = model.hint
-	_turn_strip.show_order(state, boss_id)
+	_turn_strip.show_order(state, boss_id, model.acting if model.acting >= 0 else state.active().id)
+	_resolve.text = TurnStrip.resolve_text(state)
+	_resolve.visible = _resolve.text != ""
 	_speed_button.text = "%dx" % roundi(model.speed)
 	_cancel_button.text = model.cancel_text
 	_cancel_button.disabled = not model.cancel_enabled
@@ -158,7 +166,8 @@ func set_abilities(abilities: Array[AbilityDef]) -> void:
 
 ## Everything the top of the screen says, for traces.
 func text() -> String:
-	return "%s   %s\n%s" % [_header.text, _steps_label.text, _status.text]
+	var resolve: String = "   " + _resolve.text if _resolve.visible else ""
+	return "%s%s   %s\n%s" % [_header.text, resolve, _steps_label.text, _status.text]
 
 
 func show_summary(text_shown: String) -> void:
@@ -223,9 +232,9 @@ func insets() -> Array[float]:
 	return [TOP_RESERVE / height, -_action_bar.offset_top / height, 0.0]
 
 
-## The turn strip's chips as text, for traces.
-func turn_strip_texts() -> Array:
-	return _turn_strip.chip_texts()
+## The turn-order strip: Battle marks the selected hero on it and hears its taps.
+func turn_strip() -> TurnStrip:
+	return _turn_strip
 
 
 ## Every visible button's name -> size, centre (window pixels), disabled and text.

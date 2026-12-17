@@ -24,12 +24,27 @@ const LUNGE_REACH: float = 0.38
 const SLAM_JOLT: float = 0.3
 const CHARGE_COLOR: Color = Color(1.0, 0.4, 0.25)
 const LOW_COLOR: Color = Color(1.0, 0.1, 0.05)
+## The selection glow (the design's cool white-blue): how bright it pulses on the figure, and
+## the ring on the floor around it (wider than a wind-up's ring, so both show at once).
+const SELECT_COLOR: Color = Color(0.55, 0.85, 1.0)
+const SELECT_GLOW: float = 0.3
+const SELECT_PULSE: float = 0.15
+const SELECT_RING: float = 0.56
 ## Idle motion: how high the boss hovers.
 const HOVER: float = 0.07
 const HOVER_BOB: float = 0.05
 
 ## Hovers above the floor (the boss).
 var floating: bool = false
+## The player has tapped this unit to look at it: it glows a soft, pulsing blue, with a blue ring
+## on the floor around it.
+var selected: bool = false:
+	set(value):
+		selected = value
+		if _ring != null:
+			_ring.visible = value
+		if _figure != null and not value:
+			_figure.select(0.0)
 
 ## How far toward white the figure is flashed (hits, gathering itself), 0 to 1.
 var flash: float = 0.0:
@@ -52,6 +67,7 @@ var _pose: Tween
 var _turn: Tween
 var _aura: MeshInstance3D
 var _aura_material: StandardMaterial3D
+var _ring: MeshInstance3D
 var _charge_time: float = 0.0
 var _idle_time: float = 0.0
 var _low: bool = false
@@ -65,8 +81,12 @@ func setup(color: Color, kind: StringName = &"") -> void:
 	add_child(_shadow)
 	_figure = Figure.build(kind, color)
 	add_child(_figure)
-	_aura = _make_aura()
+	_aura = _make_ring(CHARGE_COLOR)
+	_aura_material = _aura.material_override as StandardMaterial3D
 	add_child(_aura)
+	_ring = _make_ring(Color(SELECT_COLOR, 0.8))
+	_ring.scale = Vector3(SELECT_RING, 0.1, SELECT_RING)
+	add_child(_ring)
 
 
 ## Turns the figure to face along `direction` (a world direction; its height is ignored) over
@@ -251,6 +271,9 @@ func _process(delta: float) -> void:
 	_shadow.visible = not _fallen
 	if _low:
 		_figure.warn(0.55 * (0.5 + 0.5 * sin(_idle_time * TAU * 1.3)))
+	if selected:
+		_figure.select(SELECT_GLOW + SELECT_PULSE * sin(_idle_time * TAU * 0.9))
+	_ring.visible = selected and not _fallen
 	if _aura.visible:
 		_charge_time += delta
 		var pulse: float = 0.5 + 0.5 * sin(_charge_time * TAU * 1.4)
@@ -298,20 +321,21 @@ func _make_shadow() -> MeshInstance3D:
 	return shadow
 
 
-func _make_aura() -> MeshInstance3D:
+## A flat ring on the floor at the unit's feet, in `color` (hidden until wanted).
+func _make_ring(color: Color) -> MeshInstance3D:
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.8
 	torus.outer_radius = 1.0
 	torus.rings = 24
 	torus.ring_segments = 6
-	_aura_material = StandardMaterial3D.new()
-	_aura_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_aura_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_aura_material.albedo_color = CHARGE_COLOR
-	var aura := MeshInstance3D.new()
-	aura.mesh = torus
-	aura.material_override = _aura_material
-	aura.position.y = 0.06
-	aura.scale = Vector3(0.45, 0.1, 0.45)
-	aura.visible = false
-	return aura
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = color
+	var ring := MeshInstance3D.new()
+	ring.mesh = torus
+	ring.material_override = material
+	ring.position.y = 0.06
+	ring.scale = Vector3(0.45, 0.1, 0.45)
+	ring.visible = false
+	return ring
