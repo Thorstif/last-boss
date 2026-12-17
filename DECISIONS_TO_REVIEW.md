@@ -7,6 +7,15 @@ as you go.
 
 ## Rules
 
+- [ ] **The boss opens every fight (your call); how the quicker heroes fit in (mine).** You asked
+  for the boss to act first in round 1. I made round 1 start at the boss in the usual
+  initiative order, so heroes quicker than the boss (the Ranger, initiative 14) take their first
+  turn at the start of round 2: Archmage, Knight | Ranger, Archmage, Knight | ... Between any
+  two boss turns every hero acts exactly once, as before. The alternative, moving the boss to
+  the front of round 1 only (Archmage, Ranger, Knight | Ranger, Archmage, Knight), lets the
+  Ranger act twice between the boss's first and second turns. Where: `BattleSetup.encounter`
+  in `scripts/core/battle_setup.gd` (`turn_index`). To undo: delete that line.
+
 - [ ] **Resolve anti-stall rule: adopted as the systems doc proposes.** From round 7 every hero
   hit deals +1 damage for each round past 6 (round 8: +2). Hero direct damage only: not burn,
   not the boss. A red "Resolve in N" chip appears on the turn strip from round 5, then

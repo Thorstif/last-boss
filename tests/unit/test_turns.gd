@@ -1,6 +1,13 @@
 extends GutTest
 ## Turn order and ending turns. From the design: individual turns in initiative order, fixed
-## for the encounter, ties broken by a seeded roll; unspent boss AP banks (cap 2), heroes' does not.
+## for the encounter, ties broken by a seeded roll, the fight opening on the boss's turn; unspent
+## boss AP banks (cap 2), heroes' does not.
+
+const ROOM: BoardDef = preload("res://data/boards/boss_room.tres")
+const ARCHMAGE: UnitDef = preload("res://data/units/archmage.tres")
+const KNIGHT: UnitDef = preload("res://data/units/knight.tres")
+const RANGER: UnitDef = preload("res://data/units/ranger.tres")
+const CLERIC: UnitDef = preload("res://data/units/cleric.tres")
 
 
 func _unit(id: int, initiative: int, team: int = Team.HERO) -> UnitState:
@@ -41,22 +48,36 @@ func test_a_tie_never_beats_a_higher_initiative() -> void:
 
 
 func test_the_encounter_setup_orders_the_party_and_boss() -> void:
-	var board: BoardDef = load("res://data/boards/boss_room.tres")
-	var boss: UnitDef = load("res://data/units/archmage.tres")
+	var board: BoardDef = ROOM
+	var boss: UnitDef = ARCHMAGE
 	var heroes: Array[UnitDef] = [
-		load("res://data/units/knight.tres"), load("res://data/units/ranger.tres"),
-		load("res://data/units/cleric.tres"),
+		KNIGHT, RANGER,
+		CLERIC,
 	]
 	var state := BattleSetup.encounter(board, boss, heroes, _rng(1))
 	var names: Array[String] = []
 	for id: int in state.turn_order:
 		names.append(state.unit(id).def.display_name)
 	assert_eq(names, ["Ranger", "Evil Archmage", "Knight", "Cleric"] as Array[String])
+	assert_eq(state.active().team, Team.BOSS, "but the fight opens on the boss's turn")
 	for unit: UnitState in state.units:
 		assert_eq(board.tile_at(unit.pos), BoardDef.Tile.FLOOR, "%s stands on floor" % unit.def.display_name)
 	assert_eq(state.units.size(), 4)
 	assert_eq(state.unit(1).pos, Vector2i(3, 8), "heroes in a centred row")
 	assert_eq(state.unit(3).pos, Vector2i(5, 8))
+
+
+func test_heroes_quicker_than_the_boss_first_act_in_round_2_and_then_in_initiative_order() -> void:
+	var board: BoardDef = ROOM
+	var heroes: Array[UnitDef] = [KNIGHT, RANGER]
+	var state := BattleSetup.encounter(board, ARCHMAGE, heroes, _rng(1))
+	var events: Array[BattleEvent] = Rules.begin(state)
+	var turns: Array[String] = []
+	for _turn: int in 6:
+		turns.append("%d:%s" % [state.round_number, state.active().def.display_name])
+		Turns.end_turn(state, events)
+	assert_eq(turns, ["1:Evil Archmage", "1:Knight", "2:Ranger", "2:Evil Archmage", "2:Knight", "3:Ranger"]
+		as Array[String], "round 1 opens on the boss; the Ranger, quicker, waits for round 2")
 
 
 # --- ending a turn -----------------------------------------------------------------
