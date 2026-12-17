@@ -54,6 +54,9 @@ const BOSS_ID: int = 0
 @export var show_notices: bool = false
 ## The HUD's button and status icons. Empty slots fall back to text (see art/icons/README.md).
 @export var ui_icons: UiIcons
+## Begin the run once the room is built. Off: the main scene builds the battle behind the title
+## (drawn once, BattleWarmup) and calls `start` on the tap.
+@export var start_on_ready: bool = true
 
 ## Set by the main scene before this enters the tree, to continue a saved run.
 var resume_run: Run
@@ -111,10 +114,12 @@ var _grade: ScreenGrade
 ## What the fallen dropped, left lying where they fell, all run long.
 var _trophies: Trophies
 var _fade: ScreenFade
+var _warmup: Node3D  # the warm-up figures, until `start`
 
 @onready var _board_view: BoardView = %BoardView
 @onready var _camera: BoardCamera = %Camera
 @onready var _hud: BattleHud = %UiRoot
+@onready var _hud_layer: CanvasLayer = $Hud
 
 
 func _ready() -> void:
@@ -138,14 +143,6 @@ func _ready() -> void:
 	_presenter.finished.connect(_on_presenter_finished)
 	_presenter.turn_shown.connect(_on_turn_shown)
 	add_child(_presenter)
-	_hints = HintBook.new(hints_path)
-	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed, _hints.setting("legends", []))
-	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
-	_presenter.barks = Barks.new(run_def.lore)
-	_presenter.speed = clampf(float(_hints.setting("hero_speed", 1.0)), 1.0, 3.0)
-	_feel = Feel.from_settings(_hints)
-	_presenter.feel = _feel
-	_camera.shake_enabled = _feel.shake
 	_board_view.pulse(LAYER_WINDUP, true)
 	_grade = ScreenGrade.new()
 	add_child(_grade)
@@ -169,6 +166,27 @@ func _ready() -> void:
 	_presenter.speech_shown.connect(_hud.subtitle.say)
 	ButtonFx.watch(self)
 	_frame_camera()
+	if start_on_ready:
+		start()
+		return
+	_warmup = BattleWarmup.show(_board_view, board, boss_def, run_def, ui_icons)
+	_hud_layer.visible = false  # the title is over the board; the HUD would draw over the title
+	_grade.visible = false
+
+
+## Begins the run: `resume_run` if set, else a new one from `rng_seed`. Reads the settings now.
+func start() -> void:
+	BattleWarmup.clear(_board_view, _warmup)  # once: it is freed
+	_hud_layer.visible = true
+	_grade.visible = true
+	_hints = HintBook.new(hints_path)
+	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed, _hints.setting("legends", []))
+	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
+	_presenter.barks = Barks.new(run_def.lore)
+	_presenter.speed = clampf(float(_hints.setting("hero_speed", 1.0)), 1.0, 3.0)
+	_feel = Feel.from_settings(_hints)
+	_presenter.feel = _feel
+	_camera.shake_enabled = _feel.shake
 	if resume_offer:
 		# Reloaded while choosing an upgrade: the pick comes first, then the fight it was for.
 		_begin_encounter(false)
@@ -410,7 +428,7 @@ func debug_add_status(unit_id: int, status: String, turns: int, source: int = -1
 
 func _unhandled_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
-	if button == null or button.button_index != MOUSE_BUTTON_LEFT or button.pressed:
+	if _state == null or button == null or button.button_index != MOUSE_BUTTON_LEFT or button.pressed:
 		return
 	if button.is_canceled():
 		return  # Safari took the touch for a gesture: not a tap

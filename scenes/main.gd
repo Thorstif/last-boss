@@ -1,16 +1,29 @@
+class_name Main
 extends Node
 ## The game's entry: the title screen, then the battle. Continues a saved run when there is one.
 ## The battle owns the whole run from there (fights, picks, the summary and new runs).
+##
+## The title comes up first; the battle loads after it, in the background, and is built behind
+## it and drawn for a few frames (so its shaders are ready), then hidden. A tap on the title
+## only starts the run and reveals it. A tap before it is built builds it there and then.
+## This script never names the Battle class: naming it would load the battle's scripts and every
+## model they preload before the title could show. It sets and calls the battle by name instead.
 
 const TITLE_SCENE: PackedScene = preload("res://scenes/title/title.tscn")
-const BATTLE_SCENE: PackedScene = preload("res://scenes/battle/battle.tscn")
+## Loaded once the title is up, so the title never waits for the battle's models.
+const BATTLE_PATH: String = "res://scenes/battle/battle.tscn"
+## Frames the battle is drawn behind the title before it is hidden.
+const WARM_FRAMES: int = 3
 
 @export var save_path: String = "user://run.json"
 @export var settings_path: String = "user://settings.json"
 
 var _title: Title
-var _battle: Battle
+var _battle: Node3D
 var _fade: ScreenFade
+## The battle built behind the title, waiting for the tap.
+var _next: Node3D
+var _load_requested: bool = false
 
 
 func _ready() -> void:
@@ -23,11 +36,17 @@ func _ready() -> void:
 	_title.use_settings(settings_path)
 	_title.new_run_pressed.connect(_start.bind(false))
 	_title.continue_pressed.connect(_start.bind(true))
+	_build_behind_title.call_deferred()
+
+
+## True once the battle is built behind the title (or already started), for tests.
+func battle_ready() -> bool:
+	return _next != null or _battle != null
 
 
 ## What scenario traces record: whichever screen is showing.
 func debug_state() -> Dictionary:
-	var state: Dictionary = _battle.debug_state() if _battle != null else _title.debug_state()
+	var state: Dictionary = _battle.call(&"debug_state") if _battle != null else _title.debug_state()
 	state["animating"] = bool(state.get("animating", false)) or _fade.fading()
 	return state
 
@@ -52,29 +71,63 @@ func debug_battle(method: StringName, args: Array = []) -> Variant:
 	return _battle.callv(method, args) if _battle != null else null
 
 
+func _build_behind_title() -> void:
+	await get_tree().process_frame  # the title is on screen first
+	if battle_ready():
+		return
+	_load_requested = ResourceLoader.load_threaded_request(BATTLE_PATH) == OK
+	while _load_requested and ResourceLoader.load_threaded_get_status(BATTLE_PATH) \
+			== ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+		if battle_ready():
+			return  # tapped meanwhile: `_start` built it
+	_build()
+	for frame: int in WARM_FRAMES:
+		await get_tree().process_frame
+	if _next != null:
+		_next.visible = false  # drawn: no need to keep rendering it under the title
+
+
+## Builds the battle (loading it first if it is not loaded yet), hidden from the title's taps.
+func _build() -> void:
+	if battle_ready():
+		return
+	var scene: PackedScene = null
+	if _load_requested:
+		scene = ResourceLoader.load_threaded_get(BATTLE_PATH) as PackedScene
+	if scene == null:
+		scene = load(BATTLE_PATH) as PackedScene
+	_next = scene.instantiate() as Node3D
+	_next.set(&"start_on_ready", false)
+	add_child(_next)
+
+
 func _start(resume: bool) -> void:
-	var battle := BATTLE_SCENE.instantiate() as Battle
-	battle.autosave = true
-	battle.show_notices = true
-	battle.save_path = save_path
-	battle.hints_path = settings_path
+	_build()
+	var battle: Node3D = _next
+	_next = null
+	battle.visible = true
+	battle.set(&"autosave", true)
+	battle.set(&"show_notices", true)
+	battle.set(&"save_path", save_path)
+	battle.set(&"hints_path", settings_path)
 	var saved: Dictionary = RunSave.read(save_path) if resume else {}
 	var run: Run = null
 	if not saved.is_empty():
-		run = Run.from_dict(saved["run"], battle.run_def, battle.boss_def)
+		run = Run.from_dict(saved["run"], battle.get(&"run_def"), battle.get(&"boss_def"))
 	if run != null:
-		battle.resume_run = run
+		battle.set(&"resume_run", run)
 		var log_data: Variant = saved.get("log", {})
-		battle.resume_log = RunLog.from_dict(log_data if log_data is Dictionary else {})
-		battle.resume_offer = bool(saved.get("offer_pending", false))
+		battle.set(&"resume_log", RunLog.from_dict(log_data if log_data is Dictionary else {}))
+		battle.set(&"resume_offer", bool(saved.get("offer_pending", false)))
 	else:
 		var rng := RandomNumberGenerator.new()
 		rng.randomize()
-		battle.rng_seed = rng.randi_range(1, 2_000_000_000)
+		battle.set(&"rng_seed", rng.randi_range(1, 2_000_000_000))
 	_title.queue_free()
 	_title = null
 	_battle = battle
-	add_child(battle)
+	battle.call(&"start")
 	_fade.reveal()
 
 
