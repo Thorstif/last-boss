@@ -44,7 +44,7 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect((chip.get("hint") as String).contains("Ranger"), "its card shows")
 	await ctx.step("chip tapped")
 
-	await _tap_cell(ctx, 8, 0)
+	await _tap_cell(ctx, 6, 3)  # a pillar: nothing to do there but close the card
 	var closed: Dictionary = ctx.state()
 	ctx.expect_eq(closed.get("inspected"), -1, "tapping elsewhere closes the card")
 	ctx.expect_eq(closed.get("glowing"), [], "the glow goes")

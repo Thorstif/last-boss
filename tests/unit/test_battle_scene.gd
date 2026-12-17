@@ -194,6 +194,19 @@ func test_aiming_a_tap_on_a_heros_body_reaches_the_hero_and_a_wild_tap_does_not(
 	assert_eq(TapAim.aim(camera, board, wild, targets, occupied, null), null, "three tiles off is not aiming at it")
 
 
+func test_taps_land_on_floor_and_pillars_but_not_on_walls_or_beyond() -> void:
+	var board: BoardView = _battle.get_node("%BoardView")
+	var camera: Camera3D = _battle.get_node("%Camera")
+	for y: int in ROOM.height:
+		for x: int in ROOM.width:
+			var cell := Vector2i(x, y)
+			var tap: Vector2 = camera.unproject_position(board.cell_to_world(cell))
+			var wall: bool = ROOM.tile_at(cell) == BoardDef.Tile.WALL
+			assert_eq(TapAim.cell_at(camera, board, ROOM, tap), null if wall else cell, "a tap on %s" % cell)
+	var beyond: Vector2 = camera.unproject_position(board.cell_to_world(Vector2i(-2, 5)))
+	assert_eq(TapAim.cell_at(camera, board, ROOM, beyond), null, "nor past the board's edge")
+
+
 func _view_of(unit_id: int) -> UnitView:
 	for node: Node in _battle.find_children("*", "", true, false):
 		if node is UnitView and (node as UnitView).unit_id == unit_id:

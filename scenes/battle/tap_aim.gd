@@ -14,14 +14,16 @@ const REACH: float = 0.9
 const FIGURE_HEIGHT: float = 0.9
 
 
-## The board cell under `screen` (window pixels), or null if the tap misses the floor or board.
+## The board cell under `screen` (window pixels), or null if the tap misses the floor or lands
+## on a wall cell. A wall is drawn as a thin face on its floor side, so the rest of its cell looks
+## like the dark outside the room: a tap there should do nothing, as one off the board does.
 static func cell_at(camera: Camera3D, board_view: BoardView, board: BoardDef, screen: Vector2) -> Variant:
 	var origin: Vector3 = camera.project_ray_origin(screen)
 	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(origin, camera.project_ray_normal(screen))
 	if hit == null:
 		return null
 	var cell: Vector2i = board_view.world_to_cell(hit as Vector3)
-	return cell if board.in_bounds(cell) else null
+	return cell if board.tile_at(cell) != BoardDef.Tile.WALL else null  # off the board is wall too
 
 
 ## The target in `targets` nearest the tap, if one is within `REACH` tiles on screen; otherwise
