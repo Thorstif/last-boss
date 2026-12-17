@@ -58,6 +58,7 @@ func setup(
 		id: int, color: Color, max_hp: int, veteran: bool = false,
 		status_icons: Dictionary[StringName, Texture2D] = {}, kind: StringName = &"") -> void:
 	unit_id = id
+	add_to_group(Occluders.UNITS)  # pillars in front of it fade
 	_status_icons = status_icons
 	_max_hp = max_hp
 	_hp = max_hp

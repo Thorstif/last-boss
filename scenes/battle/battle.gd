@@ -268,6 +268,7 @@ func debug_state() -> Dictionary:
 		"strip_acting": strip.acting_id,
 		"strip_selected": strip.selected_id,
 		"glowing": _presenter.highlighted(),
+		"faded": _board_view.occluders().faded().map(func(cell: Vector2i) -> Array: return [cell.x, cell.y]),
 		"ground": _state.ground.keys().map(func(t: Vector2i) -> Array: return [t.x, t.y]),
 		"input_state": InputState.keys()[_input_state],
 		"preview": _preview_path.map(func(t: Vector2i) -> Array: return [t.x, t.y]),

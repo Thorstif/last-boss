@@ -4,9 +4,9 @@ extends RefCounted
 ## prepares every shader then and not mid-fight: each figure the run can bring (the boss and
 ## every hero in its parties), solid and fading; the tile highlights in every pattern; statuses,
 ## a shield bubble, a damage number, a lethal preview, the selection and wind-up rings and a
-## taunt tether; every spell effect (orb, arrow, sparks, ring, beam, dust, refused cross); the
-## fallen's leavings; and the screen grade. WebGL compiles a shader the first time something is
-## drawn with it, which on a phone is a visible stutter.
+## taunt tether; the pillars and near wall see-through; every spell effect (orb, arrow, sparks,
+## ring, beam, dust, refused cross); the fallen's leavings; and the screen grade. WebGL compiles
+## a shader the first time something is drawn with it, which on a phone is a visible stutter.
 
 const LAYER_PREFIX: String = "warmup_"
 ## How long the screen grade is drawn under the title before it stops.
@@ -50,6 +50,7 @@ static func show(
 	for hero_class: String in ["knight", "ranger", "cleric"]:
 		fallen.append({"name": hero_class, "class": hero_class, "tile": [1 + fallen.size(), 1]})
 	trophies.show_fallen(fallen, board_view.cell_to_world)
+	board_view.occluders().warm()
 	grade.warm(true)
 	holder.create_tween().tween_callback(grade.warm.bind(false)).set_delay(GRADE_SECONDS)
 	for pattern: int in BoardView.Pattern.values():

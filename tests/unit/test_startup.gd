@@ -43,10 +43,12 @@ func test_a_battle_built_to_wait_has_its_room_and_warm_up_but_no_run() -> void:
 	assert_true(views[1].body.charging() and views[1].body.selected, "the wind-up and selection rings")
 	for kind: String in ["Tether", "Trophies", "CPUParticles3D"]:
 		assert_gt(warmup.find_children("*", kind, true, false).size(), 0, "a %s" % kind)
+	assert_eq(board.occluders().faded().size(), board.occluders().count(), "every pillar drawn see-through")
 	var grade: ScreenGrade = battle.get("_grade")
 	assert_eq(grade.layer, -1, "the screen grade is drawn under the title")
 	await wait_seconds(BattleWarmup.GRADE_SECONDS + 0.1)
 	assert_eq(grade.layer, 0, "for a moment only")
+	assert_eq(board.occluders().faded(), [] as Array[Vector2i], "and the pillars solid again")
 
 
 func test_a_tap_on_a_waiting_battle_does_nothing() -> void:

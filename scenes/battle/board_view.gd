@@ -71,6 +71,8 @@ var _pulsing: Array[StringName] = []
 var _pulse_time: float = 0.0
 ## Torches and the door arch.
 var _dressing: LairDressing
+## The pillars and the low near wall, which fade while a unit stands behind them.
+var _occluders: Occluders
 
 @onready var _grid: GridMap = %Grid
 
@@ -81,6 +83,11 @@ func show_board(board: BoardDef) -> void:
 	_grid.cell_center_y = false
 	_grid.mesh_library = _make_library()
 	_grid.clear()
+	if _occluders == null:
+		_occluders = Occluders.new()
+		_occluders.name = "Occluders"
+		add_child(_occluders)
+	_occluders.clear()
 	for y: int in board.height:
 		for x: int in board.width:
 			var cell := Vector2i(x, y)
@@ -89,13 +96,22 @@ func show_board(board: BoardDef) -> void:
 			if board.tile_at(cell) != BoardDef.Tile.WALL:  # no floor under walls
 				_grid.set_cell_item(Vector3i(x, 0, _row(y)), _floor_item(board, cell))
 			var tall: int = _tall_item(board, cell)
-			if tall >= 0:
-				_grid.set_cell_item(Vector3i(x, 1, _row(y)), tall, _facing(board, cell))
+			var at := Vector3i(x, 1, _row(y))
+			if tall in [Item.PILLAR, Item.CURB, Item.CORNER_LOW]:  # can hide a unit: fades (Occluders)
+				var place := Transform3D(_grid.get_basis_with_orthogonal_index(_facing(board, cell)), _grid.map_to_local(at))
+				_occluders.add(_grid.mesh_library.get_item_mesh(tall), _grid.transform * place, cell)
+			elif tall >= 0:
+				_grid.set_cell_item(at, tall, _facing(board, cell))
 	if _dressing == null:
 		_dressing = LairDressing.new()
 		_dressing.name = "Dressing"
 		add_child(_dressing)
 	_dressing.dress(board, cell_to_world)
+
+
+## The pillars and near-wall pieces that fade while a unit is behind them.
+func occluders() -> Occluders:
+	return _occluders
 
 
 ## How many torches light the room. For traces.

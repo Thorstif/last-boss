@@ -137,6 +137,23 @@ func test_heroes_wait_unseen_in_the_dark_and_step_out_of_it_through_the_gateway(
 		assert_true(views[hero.id].visible, "%s is in, and seen" % hero.def.display_name)
 
 
+func test_a_pillar_fades_while_a_unit_stands_behind_it_and_only_then() -> void:
+	var occluders: Occluders = (_battle.get_node("%BoardView") as BoardView).occluders()
+	assert_eq(occluders.count(), 5 + 9, "the five pillars and the nine pieces of the low near wall")
+	_battle.debug_set_hero_ai(false)
+	_battle.debug_place_unit(1, 4, 6)  # behind the middle pillar (4, 5)
+	_battle.debug_place_unit(2, 4, 4)  # in front of it: hides nothing
+	await wait_seconds(Occluders.FADE_SECONDS + 0.1)
+	assert_eq(occluders.faded(), [Vector2i(4, 5)] as Array[Vector2i])
+	var pillar: MeshInstance3D = occluders.get_node("Piece_4_5")
+	var material := pillar.get_surface_override_material(0) as StandardMaterial3D
+	assert_almost_eq(material.albedo_color.a, Occluders.FADED_ALPHA, 0.01, "see-through")
+	_battle.debug_place_unit(1, 3, 6)
+	await wait_seconds(Occluders.FADE_SECONDS + 0.1)
+	assert_eq(occluders.faded(), [] as Array[Vector2i], "and solid again once nobody is behind it")
+	assert_eq(material.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED, "opaque, casting its shadow")
+
+
 func test_acting_before_the_heroes_are_in_shuts_the_portcullis_at_once() -> void:
 	var board: BoardView = _battle.get_node("%BoardView")
 	var presenter: EventPresenter = _battle.get("_presenter")
