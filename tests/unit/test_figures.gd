@@ -276,3 +276,4 @@ func _held_axis(figure: Figure, bone: String, axis: Vector3) -> Vector3:
 	var held: Node3D = _hand(figure, bone).get_child(0)
 	var to_figure: Transform3D = figure.global_transform.affine_inverse() * skeleton.global_transform * pose
 	return ((to_figure.basis * held.basis) * axis).normalized()
+

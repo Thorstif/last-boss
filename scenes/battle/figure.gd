@@ -81,6 +81,8 @@ const LOOKS: Dictionary[StringName, Dictionary] = {
 ## Unknown kinds: the Mage with its robe in the team colour.
 const FALLBACK: Dictionary = {"model": MAGE, "paint": {Vector2i(0, 1): TEAM}}
 const FLASH_ENERGY: float = 1.6
+## The soft edge light every figure gets over itself, so it stands off the floor.
+const RIM_SHADER: Shader = preload("res://scenes/battle/rim.gdshader")
 
 ## Repainted atlases, shared by every figure of the same class and colour.
 static var _atlases: Dictionary[String, Texture2D] = {}
@@ -98,6 +100,9 @@ var _player: AnimationPlayer
 var _clips: Dictionary[StringName, Array] = {}
 var _walking: bool = false
 var _materials: Array[StandardMaterial3D] = []
+## The edge-light pass, chained after every one of the figure's materials (one per figure, so it
+## fades with this figure alone).
+var _rim: ShaderMaterial
 var _glowing: Array[bool] = []
 var _flash: float = 0.0
 var _warn: float = 0.0
@@ -181,6 +186,8 @@ func paint(tint: Color, amount: float, flash: float, alpha: float) -> void:
 	colour.a = alpha
 	for material: StandardMaterial3D in _materials:
 		material.albedo_color = colour
+	if _rim != null:
+		_rim.set_shader_parameter(&"alpha", alpha)
 	_flash = flash
 	_glow()
 
@@ -297,6 +304,10 @@ func _own(source: StandardMaterial3D, key: String, cells: Dictionary, team: Colo
 	material.emission_enabled = true
 	if not glows:
 		material.emission_energy_multiplier = 0.0
+	if _rim == null:
+		_rim = ShaderMaterial.new()
+		_rim.shader = RIM_SHADER
+	material.next_pass = _rim
 	_materials.append(material)
 	_glowing.append(glows)
 	return material
