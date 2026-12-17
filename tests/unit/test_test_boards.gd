@@ -16,6 +16,7 @@ func test_parses_size_tiles_throne_and_doors() -> void:
 	assert_eq(board.throne, Vector2i(1, 0))
 	assert_eq(board.tile_at(board.throne), BoardDef.Tile.FLOOR, "throne is a floor tile")
 	assert_eq(board.doors, [Vector2i(0, 2), Vector2i(2, 2)] as Array[Vector2i])
+	assert_eq(board.tile_at(Vector2i(0, 2)), BoardDef.Tile.WALL, "a gateway is wall to the rules")
 
 
 func test_the_picture_is_not_transposed() -> void:

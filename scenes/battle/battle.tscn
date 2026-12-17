@@ -97,7 +97,7 @@ script = ExtResource("7_strip")
 
 [node name="SpeedButton" type="Button" parent="Hud/UiRoot/TopMargin/Top/TopRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(100, 96)
+custom_minimum_size = Vector2(100, 90)
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Speed 1x"
@@ -177,7 +177,7 @@ theme_override_constants/separation = 20
 
 [node name="CancelButton" type="Button" parent="Hud/UiRoot/ActionBar/Rows/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 100)
+custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.7
@@ -187,7 +187,7 @@ text = "Cancel"
 
 [node name="EndTurnButton" type="Button" parent="Hud/UiRoot/ActionBar/Rows/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 100)
+custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"AccentButton"

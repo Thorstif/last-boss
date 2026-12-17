@@ -81,5 +81,5 @@ func test_heroes_walk_in_through_the_nearest_door() -> void:
 	assert_eq(walk[-1], tile, "and ends where the hero stands")
 	for index: int in range(1, walk.size()):
 		assert_eq(Grid.distance(walk[index - 1], walk[index]), 1, "one tile at a time (%s)" % [walk])
-	for step: Vector2i in walk.slice(2):
-		assert_false(board.blocks_move(step), "never through a wall or pillar")
+	for step: Vector2i in walk.slice(3):
+		assert_false(board.blocks_move(step), "past the gateway, never through a wall or pillar")

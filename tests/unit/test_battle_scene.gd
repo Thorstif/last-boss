@@ -52,10 +52,10 @@ func test_throne_is_drawn_below_the_door_and_columns_run_left_to_right() -> void
 	assert_lt(_battle.debug_cell_to_screen(0, 5).x, _battle.debug_cell_to_screen(8, 5).x)
 
 
-func test_every_cell_is_on_screen() -> void:
+func test_every_floor_cell_and_the_gateway_is_on_screen() -> void:
 	var visible: Rect2 = _battle.get_viewport().get_visible_rect()
-	for y: int in 11:
-		for x: int in 9:
+	for y: int in range(1, 11):  # row 0 is the low wall nearest the camera; the side walls may run off
+		for x: int in range(1, 8):
 			var pos: Vector2 = _battle.debug_cell_to_screen(x, y)
 			assert_true(visible.has_point(pos), "cell (%d, %d) at %s is off screen" % [x, y, pos])
 

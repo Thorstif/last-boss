@@ -1,6 +1,6 @@
 extends Scenario
-## The boss room as drawn: placeholder tiles, fixed camera, every cell on screen.
-## Run at RES=390x844 too: the whole board must still fit a phone in portrait.
+## The boss room as drawn: fixed camera, every floor cell and the gateway on screen, the side
+## walls running off its edges. Run at RES=390x844 too: the floor must still fit a phone.
 
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 
@@ -15,20 +15,23 @@ func run(ctx: ScenarioContext) -> void:
 
 	var visible: Rect2 = battle.get_viewport().get_visible_rect()
 	var off_screen: PackedStringArray = []
-	for y: int in 11:
-		for x: int in 9:
+	for y: int in range(1, 11):  # row 0 is the low wall nearest the camera
+		for x: int in range(1, 8):
 			var pos: Variant = ctx.call_scene(&"debug_cell_to_screen", [x, y])
 			if not (pos is Vector2) or not visible.has_point(pos as Vector2):
 				off_screen.append("(%d,%d)" % [x, y])
-	ctx.expect(off_screen.is_empty(), "every cell is on screen; off screen: %s" % ", ".join(off_screen))
+	ctx.expect(off_screen.is_empty(),
+		"every floor cell and the gateway is on screen; off screen: %s" % ", ".join(off_screen))
+	if visible.size.y > visible.size.x:  # portrait: width is what limits the view
+		var side: Vector2 = ctx.call_scene(&"debug_cell_to_screen", [0, 5])
+		ctx.expect(side.x < 0.0, "the left wall runs off the screen's edge (its middle at x %.0f)" % side.x)
 	await ctx.wait_frames(2)
 	if ctx.can_screenshot:
 		# debug_cell_to_screen must land on the cell it names. The throne is the only gold tile; the
-		# boss stands on its middle, so look at its front edge. The doors are 8 steps from the
-		# throne, out of the boss's reach, so they show their own colour, with no move-range tint.
-		var door: Color = Color(0.50, 0.30, 0.16)
+		# boss stands on its middle, so look at its front edge. Up the board, (4, 7) is 5 steps
+		# away round the middle pillar: in reach, so it shows the violet move-range tint.
 		_expect_colour_at(ctx, battle, Vector2i(4, 2), BoardView.THRONE_TINT, "throne cell's front edge", 0.4)
-		_expect_colour_at(ctx, battle, Vector2i(4, 10), door, "door cell (out of reach, untinted)")
+		_expect_colour_at(ctx, battle, Vector2i(4, 7), Battle.REACH_COLOR, "cell (4, 7), in reach")
 	await ctx.step("boss room shown")
 
 

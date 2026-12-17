@@ -116,9 +116,9 @@ func _ready() -> void:
 func setup(abilities: Array[AbilityDef], icons: UiIcons, version: String) -> void:
 	_icons = icons if icons != null else UiIcons.new()
 	_abilities = abilities
-	ButtonFx.dress(_end_turn_button, _icons.end_turn)
-	ButtonFx.dress(_cancel_button, _icons.cancel)
-	ButtonFx.dress(_speed_button, _icons.speed, 40)
+	ButtonFx.dress(_end_turn_button, _icons.end_turn, 40, true)
+	ButtonFx.dress(_cancel_button, _icons.cancel, 36, true)
+	ButtonFx.dress(_speed_button, _icons.speed, 32, true)
 	_version_label.text = "build %s" % version
 	for ability: AbilityDef in abilities:
 		var button := Button.new()
@@ -145,9 +145,12 @@ func refresh(state: BattleState, boss_id: int, model: Model) -> void:
 	_resolve.text = TurnStrip.resolve_text(state)
 	_resolve.visible = _resolve.text != ""
 	_speed_button.text = "%dx" % roundi(model.speed)
+	ButtonFx.centre_beside(_speed_button)
 	_cancel_button.text = model.cancel_text
 	_cancel_button.disabled = not model.cancel_enabled
 	_end_turn_button.text = model.end_text
+	ButtonFx.centre_beside(_cancel_button)
+	ButtonFx.centre_beside(_end_turn_button)
 	_end_turn_button.disabled = not model.end_enabled
 	_locked = model.locked
 	for ability: AbilityDef in _abilities:

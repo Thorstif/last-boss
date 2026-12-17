@@ -52,11 +52,12 @@ func test_throne_is_two_tiles_off_the_back_wall_and_never_cornered() -> void:
 		assert_false(_room.blocks_move(_room.throne + dir), "tile next to the throne: %s" % dir)
 
 
-func test_there_are_three_doors_on_the_bottom_row() -> void:
+func test_the_gateway_is_three_wall_tiles_in_the_bottom_row_opening_onto_floor() -> void:
 	assert_eq(_room.doors.size(), 3)
 	for door: Vector2i in _room.doors:
 		assert_eq(door.y, _room.height - 1)
-		assert_false(_room.blocks_move(door), "door %s is walkable" % door)
+		assert_true(_room.blocks_move(door), "gateway %s is wall: the portcullis stands there" % door)
+		assert_false(_room.blocks_move(door + Vector2i(0, -1)), "with floor in front of %s" % door)
 
 
 func test_room_has_four_to_six_pillars() -> void:
@@ -117,7 +118,7 @@ func test_every_floor_tile_is_reachable_from_the_throne() -> void:
 				assert_true(reached.can_reach(cell), "cell %s is cut off" % cell)
 
 
-func test_every_door_is_reachable_from_the_throne() -> void:
+func test_the_floor_inside_every_gateway_is_reachable_from_the_throne() -> void:
 	var reached := Grid.flood(_room, _room.throne, _room.width * _room.height)
 	for door: Vector2i in _room.doors:
-		assert_true(reached.can_reach(door), "door %s" % door)
+		assert_true(reached.can_reach(door + Vector2i(0, -1)), "inside gateway %s" % door)

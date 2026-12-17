@@ -8,7 +8,8 @@ enum Tile { FLOOR, WALL, PILLAR }
 
 @export var width: int = 9
 @export var height: int = 11
-## Where the boss starts, and the tiles heroes enter on. All of them are floor tiles.
+## Where the boss starts (a floor tile), and the gateway in the wall the heroes come in through:
+## wall tiles to the rules, where the portcullis stands.
 @export var throne: Vector2i = Vector2i(4, 2)
 @export var doors: Array[Vector2i] = [Vector2i(3, 10), Vector2i(4, 10), Vector2i(5, 10)]
 ## Row-major, width * height bytes, each a Tile value.

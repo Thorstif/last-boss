@@ -201,7 +201,7 @@ A starting layout, with row 0 at the throne end:
 10  # # # D D D # # #
 ```
 
-`T` is the throne tile and the boss's start, `P` a pillar, `D` the door where heroes enter, `#` wall. That leaves a 7×9 playable floor.
+`T` is the throne tile and the boss's start, `P` a pillar, `D` the gateway where heroes enter: wall to the rules, where the portcullis stands, and `#` wall. That leaves a 7×9 playable floor.
 
 **Rules for the layout:**
 

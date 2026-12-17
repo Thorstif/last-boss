@@ -5,7 +5,8 @@ extends Node3D
 ## doors. Nothing here stands on a walkable tile or hides one. The torch light is faked (an
 ## additive glow on the floor and around the flame) because real lights cost too much on a phone
 ## browser. An iron portcullis hangs in the arch: up while the heroes file in, then it slams shut
-## behind them (`set_gate`). It stands beyond the door tiles, so it never hides one.
+## behind them (`set_gate`). It stands in the gateway (`BoardDef.doors`, wall to the rules), just
+## behind the wall's face, so it never hides a floor tile.
 ## TODO(review): torches, the arch and the portcullis are my call (DECISIONS_TO_REVIEW.md,
 ## "KayKit models").
 
@@ -19,13 +20,16 @@ const POOL_COLOR: Color = Color(1.0, 0.6, 0.3, 0.2)
 const HALO_COLOR: Color = Color(1.0, 0.6, 0.25, 0.55)
 const POOL_SIZE: float = 2.6
 const HALO_SIZE: float = 0.7
-const ARCH_COLOR: Color = Color(0.26, 0.26, 0.32)
+const ARCH_COLOR: Color = Color(0.12, 0.13, 0.19)
 const KEYSTONE: Color = Color(0.42, 0.42, 0.5)
 const IRON: Color = Color(0.38, 0.38, 0.45)
 ## The portcullis: bars this far apart and this thick, hanging from just under the lintel.
 const BAR_SPACING: float = 0.24
 const BAR_WIDTH: float = 0.06
 const SPIKE_LENGTH: float = 0.12
+## How far the portcullis stands in front of the gateway's middle, toward the room: the wall's
+## face is at 0.5, so it sits a little back in the opening.
+const GATE_INSET: float = 0.36
 
 ## Per torch: the halo round its flame, the floor glow and the halo materials, and a phase so
 ## they flicker apart.
@@ -157,7 +161,8 @@ func _add_torch(world_of: Callable, wall: Vector2i, inward: Vector2i) -> void:
 	_pools.append(pool_material)
 
 
-## A stone lintel with a keystone over the door row, along its far edge.
+## A stone lintel with a keystone over the gateway, and the portcullis in it, set just back from
+## the wall's face.
 func _add_arch(board: BoardDef, world_of: Callable) -> void:
 	var first: Vector2i = board.doors[0]
 	var last: Vector2i = board.doors[0]
@@ -167,13 +172,15 @@ func _add_arch(board: BoardDef, world_of: Callable) -> void:
 	var left: Vector3 = world_of.call(first)
 	var right: Vector3 = world_of.call(last)
 	var inward: Vector3 = (world_of.call(first + Vector2i(0, -1)) as Vector3) - left
-	var middle: Vector3 = (left + right) * 0.5 - inward * 0.42
+	var middle: Vector3 = (left + right) * 0.5 + inward * GATE_INSET
 	var span: float = right.x - left.x + 1.3
 	var height: float = BoardView.WALL_HEIGHT
-	var lintel := _mesh(_box(Vector3(span, 0.26, 0.3)), ARCH_COLOR, middle + Vector3(0.0, height - 0.05, 0.0))
+	# The lintel bridges the whole wall's depth over the opening; the keystone sits on its face.
+	var gateway: Vector3 = (left + right) * 0.5
+	var lintel := _mesh(_box(Vector3(span, 0.26, 1.0)), ARCH_COLOR, gateway + Vector3(0.0, height - 0.05, 0.0))
 	lintel.name = "Arch"
 	add_child(lintel)
-	add_child(_mesh(_box(Vector3(0.34, 0.36, 0.34)), KEYSTONE, middle + Vector3(0.0, height + 0.02, 0.04)))
+	add_child(_mesh(_box(Vector3(0.34, 0.36, 0.34)), KEYSTONE, gateway + inward * 0.4 + Vector3(0.0, height + 0.02, 0.0)))
 	_add_gate(middle, span - 0.5, height - 0.18)
 
 
