@@ -71,7 +71,7 @@ var _pulsing: Array[StringName] = []
 var _pulse_time: float = 0.0
 ## Torches and the door arch.
 var _dressing: LairDressing
-## The pillars and the low near wall, which fade while a unit stands behind them.
+## The pillars, which fade while a unit stands behind them.
 var _occluders: Occluders
 
 @onready var _grid: GridMap = %Grid
@@ -97,7 +97,7 @@ func show_board(board: BoardDef) -> void:
 				_grid.set_cell_item(Vector3i(x, 0, _row(y)), _floor_item(board, cell))
 			var tall: int = _tall_item(board, cell)
 			var at := Vector3i(x, 1, _row(y))
-			if tall in [Item.PILLAR, Item.CURB, Item.CORNER_LOW]:  # can hide a unit: fades (Occluders)
+			if tall == Item.PILLAR:  # can hide a unit: fades (Occluders)
 				var place := Transform3D(_grid.get_basis_with_orthogonal_index(_facing(board, cell)), _grid.map_to_local(at))
 				_occluders.add(_grid.mesh_library.get_item_mesh(tall), _grid.transform * place, cell)
 			elif tall >= 0:
@@ -109,7 +109,7 @@ func show_board(board: BoardDef) -> void:
 	_dressing.dress(board, cell_to_world)
 
 
-## The pillars and near-wall pieces that fade while a unit is behind them.
+## The pillars, which fade while a unit is behind them.
 func occluders() -> Occluders:
 	return _occluders
 

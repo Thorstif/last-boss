@@ -1,6 +1,5 @@
 extends Scenario
-## A pillar, or the low wall at the throne end, fades to see-through while a unit stands behind
-## it, and comes back once nobody does.
+## A pillar fades to see-through while a unit stands behind it, and comes back once nobody does.
 
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 
@@ -16,7 +15,7 @@ func run(ctx: ScenarioContext) -> void:
 	# Up the screen is further from the camera: (4, 6) is behind the middle pillar at (4, 5).
 	ctx.call_scene(&"debug_place_unit", [1, 4, 6])
 	ctx.call_scene(&"debug_place_unit", [2, 6, 4])  # behind the pillar at (6, 3)
-	ctx.call_scene(&"debug_place_unit", [0, 3, 1])  # the boss just past the low wall
+
 	await ctx.wait_seconds(0.4)
 	var faded: Array = ctx.state().get("faded")
 	ctx.expect(faded.has([4, 5]), "the middle pillar fades for the knight behind it (%s)" % [faded])
@@ -27,7 +26,6 @@ func run(ctx: ScenarioContext) -> void:
 
 	ctx.call_scene(&"debug_place_unit", [1, 4, 4])  # in front of the middle pillar now
 	ctx.call_scene(&"debug_place_unit", [2, 5, 6])
-	ctx.call_scene(&"debug_place_unit", [0, 4, 2])
 	await ctx.wait_seconds(0.4)
 	faded = ctx.state().get("faded")
 	ctx.expect(not faded.has([4, 5]) and not faded.has([6, 3]), "they come back once nobody is behind (%s)" % [faded])

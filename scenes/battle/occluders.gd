@@ -1,10 +1,11 @@
 class_name Occluders
 extends Node3D
-## The parts of the room that can stand between the camera and a unit: the pillars, and the low
-## wall along the throne end with its corners. Each is its own mesh with its own materials (the
-## rest of the room is one GridMap, whose pieces share theirs), so each can fade to see-through
-## while a unit stands behind it, and back once nobody does. A faded pillar still shows, so it
-## still reads as cover.
+## The parts of the room that can stand between the camera and a unit: the pillars. (The walls
+## cannot: the side and far walls are never in front of the floor, and the low wall at the
+## throne end sits below the units' feet.) Each is its own mesh with its own materials (the rest
+## of the room is one GridMap, whose pieces share theirs), so each can fade to see-through while
+## a unit stands behind it, and back once nobody does. A faded pillar still shows, so it still
+## reads as cover.
 
 ## UnitViews put themselves in this group; those are the units looked for behind the pieces.
 const UNITS: StringName = &"board_units"

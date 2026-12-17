@@ -139,7 +139,7 @@ func test_heroes_wait_unseen_in_the_dark_and_step_out_of_it_through_the_gateway(
 
 func test_a_pillar_fades_while_a_unit_stands_behind_it_and_only_then() -> void:
 	var occluders: Occluders = (_battle.get_node("%BoardView") as BoardView).occluders()
-	assert_eq(occluders.count(), 5 + 9, "the five pillars and the nine pieces of the low near wall")
+	assert_eq(occluders.count(), 5, "the five pillars")
 	_battle.debug_set_hero_ai(false)
 	_battle.debug_place_unit(1, 4, 6)  # behind the middle pillar (4, 5)
 	_battle.debug_place_unit(2, 4, 4)  # in front of it: hides nothing
