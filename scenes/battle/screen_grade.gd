@@ -71,6 +71,14 @@ func reset() -> void:
 	_rect.visible = false
 
 
+## Behind the title (BattleWarmup): drawn under everything else on screen, at no tension, so its
+## shader is ready before the fight first needs it; or back to normal.
+func warm(on: bool) -> void:
+	reset()
+	layer = -1 if on else 0
+	_rect.visible = on
+
+
 ## {"tension", "grey"} as aimed for, for traces.
 func state() -> Dictionary:
 	return {"tension": snappedf(_tension, 0.01), "grey": _grey}

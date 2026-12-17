@@ -169,16 +169,14 @@ func _ready() -> void:
 	if start_on_ready:
 		start()
 		return
-	_warmup = BattleWarmup.show(_board_view, board, boss_def, run_def, ui_icons)
+	_warmup = BattleWarmup.show(_board_view, board, boss_def, run_def, ui_icons, _grade)
 	_hud_layer.visible = false  # the title is over the board; the HUD would draw over the title
-	_grade.visible = false
 
 
 ## Begins the run: `resume_run` if set, else a new one from `rng_seed`. Reads the settings now.
 func start() -> void:
-	BattleWarmup.clear(_board_view, _warmup)  # once: it is freed
+	BattleWarmup.clear(_board_view, _warmup, _grade)  # once: it is freed
 	_hud_layer.visible = true
-	_grade.visible = true
 	_hints = HintBook.new(hints_path)
 	_run = resume_run if resume_run != null else Run.new(run_def, boss_def, rng_seed, _hints.setting("legends", []))
 	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)

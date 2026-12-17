@@ -30,10 +30,23 @@ func test_a_battle_built_to_wait_has_its_room_and_warm_up_but_no_run() -> void:
 	var board: BoardView = battle.get_node("%BoardView")
 	var warmup: Node = board.get_node_or_null("Warmup")
 	assert_not_null(warmup, "the warm-up figures are on the board")
-	assert_eq(warmup.get_child_count(), 4, "the boss and each hero the run can bring: knight, ranger, cleric")
+	var views: Array = warmup.get_children().filter(func(child: Node) -> bool: return child is UnitView)
+	assert_eq(views.size(), 8, "the boss and each hero the run can bring (knight, ranger, cleric), twice")
+	var fading: int = views.filter(func(view: UnitView) -> bool:
+		return view.body.figure().materials()[0].transparency != BaseMaterial3D.TRANSPARENCY_DISABLED).size()
+	assert_eq(fading, 4, "once solid and once fading, as in a death")
 	for pattern: int in BoardView.Pattern.values():
 		assert_eq(board.layer_cells(StringName(BattleWarmup.LAYER_PREFIX + str(pattern))).size(), 1,
 			"a highlight in pattern %d" % pattern)
+	var first: UnitView = views[0]
+	assert_true(first.shown_effects().size() >= StatusFx.SHOWN.size(), "statuses on show: %s" % [first.shown_effects()])
+	assert_true(views[1].body.charging() and views[1].body.selected, "the wind-up and selection rings")
+	for kind: String in ["Tether", "Trophies", "CPUParticles3D"]:
+		assert_gt(warmup.find_children("*", kind, true, false).size(), 0, "a %s" % kind)
+	var grade: ScreenGrade = battle.get("_grade")
+	assert_eq(grade.layer, -1, "the screen grade is drawn under the title")
+	await wait_seconds(BattleWarmup.GRADE_SECONDS + 0.1)
+	assert_eq(grade.layer, 0, "for a moment only")
 
 
 func test_a_tap_on_a_waiting_battle_does_nothing() -> void:
