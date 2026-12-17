@@ -79,7 +79,13 @@ func test_walls_face_the_floor() -> void:
 	assert_almost_eq((far * Vector3.BACK).z, 1.0, 0.001)
 	var left: Basis = grid.get_basis_with_orthogonal_index(grid.get_cell_item_orientation(Vector3i(0, 1, 5)))
 	assert_almost_eq((left * Vector3.BACK).x, 1.0, 0.001)
-	assert_eq(grid.get_cell_item(Vector3i(0, 1, 0)), BoardView.Item.WALL_BACK, "a corner is plain stone")
+	assert_eq(grid.get_cell_item(Vector3i(0, 1, 0)), BoardView.Item.CORNER, "a corner is a post joining two faces")
+	for cell: Vector3i in grid.get_used_cells():
+		assert_true(ROOM.in_bounds(Vector2i(cell.x, cell.z)), "nothing drawn beyond the walls (%s)" % cell)
+	for door: Vector2i in ROOM.doors:
+		for layer: int in 2:
+			var cell := Vector3i(door.x, layer, ROOM.height - 1 - door.y)
+			assert_eq(grid.get_cell_item(cell), GridMap.INVALID_CELL_ITEM, "the gateway is open onto the dark")
 	assert_eq(view.torch_count(), 6)
 
 
@@ -111,6 +117,24 @@ func test_the_portcullis_rises_for_the_heroes_and_slams_shut_behind_them() -> vo
 	await wait_until(func() -> bool: return board.gate_down(), 3.0)
 	assert_true(board.gate_down(), "down once the last one is in")
 	assert_true(presenter.cues.has("portcullis"))
+
+
+func test_heroes_wait_unseen_in_the_dark_and_step_out_of_it_through_the_gateway() -> void:
+	var presenter: EventPresenter = _battle.get("_presenter")
+	var state: BattleState = _battle.get("_state")
+	var heroes: Array[UnitState] = state.living(Team.HERO)
+	var views: Dictionary = presenter.get("_views")
+	presenter.stage_entrance(heroes, ROOM)
+	for hero: UnitState in heroes:
+		assert_false(views[hero.id].visible, "%s waits out of sight" % hero.def.display_name)
+	presenter.enter()
+	await wait_seconds((EventPresenter.ENTER_OUTSIDE - 1) * UnitView.STEP_SECONDS)
+	assert_false(views[heroes[0].id].visible, "the first is still beyond the gateway")
+	await wait_seconds(UnitView.STEP_SECONDS + 0.05)
+	assert_true(views[heroes[0].id].visible, "and shows as it stands in the gateway")
+	await presenter.play([])
+	for hero: UnitState in heroes:
+		assert_true(views[hero.id].visible, "%s is in, and seen" % hero.def.display_name)
 
 
 func test_acting_before_the_heroes_are_in_shuts_the_portcullis_at_once() -> void:

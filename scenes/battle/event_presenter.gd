@@ -31,6 +31,10 @@ const MAX_CUES: int = 40
 ## a tile further back, and set off this far apart.
 const ENTER_STAGGER: float = 0.1
 const ENTER_OUTSIDE: int = 2
+## A hero filing in steps out of the dark beyond the gateway: hidden until it stands in the
+## gateway (anything behind the far wall shows above it on screen), then lightening from black
+## over EMERGE_SECONDS.
+const EMERGE_SECONDS: float = 0.3
 ## How long the portcullis takes to fall shut behind the heroes.
 const GATE_SECONDS: float = 0.22
 const OUTCOME_SECONDS: float = 0.6
@@ -128,7 +132,8 @@ func preview_hits(hits: Dictionary) -> void:
 			_views[id].bar.preview(hit["damage"], hit["shield"], hit["lethal"])
 
 
-## Puts `heroes` outside the door, ready to file in to where they stand. `enter` starts them.
+## Puts `heroes` outside the door, out of sight in the dark, ready to file in to where they
+## stand. `enter` starts them.
 func stage_entrance(heroes: Array[UnitState], board: BoardDef) -> void:
 	_entering.clear()
 	_walking = false
@@ -140,6 +145,7 @@ func stage_entrance(heroes: Array[UnitState], board: BoardDef) -> void:
 			points.append(_board_view.cell_to_world(tile))
 		_entering[hero.id] = points
 		_views[hero.id].teleport_to(points[0])
+		_views[hero.id].visible = false
 	_gate_open = true
 	_board_view.set_gate(false)
 
@@ -155,6 +161,10 @@ func enter() -> void:
 		var points: Array[Vector3] = []
 		points.assign(_entering[id])
 		_views[id].move_along(points.slice(1), 1.0, order * ENTER_STAGGER)
+		# Points before the gateway: ENTER_OUTSIDE + order of them (Feel.entrance_walk).
+		var steps_in_dark: int = ENTER_OUTSIDE + order
+		get_tree().create_timer(order * ENTER_STAGGER + steps_in_dark * UnitView.STEP_SECONDS) \
+			.timeout.connect(_emerge.bind(id))
 		longest = maxf(longest, order * ENTER_STAGGER + (points.size() - 1) * UnitView.STEP_SECONDS)
 		order += 1
 	if not _entering.is_empty():
@@ -477,10 +487,28 @@ func _untether(unit_id: int) -> void:
 			_tethers.erase(taunted)
 
 
+## A hero filing in steps out of the dark: it shows, black, and lightens to its own colours.
+func _emerge(unit_id: int) -> void:
+	if not _walking or not _entering.has(unit_id):
+		return  # already in place (skipped or synced)
+	var view: UnitView = _views[unit_id]
+	view.visible = true
+	view.body.set_tint(Color.BLACK, 1.0)
+	view.create_tween().tween_method(func(amount: float) -> void: view.body.set_tint(Color.BLACK, amount),
+		1.0, 0.0, EMERGE_SECONDS)
+
+
+## A hero that was waiting in the dark, shown in its own colours.
+func _reveal(unit_id: int) -> void:
+	_views[unit_id].visible = true
+	_views[unit_id].body.set_tint(Color.WHITE, 0.0)
+
+
 ## Heroes still filing in jump to where they stand.
 func _finish_entrance() -> void:
 	for id: int in _entering:
 		var points: Array = _entering[id]
+		_reveal(id)
 		_views[id].teleport_to(points[-1])
 	_entering.clear()
 	_walking = false
@@ -587,6 +615,8 @@ func set_hp(unit_id: int, hp: int) -> void:
 
 ## Puts a unit's view exactly where the state says, with no animation (undo, staging).
 func sync(unit: UnitState) -> void:
+	if _entering.has(unit.id):
+		_reveal(unit.id)
 	_entering.erase(unit.id)
 	var view: UnitView = _views[unit.id]
 	view.teleport_to(_board_view.cell_to_world(unit.pos))

@@ -3,8 +3,8 @@ extends Node3D
 ## Draws a BoardDef as a GridMap of KayKit dungeon pieces (art/kaykit, CC0) and owns the ONE
 ## conversion between grid cells and world space. Nothing else may do that maths. Pure view: it
 ## never changes the board, it only renders it. The walls are part of the board (the design's lair
-## has them inside the 9 x 11 grid); outside it, solid stone runs on for `THICKNESS` cells so the
-## walls read as thick and run off the screen's edges (the camera frames the floor, not the walls).
+## has them inside the 9 x 11 grid), so there is nothing drawn outside it: beyond the walls is the
+## dark of the background.
 ##
 ## Board rows are drawn flipped: row 0 (the throne's end) is nearest the camera, so the boss sits
 ## at the bottom of the screen and the hero doors at the top. Only this file knows; every other
@@ -12,14 +12,15 @@ extends Node3D
 ##
 ## Layer 0 (cell y = 0) holds floor tiles, with the top face at world y = 0.
 ## Layer 1 (cell y = 1) holds the tall pieces (walls, pillars) standing on that floor. A wall
-## cell is a whole KayKit wall block, its face toward the floor (the cell's orientation turns it).
-## The gateway (`BoardDef.doors`) is wall to the rules but drawn as an opening, a dark passage
-## running out through the stone, where the portcullis stands (LairDressing).
+## cell is only a KayKit wall face on its side toward the floor (the cell's orientation turns it),
+## with a small post where two faces meet at a corner. The gateway (`BoardDef.doors`) is wall to
+## the rules but drawn as an empty opening onto the dark, where the portcullis stands
+## (LairDressing).
 ## TODO(review): which KayKit pieces and tints make the room is my call
 ## (DECISIONS_TO_REVIEW.md, "KayKit models").
 
 enum Item {
-	FLOOR_A, FLOOR_B, THRONE, DOOR, WALL, PILLAR, CURB, FLOOR_A_WORN, FLOOR_B_WORN, WALL_BACK, STONE_LOW,
+	FLOOR_A, FLOOR_B, THRONE, WALL, PILLAR, CURB, FLOOR_A_WORN, FLOOR_B_WORN, CORNER, CORNER_LOW,
 }
 ## How a highlight layer fills its tiles. Layers that mean danger differ by pattern as well as
 ## colour, so they stay apart for colour-blind players: wind-ups are striped, burning ground is
@@ -33,10 +34,8 @@ const CURB_HEIGHT: float = 0.25
 ## Pillars: big enough to read as cover (line of sight) at a glance, still under the walls.
 const PILLAR_HEIGHT: float = 1.04
 const PILLAR_WIDTH: float = 0.82
-## How many cells of solid stone surround the board.
-const THICKNESS: int = 4
-## The gateway's passage floor, dark under the arch.
-const PASSAGE_TINT: Color = Color(0.12, 0.11, 0.14)
+## How thick a wall's KayKit face is, at the side of its cell toward the floor.
+const WALL_FACE: float = 0.25
 const FLOOR_TILE: PackedScene = preload("res://art/kaykit/dungeon/floor_tile_small.gltf")
 const FLOOR_WORN_A: PackedScene = preload("res://art/kaykit/dungeon/floor_tile_small_broken_A.gltf")
 const FLOOR_WORN_B: PackedScene = preload("res://art/kaykit/dungeon/floor_tile_small_broken_B.gltf")
@@ -58,8 +57,8 @@ const FLOOR_B_TINT: Color = Color(0.5, 0.48, 0.58)
 const THRONE_TINT: Color = Color(1.0, 0.78, 0.3)
 const WALL_TINT: Color = Color(0.5, 0.5, 0.6)
 const PILLAR_TINT: Color = Color(0.66, 0.64, 0.74)
-## The plain stone behind a wall's face, close to the colour of the wall's top.
-const WALL_TOP: Color = Color(0.1, 0.1, 0.13)
+## The corner posts, close to the colour of the walls' tops.
+const WALL_TOP: Color = Color(0.2, 0.21, 0.27)
 const HIGHLIGHT_SIZE: float = 0.92
 const HIGHLIGHT_LIFT: float = 0.01
 ## Side of the generated pattern textures, in pixels.
@@ -82,21 +81,16 @@ func show_board(board: BoardDef) -> void:
 	_grid.cell_center_y = false
 	_grid.mesh_library = _make_library()
 	_grid.clear()
-	var passage: Array[Vector2i] = _passage(board)
-	for y: int in range(-THICKNESS, board.height + THICKNESS):
-		for x: int in range(-THICKNESS, board.width + THICKNESS):
+	for y: int in board.height:
+		for x: int in board.width:
 			var cell := Vector2i(x, y)
-			if passage.has(cell):
-				_grid.set_cell_item(Vector3i(x, 0, _row(y)), Item.DOOR)
-			elif not board.in_bounds(cell):
-				# Beyond the near curb the stone stays low, so it never hides the floor.
-				_grid.set_cell_item(Vector3i(x, 1, _row(y)), Item.STONE_LOW if y < 0 else Item.WALL_BACK)
-			else:
-				if board.tile_at(cell) != BoardDef.Tile.WALL:  # no floor under walls
-					_grid.set_cell_item(Vector3i(x, 0, _row(y)), _floor_item(board, cell))
-				var tall: int = _tall_item(board, cell)
-				if tall >= 0:
-					_grid.set_cell_item(Vector3i(x, 1, _row(y)), tall, _facing(board, cell))
+			if board.doors.has(cell):
+				continue  # the gateway: an opening onto the dark
+			if board.tile_at(cell) != BoardDef.Tile.WALL:  # no floor under walls
+				_grid.set_cell_item(Vector3i(x, 0, _row(y)), _floor_item(board, cell))
+			var tall: int = _tall_item(board, cell)
+			if tall >= 0:
+				_grid.set_cell_item(Vector3i(x, 1, _row(y)), tall, _facing(board, cell))
 	if _dressing == null:
 		_dressing = LairDressing.new()
 		_dressing.name = "Dressing"
@@ -245,25 +239,17 @@ func _floor_item(board: BoardDef, cell: Vector2i) -> int:
 	return Item.FLOOR_B_WORN if worn else Item.FLOOR_B
 
 
-## The gateway and the passage behind it, out through the stone: dark floor, no wall.
-func _passage(board: BoardDef) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	for door: Vector2i in board.doors:
-		for out: Vector2i in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
-			if not board.in_bounds(door + out):
-				for step: int in THICKNESS + 1:
-					cells.append(door + out * step)
-	return cells
-
-
-## The tall piece on a cell, or -1 for none. A wall with no floor beside it (a corner) is
-## plain stone.
+## The tall piece on a cell, or -1 for none. A wall with floor only diagonally beside it (a
+## corner) is a post joining its two neighbours' faces; one with no floor near is nothing.
 func _tall_item(board: BoardDef, cell: Vector2i) -> int:
 	match board.tile_at(cell):
 		BoardDef.Tile.WALL:
+			var low: bool = _row(cell.y) == board.height - 1
 			if _open_side(board, cell) == Vector2i.ZERO:
-				return Item.WALL_BACK
-			return Item.CURB if _row(cell.y) == board.height - 1 else Item.WALL
+				if _open_corner(board, cell) == Vector2i.ZERO:
+					return -1
+				return Item.CORNER_LOW if low else Item.CORNER
+			return Item.CURB if low else Item.WALL
 		BoardDef.Tile.PILLAR:
 			return Item.PILLAR
 	return -1
@@ -279,14 +265,30 @@ func _open_side(board: BoardDef, cell: Vector2i) -> Vector2i:
 	return Vector2i.ZERO
 
 
-## The GridMap orientation that turns a wall piece (built facing +z) toward its open side.
+## The diagonal step from a wall toward open floor, or ZERO for none.
+func _open_corner(board: BoardDef, cell: Vector2i) -> Vector2i:
+	for step: Vector2i in [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		var next: Vector2i = cell + step
+		if board.in_bounds(next) and board.tile_at(next) != BoardDef.Tile.WALL:
+			return step
+	return Vector2i.ZERO
+
+
+## The GridMap orientation that turns a wall piece (built facing +z) toward its open side, or a
+## corner post (built toward +x +z) toward its open corner.
 func _facing(board: BoardDef, cell: Vector2i) -> int:
-	var side: Vector2i = _open_side(board, cell) if board.tile_at(cell) == BoardDef.Tile.WALL else Vector2i.ZERO
+	if board.tile_at(cell) != BoardDef.Tile.WALL:
+		return 0
+	var side: Vector2i = _open_side(board, cell)
+	var turn: float = 0.0
+	if side == Vector2i.ZERO:
+		side = _open_corner(board, cell)
+		turn = -PI * 0.25
 	if side == Vector2i.ZERO:
 		return 0
 	# Board rows run the other way from GridMap rows, so a board step of +y is -z.
 	var toward := Vector3(side.x, 0.0, -side.y)
-	return _grid.get_orthogonal_index_from_basis(Basis(Vector3.UP, atan2(toward.x, toward.z)))
+	return _grid.get_orthogonal_index_from_basis(Basis(Vector3.UP, atan2(toward.x, toward.z) + turn))
 
 
 func _make_library() -> MeshLibrary:
@@ -296,26 +298,23 @@ func _make_library() -> MeshLibrary:
 	_add_floor(library, Item.FLOOR_A_WORN, "floor_a_worn", FLOOR_WORN_A, FLOOR_A_TINT)
 	_add_floor(library, Item.FLOOR_B_WORN, "floor_b_worn", FLOOR_WORN_B, FLOOR_B_TINT)
 	_add_floor(library, Item.THRONE, "throne", FLOOR_TILE, THRONE_TINT)
-	_add_floor(library, Item.DOOR, "passage", FLOOR_TILE, PASSAGE_TINT)
 	# Cell y = 1 has its origin at world y = 1, so everything on layer 1 is dropped by 1.
-	# KayKit's wall is 4 x 4 x 1, centred in depth: scaled to fill the cell.
+	# KayKit's wall is 4 x 4 x 1, centred in depth: a slab WALL_FACE deep at the cell's open side.
+	var face_at: float = 0.5 - WALL_FACE * 0.5
 	_add_item(library, Item.WALL, "wall", merge([
-		_piece(WALL_PIECE, Vector3(1.0 / KAYKIT_WALL, WALL_HEIGHT / KAYKIT_WALL, 1.0), Vector3(0.0, -1.0, 0.0), WALL_TINT),
-	]))
-	_add_item(library, Item.WALL_BACK, "wall_back", merge([
-		[_box(Vector3(1.0, WALL_HEIGHT, 1.0)), Transform3D(Basis.IDENTITY, Vector3(0.0, WALL_HEIGHT * 0.5 - 1.0, 0.0)),
-			_flat(WALL_TOP)],
-	]))
-	_add_item(library, Item.STONE_LOW, "stone_low", merge([
-		[_box(Vector3(1.0, CURB_HEIGHT * 0.5, 1.0)), Transform3D(Basis.IDENTITY, Vector3(0.0, CURB_HEIGHT * 0.25 - 1.0, 0.0)),
-			_flat(WALL_TOP)],
+		_piece(WALL_PIECE, Vector3(1.0 / KAYKIT_WALL, WALL_HEIGHT / KAYKIT_WALL, WALL_FACE),
+			Vector3(0.0, -1.0, face_at), WALL_TINT),
 	]))
 	_add_item(library, Item.CURB, "curb", merge([
-		_piece(BARRIER_PIECE, Vector3(1.0 / KAYKIT_WALL, CURB_HEIGHT / KAYKIT_BARRIER_HEIGHT, 0.5),
-			Vector3(0.0, -1.0, 0.5 - 0.125), WALL_TINT),
-		[_box(Vector3(1.0, CURB_HEIGHT * 0.5, 0.8)), Transform3D(Basis.IDENTITY,
-			Vector3(0.0, CURB_HEIGHT * 0.25 - 1.0, -0.1)), _flat(WALL_TOP)],
+		_piece(BARRIER_PIECE, Vector3(1.0 / KAYKIT_WALL, CURB_HEIGHT / KAYKIT_BARRIER_HEIGHT, WALL_FACE * 2.0),
+			Vector3(0.0, -1.0, face_at), WALL_TINT),
 	]))
+	for corner: Array in [[Item.CORNER, "corner", WALL_HEIGHT], [Item.CORNER_LOW, "corner_low", CURB_HEIGHT]]:
+		var height: float = corner[2]
+		_add_item(library, corner[0], corner[1], merge([
+			[_box(Vector3(WALL_FACE, height, WALL_FACE)),
+				Transform3D(Basis.IDENTITY, Vector3(face_at, height * 0.5 - 1.0, face_at)), _flat(WALL_TOP)],
+		]))
 	var pillar := Vector3(PILLAR_WIDTH / KAYKIT_PILLAR.x, PILLAR_HEIGHT / KAYKIT_PILLAR.y, PILLAR_WIDTH / KAYKIT_PILLAR.x)
 	_add_item(library, Item.PILLAR, "pillar", merge([_piece(PILLAR_PIECE, pillar, Vector3(0.0, -1.0, 0.0), PILLAR_TINT)]))
 	return library
