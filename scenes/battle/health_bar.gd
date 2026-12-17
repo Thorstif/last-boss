@@ -7,7 +7,7 @@ signal preview_changed
 ## (so a big hit reads as big), the coloured fill, the shield on top, and while a spell is aimed
 ## at the unit, a blinking chunk for the health it would lose and a skull above it when it would
 ## die. The unit's own health text shows the loss ("-5"; `preview_changed` tells it).
-## Camera-facing strips whose left edges stay put as they shrink.
+## Camera-facing strips, rounded at both ends, whose left edges stay put as they shrink.
 
 ## The bar texture's size in pixels; `PIXEL` turns it into board units (0.8 x 0.11).
 const SIZE: Vector2i = Vector2i(100, 14)
@@ -28,8 +28,8 @@ const SKULL: Texture2D = preload("res://art/icons/lethal.svg")
 ## How far above the bar the skull sits: over the unit's health text.
 const SKULL_RISE: float = 0.95
 
-## One white strip shared by every bar.
-static var _texture: ImageTexture
+## White pill textures shared by every bar, one per width and end shape (see `_pill`).
+static var _pills: Dictionary[Vector3i, ImageTexture] = {}
 
 var _max_hp: int = 1
 var _hp: int = 1
@@ -165,20 +165,19 @@ func _ratio(value: int) -> float:
 	return clampf(float(value) / _max_hp, 0.0, 1.0)
 
 
-## The preview chunk covers the bar from `from` to `to` (fractions).
+## The preview chunk covers the bar from `from` to `to` (fractions). Its right end is the fill's
+## rounded end; its left end is square unless it starts at the bar's own start.
 func _place_chunk(from: float, to: float) -> void:
 	var start: float = SIZE.x * from
+	var width: float = maxf(SIZE.x * (to - from), 1.0)
 	_chunk.offset = Vector2(-SIZE.x * 0.5 + start, -SIZE.y * 0.5)
-	_chunk.region_rect = Rect2(0, 0, maxf(SIZE.x * (to - from), 1.0), SIZE.y)
+	_chunk.texture = _pill(width, from <= 0.0, true)
+	_chunk.region_rect = Rect2(0, 0, width, SIZE.y)
 
 
 func _strip(color: Color, priority: int) -> Sprite3D:
-	if _texture == null:
-		var image := Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
-		image.fill(Color.WHITE)
-		_texture = ImageTexture.create_from_image(image)
 	var strip := Sprite3D.new()
-	strip.texture = _texture
+	strip.texture = _pill(SIZE.x, true, true)
 	strip.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	strip.no_depth_test = true
 	strip.shaded = false
@@ -194,4 +193,32 @@ func _strip(color: Color, priority: int) -> Sprite3D:
 
 static func _set_width(strip: Sprite3D, ratio: float) -> void:
 	strip.visible = ratio > 0.0
-	strip.region_rect = Rect2(0, 0, maxf(SIZE.x * ratio, 1.0), SIZE.y)
+	var width: float = maxf(SIZE.x * ratio, 1.0)
+	strip.texture = _pill(width, true, true)
+	strip.region_rect = Rect2(0, 0, width, SIZE.y)
+
+
+## A white bar `width` pixels long and `SIZE.y` high with half-round ends where asked, its edges
+## softened a pixel. Made once per width and kept: a draining trail reuses them.
+static func _pill(width: float, round_left: bool, round_right: bool) -> ImageTexture:
+	var w: int = maxi(roundi(width), 1)
+	var key := Vector3i(w, int(round_left), int(round_right))
+	if _pills.has(key):
+		return _pills[key]
+	var h: int = SIZE.y
+	var radius: float = minf(h * 0.5, w * 0.5)
+	var image := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	for y: int in h:
+		for x: int in w:
+			var px: float = x + 0.5
+			var centre_x: float = px
+			if round_left:
+				centre_x = maxf(centre_x, radius)
+			if round_right:
+				centre_x = minf(centre_x, w - radius)
+			var edge: float = Vector2(px - centre_x, y + 0.5 - h * 0.5).length() - radius
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(0.5 - edge, 0.0, 1.0)))
+	image.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(image)
+	_pills[key] = texture
+	return texture

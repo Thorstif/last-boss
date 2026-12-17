@@ -20,6 +20,12 @@ const POP_PRIORITY: int = 7
 const DODGE_COLOR: Color = Color(1.0, 0.86, 0.4)
 const BURN_COLOR: Color = Color(1.0, 0.62, 0.2)
 ## The health text while a spell is aimed at the unit: what it would lose ("-5").
+## The dark plate behind the health text and bar, for contrast on any floor: its colour, the
+## room it leaves around them and its corner radius (label pixels, 0.01 board units each).
+const PLATE_COLOR: Color = Color(0.03, 0.02, 0.07, 0.62)
+const PLATE_PAD: int = 6
+const PLATE_RADIUS: int = 10
+const PLATE_TOP_TRIM: float = 0.18
 const PREVIEW_COLOR: Color = Color(1.0, 0.5, 0.42)
 ## Status icons: a row just under the health bar, this wide apart (board units).
 const ICON_HEIGHT: float = 1.08
@@ -30,6 +36,9 @@ const VETERAN_COLOR: Color = Color(1.0, 0.82, 0.35)
 ## Short enough that neighbouring units' labels do not run into each other.
 const STATUS_SHORT: Dictionary[StringName, String] = {&"burning": "Burn", &"chilled": "Chill", &"taunted": "Taunt",
 	&"rooted": "Root", &"stunned": "Stun"}
+
+## Plate textures by size, shared by every unit (see `_plate_texture`).
+static var _plates: Dictionary[Vector2i, ImageTexture] = {}
 
 ## Which unit this draws.
 var unit_id: int = -1
@@ -44,6 +53,7 @@ var _statuses: Array[StringName] = []
 var _shield: int = 0
 var _pops_alive: int = 0
 var _label: Label3D
+var _plate: Sprite3D
 var _status_fx: StatusFx
 var _veteran: bool = false
 ## Status id -> icon. A status with an icon is drawn as one; the rest stay words in the label.
@@ -77,6 +87,15 @@ func setup(
 	if veteran:
 		_label.modulate = VETERAN_COLOR
 	add_child(_label)
+	_plate = Sprite3D.new()
+	_plate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_plate.no_depth_test = true
+	_plate.shaded = false
+	_plate.render_priority = -3  # under every label and bar, so it never covers a neighbour's text
+	_plate.pixel_size = _label.pixel_size
+	_plate.centered = false
+	_plate.modulate = PLATE_COLOR
+	add_child(_plate)
 	bar = HealthBar.new()
 	bar.position.y = BAR_HEIGHT + _lift
 	add_child(bar)
@@ -266,7 +285,42 @@ func _refresh_label() -> void:
 		var rest: int = _label.text.find("\n")
 		_label.text = loss + (_label.text.substr(rest) if rest >= 0 else "")
 	_label.modulate = PREVIEW_COLOR if loss != "" else (VETERAN_COLOR if _veteran else Color.WHITE)
+	_fit_plate()
 	_refresh_icons()
+
+
+## Sizes the plate to wrap the label's text and the bar below it.
+func _fit_plate() -> void:
+	var font: Font = _label.font if _label.font != null else ThemeDB.fallback_font
+	var text: Vector2 = font.get_multiline_string_size(
+		_label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, _label.font_size)
+	var unit: float = _label.pixel_size
+	var bar_width: float = HealthBar.SIZE.x * HealthBar.PIXEL / unit
+	var bar_bottom: float = bar.position.y - HealthBar.SIZE.y * HealthBar.PIXEL * 0.5
+	# The font's line box leaves room above the digits for taller letters: trim some of it.
+	var top: float = _label.position.y + (text.y - _label.font_size * PLATE_TOP_TRIM) * unit
+	var size := Vector2i(ceili(maxf(text.x, bar_width)) + PLATE_PAD * 2,
+		ceili((top - bar_bottom) / unit) + PLATE_PAD * 2)
+	_plate.texture = _plate_texture(size)
+	_plate.offset = Vector2(-size.x * 0.5, 0.0)
+	_plate.position.y = bar_bottom - PLATE_PAD * unit
+
+
+## A white rounded rectangle of `size` pixels, made once per size and shared.
+static func _plate_texture(size: Vector2i) -> ImageTexture:
+	if _plates.has(size):
+		return _plates[size]
+	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var half: Vector2 = Vector2(size) * 0.5
+	var inner: Vector2 = half - Vector2.ONE * PLATE_RADIUS
+	for y: int in size.y:
+		for x: int in size.x:
+			var q: Vector2 = (Vector2(x + 0.5, y + 0.5) - half).abs() - inner
+			var edge: float = q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - PLATE_RADIUS
+			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, clampf(0.5 - edge, 0.0, 1.0)))
+	var texture := ImageTexture.create_from_image(image)
+	_plates[size] = texture
+	return texture
 
 
 ## The label: health, then shield and statuses. `skip_iconed`: leave out statuses drawn as icons.

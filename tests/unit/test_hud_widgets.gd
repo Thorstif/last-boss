@@ -26,6 +26,29 @@ func test_unit_bars_follow_health_and_shield() -> void:
 	assert_true(view.bar.low(), "a quarter health is low: the body flickers")
 
 
+func test_bars_have_round_ends_at_any_width() -> void:
+	var view: UnitView = autofree(UnitView.new())
+	view.setup(1, Color.RED, 20)
+	view.set_hp(10)
+	var fill: Sprite3D = view.bar.get("_fill")
+	var image: Image = fill.texture.get_image()
+	assert_eq(image.get_width(), HealthBar.SIZE.x / 2, "half health: a half-length pill")
+	assert_eq(image.get_pixel(0, 0).a, 0.0, "the corners are cut away")
+	assert_eq(image.get_pixel(image.get_width() - 1, 0).a, 0.0, "at both ends")
+	assert_eq(image.get_pixel(image.get_width() / 2, HealthBar.SIZE.y / 2).a, 1.0, "the middle is solid")
+
+
+func test_a_dark_plate_wraps_the_health_text_and_bar() -> void:
+	var view: UnitView = autofree(UnitView.new())
+	view.setup(1, Color.RED, 20)
+	var plate: Sprite3D = view.get("_plate")
+	var one_line: Vector2 = plate.texture.get_size()
+	assert_lt(plate.position.y, view.bar.position.y, "it starts below the bar")
+	assert_gt(one_line.x * plate.pixel_size, HealthBar.SIZE.x * HealthBar.PIXEL, "and is wider than it")
+	view.set_shield(5)
+	assert_gt(plate.texture.get_size().y, one_line.y, "a second line (Shield 5) makes it taller")
+
+
 func test_a_hit_leaves_a_trail_that_drains_after_a_moment() -> void:
 	var view: UnitView = add_child_autofree(UnitView.new())
 	view.setup(1, Color.RED, 20)
