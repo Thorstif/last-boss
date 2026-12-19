@@ -31,10 +31,11 @@ func run(ctx: ScenarioContext) -> void:
 
 	await _tap_named(ctx, main, "Sound_click")
 	ctx.expect_eq(ctx.state().get("last_played"), "click", "a tap plays its sound")
+	var music_before: bool = ctx.state().get("music")  # earlier scenarios in the same run may leave it playing
 	await _tap_named(ctx, main, "MusicButton")
-	ctx.expect(ctx.state().get("music"), "Play music starts the theme")
+	ctx.expect_eq(ctx.state().get("music"), not music_before, "the music button starts or stops the theme")
 	await _tap_named(ctx, main, "MusicButton")
-	ctx.expect(not ctx.state().get("music"), "and the button stops it again")
+	ctx.expect_eq(ctx.state().get("music"), music_before, "and a second tap undoes it")
 	await ctx.step("played a sound")
 
 	await _tap_named(ctx, main, "BackButton")
