@@ -313,25 +313,50 @@ as you go.
 
 The one_note addon (your single-sample sound system) is in, copied as-is into `addons/one_note/`
 with its `Sound`, `Sfx` and `Music` autoloads. The guitar note is `audio/guitar_c3.wav` and the
-kit is `audio/sound_kit.tres`. The game's sounds live in `scenes/game_sounds.gd` (`GameSounds`),
-a plain class rather than a fourth autoload.
+kit is `audio/sound_kit.tres`. The sounds are data, in `data/sounds.tres` (`SoundBook`: each a
+list of note, glide and cluster steps). `GameSounds` (`scenes/game_sounds.gd`) plays them through
+the addon's `Sound` gestures; it is a plain class, not a fourth autoload.
 
-- [ ] **Every sound is a first pass,** chosen by reading the numbers, never heard (I can't listen).
-  Tune the notes and loudness in `GameSounds._defs` and `_volumes`. What plays where:
-  - **Buttons:** every button clicks as it goes down. Upgrade cards click when picked and play a
-    rising arpeggio when taken.
-  - **Refusals:** a refused spell or tile plays the double "deny" note.
-  - **Units:** a soft low step per tile walked, by heroes and the boss.
-  - **Hits:** a hit plays "hurt" on heroes and a deeper thud on the boss, louder for big hits.
-  - **Other unit sounds:** slam, push, heal, hero death, the final blow's sting, the boss's fall.
-  - **Spells:** one cast sound per spell look (bolt, arrow, fireball, nova, wave, blink, lunge,
-    mote, smite, prayer, taunt), a boom when a fireball lands, a vanish and appear for Blink, a
-    rising warning when a wind-up is declared, a whoosh on a dodge and a clang on an interrupt.
-  - **The fight:**
-    - a creak as the party starts walking in and a clank when the portcullis drops
-    - two notes up for "Your turn" and two down for "Heroes' turn" (only when the banner shows)
-    - a sting for multi-kill callouts
-    - the addon's victory and defeat jingles
+- [ ] **Listen on the sound board, on your phone.** Tap the build stamp under the title's
+  buttons five times. Every sound has a button, and Back returns to the title. The board ignores
+  the Sound setting and also has a music button. On a desktop run, Reload picks up edits to
+  `data/sounds.tres` without a restart.
+- [ ] **Every sound is picked by measurement, not by ear.** `python tools/render_sounds.py`
+  renders each one as the addon would play it into `.sound_renders/`, as a WAV, a spectrogram
+  and `report.html`, and measures it. The second pass, now in the game, follows three rules:
+  - **D minor only,** the music's key, so sounds never clash with it.
+  - **Phone speakers first.** They play little under about 300 Hz. In the first pass, boom, slam,
+    the portcullis and the boss's hurt and death were 96-98% energy below that, so on a phone
+    they came out quieter than a click. Their weight now sits on MIDI 50-62, and the deep notes
+    are a quiet extra for headphones.
+  - **Loudness by importance,** levelled on the phone-speaker number. About -18 dB for the
+    wind-up warning, the boss being hit, the final blow and victory or defeat. About -22 dB for
+    hits, deaths and spells. About -25 dB for turn changes, healing and screens appearing.
+    About -29 dB for taps and clicks, which you hear all game. Steps are about -33 dB. Nothing
+    peaks above -3 dB.
+
+  What plays where:
+  - **Board taps:** a soft tick for picking a move tile, two notes for aiming a spell, a rising
+    pair for inspecting a hero.
+  - **Buttons:** every button clicks as it goes down. Arming a spell, Cancel, Undo and End turn
+    also have their own sounds, and the "AP left, really end?" warning has a falling pair.
+  - **Refusals:** a refused spell or tile plays a dissonant double note.
+  - **Screens:** a strum when the Guild notice opens, a lighter one when an upgrade offer
+    appears, and a long one for the run summary. Picking an upgrade card clicks, and taking
+    it plays a rising arpeggio.
+  - **Units:** a step per tile walked, hits (a lighter one on heroes, a deeper thud on the
+    boss, louder for big hits), slam, push, heal, a shield going up and breaking, hero death,
+    the final blow and the boss's fall.
+  - **Statuses:** a crackle for burning, an icy shimmer for chilled, a creak for rooted, a
+    wobble for stunned, a ping when a status is resisted, and a whoosh when burning ground
+    is placed.
+  - **Spells:** one cast sound per spell look, a boom when a fireball lands, vanish and appear
+    for Blink, a rising warning when a wind-up is declared, a whoosh on a dodge and a clang on
+    an interrupt.
+  - **The fight:** a creak as the party walks in and a clank when the portcullis drops. Up for
+    "Your turn" and down for "Heroes' turn". A sting for multi-kills, and the victory and
+    defeat jingles.
+- [ ] **No babble.** The addon's Babbler could voice barks and last words; skipped, as you asked.
 - [ ] **Music: one loop, on by default.** `audio/lair_theme.tres` is a 25-second D-minor loop:
   a low bass with a sparse melody, quiet at -15 and -19 dB. It starts when the first fight does
   and keeps going through the run. The victory and defeat jingles play over it. The design doc's
@@ -340,8 +365,8 @@ a plain class rather than a fourth autoload.
   shake and vibration toggles. Saved in the settings file. The battle has no settings screen, so
   they can only be changed from the title.
 - [ ] **Tests quit quietly:** quitting while a sound plays leaks its playback, so the GUT run
-  calls a post-run hook (`tests/post_run.gd`, set in `.gutconfig.json`). It silences everything
-  and waits two frames before quitting.
+  calls a post-run hook (`tests/post_run.gd`, set in `.gutconfig.json`). It silences everything,
+  waits out sounds with delayed steps, silences again and waits two frames before quitting.
 - [ ] **The addon's `examples/` folder is exported too** (a demo scene and a song, a few KB).
   Leaving it out needs an export filter change, which I did not make.
 

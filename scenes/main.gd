@@ -12,6 +12,7 @@ extends Node
 const TITLE_SCENE: PackedScene = preload("res://scenes/title/title.tscn")
 ## Loaded once the title is up, so the title never waits for the battle's models.
 const BATTLE_PATH: String = "res://scenes/battle/battle.tscn"
+const SOUND_BOARD_SCENE: PackedScene = preload("res://scenes/sound_board/sound_board.tscn")
 ## Frames the battle is drawn behind the title before it is hidden.
 const WARM_FRAMES: int = 3
 
@@ -19,6 +20,8 @@ const WARM_FRAMES: int = 3
 @export var settings_path: String = "user://settings.json"
 
 var _title: Title
+## The sound board, while it is open over the title.
+var _board: SoundBoard
 var _battle: Node3D
 var _fade: ScreenFade
 ## The battle built behind the title, waiting for the tap.
@@ -36,6 +39,7 @@ func _ready() -> void:
 	_title.use_settings(settings_path)
 	_title.new_run_pressed.connect(_start.bind(false))
 	_title.continue_pressed.connect(_start.bind(true))
+	_title.sound_board_requested.connect(_open_sound_board)
 	_build_behind_title.call_deferred()
 
 
@@ -46,7 +50,8 @@ func battle_ready() -> bool:
 
 ## What scenario traces record: whichever screen is showing.
 func debug_state() -> Dictionary:
-	var state: Dictionary = _battle.call(&"debug_state") if _battle != null else _title.debug_state()
+	var state: Dictionary = _battle.call(&"debug_state") if _battle != null \
+		else _board.debug_state() if _board != null else _title.debug_state()
 	state["animating"] = bool(state.get("animating", false)) or _fade.fading()
 	return state
 
@@ -129,6 +134,17 @@ func _start(resume: bool) -> void:
 	_battle = battle
 	battle.call(&"start")
 	_fade.reveal()
+
+
+## The sound board, over the title (a tap there has already unlocked the browser's audio).
+func _open_sound_board() -> void:
+	_board = SOUND_BOARD_SCENE.instantiate() as SoundBoard
+	add_child(_board)
+	_title.visible = false
+	_board.closed.connect(func() -> void:
+		_board.queue_free()
+		_board = null
+		_title.visible = true)
 
 
 ## The fight a saved run would continue from (1-based), or 0 when there is no save.

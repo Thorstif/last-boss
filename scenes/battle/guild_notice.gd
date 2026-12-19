@@ -59,6 +59,7 @@ func open(title: String, body: String) -> void:
 	_title.text = title
 	_body.text = body
 	visible = true
+	GameSounds.play(&"notice")
 
 
 func text() -> String:

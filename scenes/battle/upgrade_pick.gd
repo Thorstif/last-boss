@@ -72,6 +72,7 @@ func show_offer(
 		offer: Array[UpgradeDef], base: UnitDef, owned: Array[UpgradeDef], heading: String,
 		icons: UiIcons) -> void:
 	close()
+	GameSounds.play(&"offer")
 	_offer = offer
 	_heading.text = heading
 	for upgrade: UpgradeDef in offer:

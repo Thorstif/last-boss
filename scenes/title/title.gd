@@ -7,6 +7,12 @@ extends Control
 
 signal new_run_pressed
 signal continue_pressed
+## The build stamp was tapped SOUND_BOARD_TAPS times in a row: open the sound board (a dev tool).
+signal sound_board_requested
+
+const SOUND_BOARD_TAPS: int = 5
+## Taps further apart than this start the count again (seconds).
+const TAP_GAP: float = 0.8
 
 ## Where the game's settings live (shared with the battle's HintBook).
 var settings_path: String = "user://settings.json"
@@ -15,6 +21,8 @@ var _shake_toggle: Button
 var _vibration_toggle: Button
 var _sound_toggle: Button
 var _music_toggle: Button
+var _stamp_taps: int = 0
+var _last_stamp_tap: float = -10.0
 
 @onready var _start: Button = %StartButton
 @onready var _continue: Button = %ContinueButton
@@ -25,6 +33,8 @@ func _ready() -> void:
 	_start.pressed.connect(func() -> void: new_run_pressed.emit())
 	_continue.pressed.connect(func() -> void: continue_pressed.emit())
 	_version.text = "build %s" % BuildInfo.version()
+	_version.mouse_filter = Control.MOUSE_FILTER_STOP
+	_version.gui_input.connect(_on_stamp_input)
 	_shake_toggle = _toggle("ShakeToggle", Feel.SHAKE_KEY)
 	_vibration_toggle = _toggle("VibrationToggle", Feel.VIBRATION_KEY)
 	_vibration_toggle.visible = Feel.can_vibrate()
@@ -60,6 +70,18 @@ func debug_state() -> Dictionary:
 func use_settings(path: String) -> void:
 	settings_path = path
 	_refresh_toggles()
+
+
+func _on_stamp_input(event: InputEvent) -> void:
+	var press := event as InputEventMouseButton
+	if press == null or not press.pressed or press.button_index != MOUSE_BUTTON_LEFT:
+		return
+	var now: float = Time.get_ticks_msec() / 1000.0
+	_stamp_taps = _stamp_taps + 1 if now - _last_stamp_tap < TAP_GAP else 1
+	_last_stamp_tap = now
+	if _stamp_taps >= SOUND_BOARD_TAPS:
+		_stamp_taps = 0
+		sound_board_requested.emit()
 
 
 func _toggle(node_name: String, key: String) -> Button:

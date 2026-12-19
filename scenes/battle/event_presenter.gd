@@ -282,8 +282,12 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			SpellFx.dust(_board_view, landing)
 		BattleEvent.Kind.SHIELD_CHANGED:
 			view.set_shield(event.result)
+			if not _skipping and event.amount != 0:
+				GameSounds.play(&"shield_up" if event.amount > 0 else &"shield_break" if event.result == 0 else &"")
 		BattleEvent.Kind.STATUS_APPLIED:
 			view.add_status(event.ref)
+			if not _skipping:
+				GameSounds.play(GameSounds.status_sound(event.ref))
 			if event.ref == Status.TAUNTED:
 				_tether(event.unit_id, event.source_id)
 		BattleEvent.Kind.STATUS_REMOVED:
@@ -293,6 +297,12 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 		BattleEvent.Kind.TURN_STARTED:
 			turn_shown.emit(event.unit_id)
 			await _turn_banner(event)
+		BattleEvent.Kind.STATUS_RESISTED:
+			if not _skipping:
+				GameSounds.play(&"resist")
+		BattleEvent.Kind.GROUND_ADDED:
+			if not _skipping:
+				GameSounds.play(&"ignite")
 		BattleEvent.Kind.BATTLE_ENDED:
 			await _outcome(event.result == Team.BOSS)
 		_:

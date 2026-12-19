@@ -459,6 +459,7 @@ func _on_cell_tapped(cell: Vector2i) -> void:
 
 ## Info card and threat range for a tapped hero.
 func _inspect(hero: UnitState) -> void:
+	GameSounds.play(&"select")
 	_cancel_preview()
 	_set_inspected(hero.id)
 	_board_view.clear_tiles(LAYER_REACH)
@@ -486,6 +487,7 @@ func _on_move_tapped(cell: Vector2i) -> void:
 	_preview_target = cell
 	_preview_path = Rules.path_for(_state, BOSS_ID, cell)
 	_input_state = InputState.MOVE_PREVIEW
+	GameSounds.play(&"tap_tile")
 	_board_view.show_tiles(LAYER_PATH, _preview_path, PATH_COLOR)
 	_update_status()
 
@@ -520,6 +522,7 @@ func _on_ability_pressed(ability_id: StringName) -> void:
 	_ability = ability
 	_preview_path = []
 	_input_state = InputState.TARGETING
+	GameSounds.play(&"arm")
 	_clear_highlights()
 	var boss: UnitState = _state.unit(BOSS_ID)
 	if ability.shape == AbilityDef.Shape.SELF:
@@ -540,6 +543,7 @@ func _on_ability_held(ability_id: StringName) -> void:
 func _preview_cast(target: Vector2i) -> void:
 	_cast_target = target
 	_input_state = InputState.CAST_PREVIEW
+	GameSounds.play(&"aim")
 	var boss: UnitState = _state.unit(BOSS_ID)
 	_board_view.show_tiles(LAYER_AREA, Targeting.area(_state, boss, _ability, target), AREA_COLOR)
 	_hit_preview = Feel.hit_preview(Rules.preview(_state, CastCommand.create(BOSS_ID, _ability.id, target)))
@@ -610,6 +614,7 @@ func _confirm_cast() -> void:
 
 ## Cancel backs out of a preview; with nothing previewed it undoes the last move instead.
 func _on_cancel_pressed() -> void:
+	GameSounds.play(&"cancel" if _input_state != InputState.IDLE or _undo.is_empty() else &"undo")
 	if _input_state == InputState.IDLE and not _undo.is_empty():
 		_undo_move()
 		return
@@ -639,6 +644,7 @@ func _on_end_turn_pressed() -> void:
 		_dismiss_info()
 		_cancel_preview()
 		_confirm_end = true
+		GameSounds.play(&"warn")
 		_update_status()
 		return
 	_dismiss_info()
@@ -647,6 +653,7 @@ func _on_end_turn_pressed() -> void:
 	if boss.ap.current > 0:
 		_note_hint(&"ap_left")
 	_log.note_end_turn(boss.ap.current)
+	GameSounds.play(&"end_turn")
 	var events: Array[BattleEvent] = Rules.apply(_state, EndTurnCommand.create(BOSS_ID))
 	_pass_hero_turns(events)
 	_hero_turns_playing = true
@@ -808,7 +815,7 @@ func _turn_start_hints() -> void:
 		_note_hint(&"windup")
 	if _state.unit(BOSS_ID).statuses.has(Status.TAUNTED):
 		_note_hint(&"taunted")
-	if _heroes_adjacent():
+	if Feel.heroes_adjacent(_state):
 		_note_hint(&"clump")
 	if TurnStrip.resolve_text(_state) != "":
 		_note_hint(&"resolve")
@@ -821,15 +828,6 @@ func _note_hint(id: StringName) -> void:
 		var text: String = _hints.once(id)
 		if text != "":
 			_once_hint = text
-
-
-func _heroes_adjacent() -> bool:
-	var heroes: Array[UnitState] = _state.living(Team.HERO)
-	for first: int in heroes.size():
-		for second: int in range(first + 1, heroes.size()):
-			if Grid.distance(heroes[first].pos, heroes[second].pos) <= 1:
-				return true
-	return false
 
 
 func _cancel_preview() -> void:

@@ -1,0 +1,52 @@
+extends Scenario
+## The sound board: five taps on the title's build stamp open it, every sound has a button big
+## enough to tap, a tap plays it, and Back returns to the title.
+
+const MAIN_SCENE := "res://scenes/main.tscn"
+const SETTINGS := "user://scenario_settings.json"
+
+
+func run(ctx: ScenarioContext) -> void:
+	var main := await ctx.load_scene(MAIN_SCENE)
+	if main == null:
+		return
+	ctx.call_scene(&"debug_set_settings_path", [SETTINGS])
+	await ctx.wait_frames(2)
+	for tap: int in 4:
+		await _tap_named(ctx, main, "VersionLabel")
+	ctx.expect_eq(ctx.state().get("screen"), "title", "four taps on the build stamp do nothing")
+	await _tap_named(ctx, main, "VersionLabel")
+	var board: Dictionary = ctx.state()
+	ctx.expect_eq(board.get("screen"), "sound_board", "the fifth opens the sound board")
+	ctx.expect(int(board.get("sounds", 0)) > 40, "with every sound (%s)" % board.get("sounds"))
+	var small: Array[String] = []
+	var buttons: int = 0
+	for node: Node in main.find_children("Sound_*", "Button", true, false):
+		buttons += 1
+		if (node as Button).size.y < 48.0 or (node as Button).size.x < 48.0:
+			small.append(node.name)
+	ctx.expect_eq(buttons, int(board.get("sounds", 0)), "a button for each")
+	ctx.expect(small.is_empty(), "each at least 48 px (too small: %s)" % [small])
+	await ctx.step("sound board")
+
+	await _tap_named(ctx, main, "Sound_click")
+	ctx.expect_eq(ctx.state().get("last_played"), "click", "a tap plays its sound")
+	await _tap_named(ctx, main, "MusicButton")
+	ctx.expect(ctx.state().get("music"), "Play music starts the theme")
+	await _tap_named(ctx, main, "MusicButton")
+	ctx.expect(not ctx.state().get("music"), "and the button stops it again")
+	await ctx.step("played a sound")
+
+	await _tap_named(ctx, main, "BackButton")
+	ctx.expect_eq(ctx.state().get("screen"), "title", "Back returns to the title")
+	await ctx.step("back on the title")
+
+
+func _tap_named(ctx: ScenarioContext, root: Node, node_name: String) -> void:
+	var control := root.find_child(node_name, true, false) as Control
+	if not ctx.expect(control != null and control.is_visible_in_tree(), "%s is showing" % node_name):
+		return
+	var scale: Vector2 = Vector2(root.get_window().size) / root.get_viewport().get_visible_rect().size
+	var rect: Rect2 = control.get_global_rect()
+	await ctx.tap((rect.position + rect.size * 0.5) * scale)
+	await ctx.wait_frames(2)

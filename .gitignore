@@ -7,5 +7,6 @@
 # Test and dev-bridge output
 /.test_traces/
 /.dev_bridge/
+/.sound_renders/
 
 # Keep *.uid files: Godot 4.4+ uses them to track scripts and shaders.

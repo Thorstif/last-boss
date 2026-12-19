@@ -258,3 +258,13 @@ static func _landed(events: Array[BattleEvent], index: int) -> bool:
 				if event.unit_id != source:
 					return true
 	return false
+
+
+## Whether two living heroes stand side by side (a Fireball could catch both).
+static func heroes_adjacent(state: BattleState) -> bool:
+	var heroes: Array[UnitState] = state.living(Team.HERO)
+	for first: int in heroes.size():
+		for second: int in range(first + 1, heroes.size()):
+			if Grid.distance(heroes[first].pos, heroes[second].pos) <= 1:
+				return true
+	return false
