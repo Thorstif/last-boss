@@ -169,6 +169,7 @@ func enter() -> void:
 		order += 1
 	if not _entering.is_empty():
 		_cue("entrance")
+		GameSounds.play(&"gate_open")
 	# The last one in, the portcullis slams shut behind them.
 	get_tree().create_timer(longest + 0.1).timeout.connect(_shut_gate)
 
@@ -226,6 +227,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			if not _skipping:
 				await view.body.anticipate(speed)
 				_cue("windup:%s" % event.ref)
+				GameSounds.play(&"windup")
 				await _pause(CAST_SECONDS)
 		BattleEvent.Kind.WINDUP_RESOLVED:
 			view.body.set_charging(false)
@@ -233,6 +235,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			if _dodges.has(index) and _views.has(boss_id) and not _skipping:
 				_views[boss_id].dodge(speed)
 				_cue("dodged")
+				GameSounds.play(&"dodge")
 				_bark(Barks.DODGE)
 				await _pause(0.35)
 		BattleEvent.Kind.WINDUP_CANCELLED:
@@ -240,6 +243,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			if not _skipping:
 				view.pop_text("Interrupted!", UnitView.DODGE_COLOR, 34)
 				_cue("interrupted")
+				GameSounds.play(&"interrupted")
 		BattleEvent.Kind.DAMAGE:
 			view.set_hp(event.result)
 			if not _skipping:
@@ -254,6 +258,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			view.set_hp(event.result)
 			if not _skipping:
 				view.pop_number(event.amount, true)
+				GameSounds.play(&"heal")
 				SpellFx.burst(_board_view, view.chest(), SpellFx.HEAL, 14, 1.4)
 			await _pause(HIT_SECONDS)
 		BattleEvent.Kind.UNIT_DIED:
@@ -272,6 +277,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			if _skipping:
 				view.teleport_to(landing)
 				return
+			GameSounds.play(&"push")
 			await view.slide_to(landing, event.amount, speed)
 			SpellFx.dust(_board_view, landing)
 		BattleEvent.Kind.SHIELD_CHANGED:
@@ -301,6 +307,7 @@ func _cast(event: BattleEvent, caster: UnitView) -> void:
 		await _pause(CAST_SECONDS)
 		return
 	_cue("fx:%s" % event.ref)
+	GameSounds.play(GameSounds.cast_sound(SpellFx.style_for(ability)))
 	var from: Vector3 = caster.chest()
 	var to: Vector3 = _aim_point(event.tiles, ability, from)
 	caster.body.face(to - from)
@@ -319,6 +326,7 @@ func _cast(event: BattleEvent, caster: UnitView) -> void:
 			await _pause(0.32)
 			SpellFx.burst(_board_view, ground + Vector3.UP * 0.3, color, 40, 3.2)
 			SpellFx.ring(_board_view, ground, color, 0.3, ability.radius + 0.6, 0.35 / speed)
+			GameSounds.play(&"boom")
 			_shake(0.3)
 		SpellFx.Style.NOVA:
 			var feet: Vector3 = caster.global_position
@@ -372,6 +380,7 @@ func _hit(view: UnitView, event: BattleEvent) -> void:
 		view.body.impact(_hitstop(event.amount), speed, obstacle - view.global_position)
 		SpellFx.dust(_board_view, view.global_position.lerp(obstacle, 0.5), 0.5)
 		view.pop_text("Slam!", SLAM_COLOR, 48, SLAM_PACE, SLAM_DROP)
+		GameSounds.play(&"slam")
 		_shake(0.15)
 		_cue("slam")
 		# The number follows a beat later, above it, and outpaces it.
@@ -380,6 +389,8 @@ func _hit(view: UnitView, event: BattleEvent) -> void:
 		view.body.impact(_hitstop(event.amount), speed)
 		view.pop_number(event.amount, false, event.source_id < 0)
 	_shake(Feel.shake_for(event.amount))
+	var big: bool = event.amount >= Feel.BIG_HIT
+	GameSounds.play(&"boss_hurt" if event.unit_id == boss_id else &"hurt", 4.0 if big else 0.0)
 	if event.unit_id == boss_id:
 		_vibrate(40 if event.amount >= Feel.BIG_HIT else 20)
 	_cue("hit:%d" % event.amount)
@@ -405,6 +416,7 @@ func _die(view: UnitView, final: bool) -> void:
 		SpellFx.ring(_board_view, feet, SpellFx.ARCANE, 0.3, 1.6, 0.5)
 	# Dust where the body hits the floor (it falls off its tile's centre), as it hits.
 	view.body.fell.connect(func(where: Vector3) -> void: SpellFx.dust(_board_view, where), CONNECT_ONE_SHOT)
+	GameSounds.play(&"boss_death" if view.unit_id == boss_id else &"final_blow" if final else &"death")
 	if final:
 		_cue("final_blow")
 		_shake(0.6)
@@ -421,6 +433,8 @@ func _die(view: UnitView, final: bool) -> void:
 ## Defeat: the world drains of colour (Battle's job, on the signal).
 func _outcome(won: bool) -> void:
 	_cue("victory" if won else "defeat")
+	if not _skipping:
+		GameSounds.play(&"victory" if won else &"defeat")
 	outcome_shown.emit("Victory!" if won else "Defeated", won)
 	if _skipping:
 		return
@@ -464,6 +478,7 @@ func _callout(text: String) -> void:
 	if text == "":
 		return
 	callout_shown.emit(text)
+	GameSounds.play(&"callout")
 	_cue("callout:%s" % text)
 	_shake(0.35)
 	_vibrate(60)
@@ -525,6 +540,7 @@ func _shut_gate() -> void:
 		_board_view.set_gate(true)
 		return
 	await _board_view.set_gate(true, GATE_SECONDS)
+	GameSounds.play(&"gate_shut")
 	_shake(0.3)
 	_vibrate(30)
 	SpellFx.dust(_board_view, _board_view.gate_foot(), _board_view.gate_width())
@@ -536,9 +552,11 @@ func _blink(view: UnitView, event: BattleEvent) -> void:
 		view.teleport_to(landing)
 		return
 	SpellFx.burst(_board_view, view.chest(), SpellFx.ARCANE, 18, 1.6)
+	GameSounds.play(&"vanish")
 	await view.body.vanish(speed)
 	view.teleport_to(landing)
 	SpellFx.burst(_board_view, view.chest(), SpellFx.ARCANE, 18, 1.6)
+	GameSounds.play(&"appear")
 	await view.body.appear(speed)
 
 
@@ -550,6 +568,7 @@ func _turn_banner(event: BattleEvent) -> void:
 	if _skipping or speed > 1.0:
 		return
 	banner_shown.emit(text)
+	GameSounds.play(&"your_turn" if event.unit_id == boss_id else &"heroes_turn")
 	_cue("banner:%s" % text)
 	if event.unit_id != boss_id:
 		await _pause(0.35)

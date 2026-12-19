@@ -2,7 +2,8 @@ class_name Title
 extends Control
 ## The title screen. Its tap is also what browsers need before they allow audio. With a saved run
 ## the first button continues it; a new run is always one tap away. Toggles under them turn
-## screen shake and vibration off for players who prefer it (vibration only where the device can).
+## screen shake and vibration off for players who prefer it (vibration only where the device can),
+## and sound and music.
 
 signal new_run_pressed
 signal continue_pressed
@@ -12,6 +13,8 @@ var settings_path: String = "user://settings.json"
 
 var _shake_toggle: Button
 var _vibration_toggle: Button
+var _sound_toggle: Button
+var _music_toggle: Button
 
 @onready var _start: Button = %StartButton
 @onready var _continue: Button = %ContinueButton
@@ -22,16 +25,19 @@ func _ready() -> void:
 	_start.pressed.connect(func() -> void: new_run_pressed.emit())
 	_continue.pressed.connect(func() -> void: continue_pressed.emit())
 	_version.text = "build %s" % BuildInfo.version()
-	var toggles := HBoxContainer.new()
-	toggles.alignment = BoxContainer.ALIGNMENT_CENTER
-	toggles.add_theme_constant_override("separation", 12)
 	_shake_toggle = _toggle("ShakeToggle", Feel.SHAKE_KEY)
 	_vibration_toggle = _toggle("VibrationToggle", Feel.VIBRATION_KEY)
-	toggles.add_child(_shake_toggle)
-	toggles.add_child(_vibration_toggle)
 	_vibration_toggle.visible = Feel.can_vibrate()
-	_version.add_sibling(toggles)
-	_version.get_parent().move_child(toggles, _version.get_index())
+	_sound_toggle = _toggle("SoundToggle", Feel.SOUND_KEY)
+	_music_toggle = _toggle("MusicToggle", Feel.MUSIC_KEY)
+	for row: Array in [[_shake_toggle, _vibration_toggle], [_sound_toggle, _music_toggle]]:
+		var toggles := HBoxContainer.new()
+		toggles.alignment = BoxContainer.ALIGNMENT_CENTER
+		toggles.add_theme_constant_override("separation", 12)
+		for button: Button in row:
+			toggles.add_child(button)
+		_version.add_sibling(toggles)
+		_version.get_parent().move_child(toggles, _version.get_index())
 	_refresh_toggles()
 
 
@@ -46,7 +52,8 @@ func setup(saved_fight: int) -> void:
 func debug_state() -> Dictionary:
 	var feel: Feel = Feel.from_settings(HintBook.new(settings_path))
 	return {"screen": "title", "continue": _continue.visible, "start_text": _start.text,
-		"shake": feel.shake, "vibration": feel.vibration, "vibration_toggle": _vibration_toggle.visible}
+		"shake": feel.shake, "vibration": feel.vibration, "vibration_toggle": _vibration_toggle.visible,
+		"sound": feel.sound, "music": feel.music}
 
 
 ## Uses another settings file (tests), and shows what it holds.
@@ -64,6 +71,7 @@ func _toggle(node_name: String, key: String) -> Button:
 	button.pressed.connect(func() -> void:
 		var book := HintBook.new(settings_path)
 		book.set_setting(key, not bool(book.setting(key, true)))
+		GameSounds.configure(Feel.from_settings(book))  # a tap: browsers allow audio now
 		_refresh_toggles())
 	return button
 
@@ -74,3 +82,5 @@ func _refresh_toggles() -> void:
 	var feel: Feel = Feel.from_settings(HintBook.new(settings_path))
 	_shake_toggle.text = "Screen shake: %s" % ("On" if feel.shake else "Off")
 	_vibration_toggle.text = "Vibration: %s" % ("On" if feel.vibration else "Off")
+	_sound_toggle.text = "Sound: %s" % ("On" if feel.sound else "Off")
+	_music_toggle.text = "Music: %s" % ("On" if feel.music else "Off")

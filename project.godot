@@ -19,6 +19,9 @@ config/icon="res://icon.svg"
 
 DevBridge="*res://tools/dev/dev_bridge.gd"
 DebugGrid="*res://tools/dev/debug_grid_overlay.gd"
+Sound="*res://addons/one_note/sound_player.gd"
+Sfx="*res://addons/one_note/sfx.gd"
+Music="*res://addons/one_note/music.gd"
 
 [debug]
 
@@ -43,3 +46,11 @@ window/stretch/aspect="expand"
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/one_note/plugin.cfg")
+
+[one_note]
+
+sound_kit="res://audio/sound_kit.tres"

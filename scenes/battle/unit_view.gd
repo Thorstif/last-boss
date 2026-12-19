@@ -131,6 +131,7 @@ func move_along(points: Array[Vector3], speed: float = 1.0, delay: float = 0.0) 
 	var from: Vector3 = position
 	for point: Vector3 in points:
 		_tween.tween_callback(body.face.bind(point - from))
+		_tween.tween_callback(GameSounds.play.bind(&"step"))
 		_tween.tween_method(_hop.bind(from, point), 0.0, 1.0, STEP_SECONDS)
 		from = point
 	_tween.tween_callback(body.walk.bind(false))

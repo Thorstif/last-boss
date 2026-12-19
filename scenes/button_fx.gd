@@ -38,6 +38,7 @@ static func press_feel(button: BaseButton) -> void:
 ## A refused press: a quick side-to-side wiggle.
 static func wiggle(control: Control) -> void:
 	# A wiggle started mid-wiggle starts from where the first began, so it never drifts.
+	GameSounds.play(&"deny")
 	var start: float = control.get_meta(WIGGLE_HOME, control.position.x)
 	control.set_meta(WIGGLE_HOME, start)
 	var tween: Tween = control.create_tween()
@@ -107,6 +108,7 @@ static func _on_node_added(node: Node) -> void:
 
 
 static func _squash(button: BaseButton) -> void:
+	GameSounds.play(&"click")
 	button.pivot_offset = button.size * 0.5
 	var tween: Tween = button.create_tween()
 	tween.tween_property(button, "scale", Vector2.ONE * PRESSED_SCALE, 0.06).set_ease(Tween.EASE_OUT)

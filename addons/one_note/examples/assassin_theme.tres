@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Song" format=3]
+
+[ext_resource type="Script" path="res://addons/one_note/song.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+bpm = 76.0
+steps_per_beat = 2
+tracks = PackedStringArray(". . . . . . . .   C4 . D#4 . D4 - - .   . . . . . . . .   C4 . D#4 . G4 - - .  G#4 - G4 . D#4 . C4 .   D4 - - - . . . .   F4 . D#4 . D4 . C4 .   B3 - - - . . . .  D#4 . G4 . F4 - - .   . . . . G#4 . G4 .   D#4 . G4 . A#4 - - .   G#4 - G4 - F#4 - - .  G4 - - . D#4 . C4 .   D4 - - - C4 - - .   . . . . . . B3 .   C4 - - - . . . .", "C2 - - . . . C2 .   C2 - - . . . C2 .   G#1 - - . . . G#1 .   A#1 - - . . . A#1 .  C2 - - . . . C2 .   D#2 - - . . . D#2 .   F2 - - . . . F2 .   G2 - - . . . G1 .", ". . . . . . G5 . . . . . . . . .   . . . . . . D#5 . . . . . . . . .")
+volumes = PackedFloat32Array(-10, -8, -20)

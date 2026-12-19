@@ -1,0 +1,73 @@
+extends GutTest
+## The game's sounds (GameSounds over the one_note addon): every name plays, every spell look
+## has a cast sound, and the player's Sound and Music settings are obeyed.
+
+const SETTINGS := "user://test_game_sounds_settings.json"
+
+
+func before_each() -> void:
+	GameSounds.configure(_feel(true, true))
+
+
+func after_all() -> void:
+	GameSounds.configure(_feel(true, false))  # no music running on under the other tests
+	DirAccess.remove_absolute(SETTINGS)
+
+
+func test_the_addon_is_set_up_with_the_guitar_note() -> void:
+	var sound: Node = get_tree().root.get_node_or_null(^"/root/Sound")
+	assert_not_null(sound, "the Sound autoload is there")
+	assert_true(bool(sound.call(&"is_active")), "with the kit's sample loaded")
+
+
+func test_every_sound_plays_by_name() -> void:
+	var sfx: Node = get_tree().root.get_node(^"/root/Sfx")
+	for sound_name: StringName in GameSounds.names():
+		GameSounds.play(sound_name)
+		assert_true(bool(sfx.call(&"has", String(sound_name))), "%s is registered" % sound_name)
+	assert_true(_voices_playing() > 0, "and they sound")
+
+
+func test_every_spell_look_has_a_cast_sound() -> void:
+	for style: int in SpellFx.Style.values():
+		var sound_name: StringName = GameSounds.cast_sound(style as SpellFx.Style)
+		assert_has(GameSounds.names(), sound_name, "%s has one" % SpellFx.Style.keys()[style])
+
+
+func test_with_sound_off_nothing_plays() -> void:
+	GameSounds.play(&"click")
+	assert_eq(GameSounds.last_played, &"click", "a sound plays")
+	GameSounds.configure(_feel(false, true))
+	GameSounds.play(&"deny")
+	assert_eq(GameSounds.last_played, &"click", "but not with sound off")
+
+
+func test_music_follows_its_setting() -> void:
+	var music: Node = get_tree().root.get_node(^"/root/Music")
+	assert_true(bool(music.call(&"is_playing")), "music plays when on")
+	GameSounds.configure(_feel(true, false))
+	assert_false(bool(music.call(&"is_playing")), "and stops when turned off")
+
+
+func test_the_settings_file_keeps_sound_and_music() -> void:
+	var book := HintBook.new(SETTINGS)
+	book.set_setting(Feel.SOUND_KEY, false)
+	var feel: Feel = Feel.from_settings(HintBook.new(SETTINGS))
+	assert_false(feel.sound, "sound off is remembered")
+	assert_true(feel.music, "music defaults to on")
+
+
+func _feel(sound: bool, music: bool) -> Feel:
+	var feel := Feel.new()
+	feel.sound = sound
+	feel.music = music
+	return feel
+
+
+func _voices_playing() -> int:
+	var count: int = 0
+	for voice: Node in get_tree().root.get_node(^"/root/Sound").get_children():
+		if (voice as AudioStreamPlayer).playing:
+			count += 1
+	return count
+

@@ -7,6 +7,8 @@ extends RefCounted
 ## Settings keys in the settings file (HintBook).
 const SHAKE_KEY: String = "screen_shake"
 const VIBRATION_KEY: String = "vibration"
+const SOUND_KEY: String = "sound"
+const MUSIC_KEY: String = "music"
 
 ## Hits this big or bigger freeze the action for a moment (hit-stop) and vibrate the phone.
 const BIG_HIT: int = 5
@@ -25,12 +27,17 @@ static var can_vibrate_override: Variant = null
 var shake: bool = true
 ## Short vibrations on hits and kills (Android browsers; iPhones ignore it).
 var vibration: bool = true
+## Sound effects, and the music (GameSounds plays both).
+var sound: bool = true
+var music: bool = true
 
 
 static func from_settings(book: HintBook) -> Feel:
 	var feel := Feel.new()
 	feel.shake = bool(book.setting(SHAKE_KEY, true))
 	feel.vibration = bool(book.setting(VIBRATION_KEY, true))
+	feel.sound = bool(book.setting(SOUND_KEY, true))
+	feel.music = bool(book.setting(MUSIC_KEY, true))
 	return feel
 
 
@@ -45,8 +52,11 @@ static func can_vibrate() -> bool:
 	return OS.has_feature("mobile")
 
 
-## A short vibration, if the player allows them (a no-op on desktops and iPhones).
-func buzz(milliseconds: int) -> void:
+## A short vibration, if the player allows them (a no-op on desktops and iPhones), and the
+## sound `sound` (GameSounds) to go with it, if any.
+func buzz(milliseconds: int, sound: StringName = &"") -> void:
+	if sound != &"":
+		GameSounds.play(sound)
 	if vibration:
 		Input.vibrate_handheld(milliseconds)
 

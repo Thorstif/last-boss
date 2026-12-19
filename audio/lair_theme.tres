@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Song" format=3]
+
+[ext_resource type="Script" path="res://addons/one_note/song.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+bpm = 76.0
+steps_per_beat = 2
+tracks = PackedStringArray("D2 - - - . . D2 . Bb1 - - - . . Bb1 . C2 - - - . . C2 . A1 - - - . . A1 .", "D4 . . F4 . . E4 . D4 . . . A3 . . . Bb3 . . D4 . . C4 . A3 - - - . . . . D4 . . F4 . . A4 . G4 . F4 . E4 . . . F4 . E4 . D4 . C#4 . D4 - - - . . . .")
+volumes = PackedFloat32Array(-15.0, -19.0)

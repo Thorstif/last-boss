@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SoundKit" format=3]
+
+[ext_resource type="Script" path="res://addons/one_note/sound_kit.gd" id="1"]
+[ext_resource type="AudioStream" path="res://audio/guitar_c3.wav" id="2"]
+
+[resource]
+script = ExtResource("1")
+sample = ExtResource("2")
+base_note = 48
+voices = 32

@@ -108,8 +108,10 @@ func card_icon_at(upgrade_id: StringName) -> Dictionary:
 
 func _on_card_pressed(upgrade: UpgradeDef) -> void:
 	if _selected == upgrade.id:
+		GameSounds.play(&"upgrade")
 		chosen.emit(upgrade)
 		return
+	GameSounds.play(&"click")  # the cards move on their own, so ButtonFx leaves them be
 	_selected = upgrade.id
 	_refresh()
 

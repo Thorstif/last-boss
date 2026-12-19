@@ -309,6 +309,42 @@ as you go.
   - Model textures import lossless at 512 px, never VRAM-compressed, so they work on phone
     browsers that lack desktop texture formats.
 
+## Audio
+
+The one_note addon (your single-sample sound system) is in, copied as-is into `addons/one_note/`
+with its `Sound`, `Sfx` and `Music` autoloads. The guitar note is `audio/guitar_c3.wav` and the
+kit is `audio/sound_kit.tres`. The game's sounds live in `scenes/game_sounds.gd` (`GameSounds`),
+a plain class rather than a fourth autoload.
+
+- [ ] **Every sound is a first pass,** chosen by reading the numbers, never heard (I can't listen).
+  Tune the notes and loudness in `GameSounds._defs` and `_volumes`. What plays where:
+  - **Buttons:** every button clicks as it goes down. Upgrade cards click when picked and play a
+    rising arpeggio when taken.
+  - **Refusals:** a refused spell or tile plays the double "deny" note.
+  - **Units:** a soft low step per tile walked, by heroes and the boss.
+  - **Hits:** a hit plays "hurt" on heroes and a deeper thud on the boss, louder for big hits.
+  - **Other unit sounds:** slam, push, heal, hero death, the final blow's sting, the boss's fall.
+  - **Spells:** one cast sound per spell look (bolt, arrow, fireball, nova, wave, blink, lunge,
+    mote, smite, prayer, taunt), a boom when a fireball lands, a vanish and appear for Blink, a
+    rising warning when a wind-up is declared, a whoosh on a dodge and a clang on an interrupt.
+  - **The fight:**
+    - a creak as the party starts walking in and a clank when the portcullis drops
+    - two notes up for "Your turn" and two down for "Heroes' turn" (only when the banner shows)
+    - a sting for multi-kill callouts
+    - the addon's victory and defeat jingles
+- [ ] **Music: one loop, on by default.** `audio/lair_theme.tres` is a 25-second D-minor loop:
+  a low bass with a sparse melody, quiet at -15 and -19 dB. It starts when the first fight does
+  and keeps going through the run. The victory and defeat jingles play over it. The design doc's
+  layered combat music and the menu loop are not done.
+- [ ] **Settings:** "Sound" and "Music" toggles on the title screen, in a second row under the
+  shake and vibration toggles. Saved in the settings file. The battle has no settings screen, so
+  they can only be changed from the title.
+- [ ] **Tests quit quietly:** quitting while a sound plays leaks its playback, so the GUT run
+  calls a post-run hook (`tests/post_run.gd`, set in `.gutconfig.json`). It silences everything
+  and waits two frames before quitting.
+- [ ] **The addon's `examples/` folder is exported too** (a demo scene and a song, a few KB).
+  Leaving it out needs an export filter change, which I did not make.
+
 ## Web and build size
 
 - [ ] **Hosting: use a host that compresses files on the fly** (GitHub Pages, Cloudflare Pages

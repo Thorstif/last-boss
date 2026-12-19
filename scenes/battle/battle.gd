@@ -182,7 +182,7 @@ func start() -> void:
 	_log = resume_log if resume_log != null else RunLog.new(BuildInfo.version(), _run.run_seed)
 	_presenter.barks = Barks.new(run_def.lore)
 	_presenter.speed = clampf(float(_hints.setting("hero_speed", 1.0)), 1.0, 3.0)
-	_feel = Feel.from_settings(_hints)
+	_feel = GameSounds.configure(Feel.from_settings(_hints))  # after the title's tap
 	_presenter.feel = _feel
 	_camera.shake_enabled = _feel.shake
 	if resume_offer:
@@ -296,7 +296,7 @@ func debug_state() -> Dictionary:
 		"cues": _presenter.cues.duplicate(),
 		"banner": _hud.banner.text(),
 		"charging": BattleTrace.charging(_state),
-		"feel": {"shake": _feel.shake, "vibration": _feel.vibration},
+		"feel": {"shake": _feel.shake, "vibration": _feel.vibration, "sound": _feel.sound, "music": _feel.music},
 		"hit_preview": _preview_texts(),
 		"refused": _refused,
 		"tethers": _presenter.tethers(),
@@ -495,7 +495,7 @@ func _on_move_tapped(cell: Vector2i) -> void:
 func _refuse_tile(cell: Vector2i) -> void:
 	_refused = "Out of reach" if not board.blocks_move(cell) else "Blocked"
 	SpellFx.cross(_board_view, _board_view.cell_to_world(cell))
-	_feel.buzz(20)
+	_feel.buzz(20, &"deny")
 
 
 func _on_target_tapped(cell: Vector2i) -> void:
