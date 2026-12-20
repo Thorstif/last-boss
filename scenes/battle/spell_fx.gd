@@ -4,6 +4,11 @@ extends RefCounted
 ## Compatibility renderer): bolts, arrows, a lobbed fireball, rings, shockwaves, sparkles, dust.
 ## Every node frees itself when done. Which look an ability gets comes from its tags, so a new or
 ## upgraded ability gets a sensible one without any art.
+##
+## What makes them glow: one small soft-dot texture, drawn additively. Sparks are soft dots, not
+## solid balls; orbs carry a halo; hits flash. Light on the floor is faked with flat soft dots
+## lying on it (under a flying orb, where a spell lands), so no real lights are added: those
+## would cost every lit surface on a phone and compile new shaders mid-fight.
 
 enum Style { BOLT, ARROW, FIREBALL, NOVA, WAVE, BLINK, LUNGE, MOTE, SMITE, PRAYER, TAUNT }
 
@@ -18,12 +23,20 @@ const TAUNT_COLOR: Color = Color(1.0, 0.36, 0.3)
 const DUST: Color = Color(0.75, 0.7, 0.62)
 const REFUSED: Color = Color(1.0, 0.3, 0.28)
 const GOLD: Color = Color(1.0, 0.84, 0.4)
+## Embers drifting up after fire: deeper than the flames.
+const EMBER: Color = Color(1.0, 0.42, 0.12)
 ## Height above the floor that bolts fly at (about chest height on a unit).
 const FLY_HEIGHT: float = 0.6
+## How far toward white a glowing core is drawn: hot in the middle, coloured at the edge.
+const CORE_WHITENESS: float = 0.55
 ## Abilities whose tags alone do not say how they look.
 const BY_ID: Dictionary[StringName, Style] = {&"aimed_shot": Style.ARROW, &"charge": Style.LUNGE}
 
 static var _particle_mesh: SphereMesh
+## A soft white dot fading to clear at its edge: halos, sparks and floor light all use it.
+static var _soft_dot: GradientTexture2D
+## Sparks: a camera-facing quad of the soft dot, drawn additively, tinted per particle.
+static var _spark_mesh: QuadMesh
 
 
 ## The look of an ability, from its id or tags.
@@ -71,7 +84,8 @@ static func color_for(ability: AbilityDef) -> Color:
 
 
 ## A glowing orb (or arrow) flying from `from` to `to` in `seconds`, lobbed `arc` high, trailing
-## sparks. Frees itself on arrival.
+## sparks. An orb has a hot core, a halo, and a patch of light sliding along the floor under it.
+## Frees itself on arrival.
 static func fly(
 		parent: Node3D, from: Vector3, to: Vector3, color: Color, seconds: float,
 		arc: float = 0.0, arrow: bool = false, radius: float = 0.16) -> void:
@@ -80,37 +94,114 @@ static func fly(
 		var shaft := BoxMesh.new()
 		shaft.size = Vector3(0.05, 0.05, 0.42)
 		shot.mesh = shaft
+		shot.material_override = glow(color)
 	else:
 		var ball := SphereMesh.new()
-		ball.radius = radius
-		ball.height = radius * 2.0
+		ball.radius = radius * 0.7
+		ball.height = radius * 1.4
+		ball.radial_segments = 12
+		ball.rings = 6
 		shot.mesh = ball
-	shot.material_override = glow(color)
+		shot.material_override = glow(color.lerp(Color.WHITE, CORE_WHITENESS))
 	parent.add_child(shot)
 	shot.global_position = from
 	if arrow and not from.is_equal_approx(to):
 		shot.look_at(to, Vector3.UP)
-	var trail := particles(color, 18, 0.28, radius * 0.5)
+	var light: MeshInstance3D = null
+	if not arrow:
+		shot.add_child(_soft_quad(color, radius * 5.0, true))
+		light = _soft_quad(Color(color, 0.6), 1.2, false)
+		parent.add_child(light)
+	var trail := sparks(color, 24 if not arrow else 12, 0.32, radius * (1.4 if not arrow else 0.8))
 	trail.one_shot = false
 	trail.explosiveness = 0.0
 	trail.local_coords = false
-	trail.initial_velocity_max = 0.2
+	trail.initial_velocity_max = 0.25
+	trail.gravity = Vector3.ZERO
 	shot.add_child(trail)
+	trail.emitting = true  # only once in the tree: it emits in world space
 	var path: Tween = shot.create_tween()
 	path.tween_method(func(t: float) -> void:
-		shot.global_position = from.lerp(to, t) + Vector3.UP * arc * sin(PI * t), 0.0, 1.0, seconds)
+		shot.global_position = from.lerp(to, t) + Vector3.UP * arc * sin(PI * t)
+		if light != null:
+			light.global_position = Vector3(shot.global_position.x, 0.03, shot.global_position.z), 0.0, 1.0, seconds)
 	path.tween_callback(shot.queue_free)
+	if light != null:
+		path.tween_callback(light.queue_free)
 
 
-## A one-off spray of sparks at `at`.
+## A one-off spray of glowing sparks at `at`, with a flash.
 static func burst(parent: Node3D, at: Vector3, color: Color, amount: int = 24, speed: float = 2.2) -> void:
-	var sparks := particles(color, amount, 0.5, 0.2)
-	sparks.initial_velocity_min = speed * 0.5
-	sparks.initial_velocity_max = speed
-	parent.add_child(sparks)
-	sparks.global_position = at
-	sparks.emitting = true
-	_free_after(sparks, sparks.lifetime + 0.1)
+	var spray := sparks(color, amount, 0.5, 0.32)
+	spray.initial_velocity_min = speed * 0.5
+	spray.initial_velocity_max = speed
+	parent.add_child(spray)
+	spray.global_position = at
+	spray.emitting = true
+	_free_after(spray, spray.lifetime + 0.1)
+	flash(parent, at, color, 0.5 + amount * 0.02, 0.2)
+
+
+## A quick soft flash at `at`: a halo `size` across that swells and fades in `seconds`.
+static func flash(parent: Node3D, at: Vector3, color: Color, size: float, seconds: float) -> void:
+	var halo: MeshInstance3D = _soft_quad(color, size, true)
+	parent.add_child(halo)
+	halo.global_position = at
+	var fade: Tween = halo.create_tween().set_parallel()
+	fade.tween_property(halo, "scale", Vector3.ONE * 1.6, seconds).set_ease(Tween.EASE_OUT)
+	fade.tween_property(halo.material_override, "albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN)
+	fade.chain().tween_callback(halo.queue_free)
+
+
+## Light pooling on the floor at `at`, `radius` wide, fading over `seconds` (where a spell lands).
+static func floor_light(parent: Node3D, at: Vector3, color: Color, radius: float, seconds: float) -> void:
+	var pool: MeshInstance3D = _soft_quad(Color(color, 0.7), radius * 2.0, false)
+	parent.add_child(pool)
+	pool.global_position = Vector3(at.x, 0.03, at.z)
+	var fade: Tween = pool.create_tween()
+	fade.tween_property(pool.material_override, "albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN)
+	fade.tween_callback(pool.queue_free)
+
+
+## Motes of light drawn in to `at` over `seconds`: a spell gathering in the caster's hands.
+static func gather(parent: Node3D, at: Vector3, color: Color, seconds: float) -> void:
+	var motes := sparks(color, 14, seconds, 0.22)
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
+	motes.emission_sphere_radius = 0.55
+	motes.spread = 0.0
+	motes.initial_velocity_min = 0.0
+	motes.initial_velocity_max = 0.0
+	motes.radial_accel_min = -9.0
+	motes.radial_accel_max = -7.0
+	motes.gravity = Vector3.ZERO
+	motes.explosiveness = 0.6
+	parent.add_child(motes)
+	motes.global_position = at
+	motes.emitting = true
+	_free_after(motes, seconds + 0.1)
+	var halo: MeshInstance3D = _soft_quad(Color(color, 0.0), 0.7, true)
+	parent.add_child(halo)
+	halo.global_position = at
+	var swell: Tween = halo.create_tween()
+	swell.tween_property(halo.material_override, "albedo_color:a", 0.8, seconds).set_ease(Tween.EASE_IN)
+	swell.tween_callback(halo.queue_free)
+
+
+## Sparks that drift up and fade slowly at `at`: embers after fire, glints after frost, motes of
+## a blessing. `rise` is how fast they climb.
+static func linger(parent: Node3D, at: Vector3, color: Color, amount: int, radius: float, rise: float = 0.5) -> void:
+	var drift := sparks(color, amount, 1.0, 0.26)
+	drift.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	drift.emission_sphere_radius = radius
+	drift.explosiveness = 0.7
+	drift.initial_velocity_min = 0.05
+	drift.initial_velocity_max = 0.3
+	drift.gravity = Vector3(0, rise, 0)
+	drift.lifetime_randomness = 0.4
+	parent.add_child(drift)
+	drift.global_position = at
+	drift.emitting = true
+	_free_after(drift, drift.lifetime + 0.1)
 
 
 ## A flat ring that grows from `from_radius` to `to_radius` around `at` and fades.
@@ -165,6 +256,7 @@ static func column(parent: Node3D, at: Vector3, color: Color, seconds: float, ri
 	var fall: Tween = beam.create_tween()
 	if not rising:
 		fall.tween_property(beam, "global_position:y", at.y + 1.5, seconds * 0.4).set_ease(Tween.EASE_IN)
+	fall.tween_callback(floor_light.bind(parent, at, color, 0.8, seconds * 1.6))
 	fall.tween_property(material, "albedo_color:a", 0.0, seconds * 0.6)
 	fall.tween_callback(beam.queue_free)
 
@@ -194,7 +286,6 @@ static func _heals(ability: AbilityDef) -> bool:
 	return false
 
 
-## An unshaded, see-through material: effects glow without lights or post-processing.
 ## A red cross flashed on a tile that cannot be used: the tap was heard, but refused.
 static func cross(parent: Node3D, at: Vector3) -> void:
 	var mark := Node3D.new()
@@ -217,12 +308,67 @@ static func cross(parent: Node3D, at: Vector3) -> void:
 	tween.tween_callback(mark.queue_free)
 
 
+## An unshaded, see-through material: effects glow without lights or post-processing.
 static func glow(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_color = color
 	material.no_depth_test = false
+	return material
+
+
+## Glowing sparks: `particles`, drawn as additive soft dots that shrink as they fade.
+static func sparks(color: Color, amount: int, lifetime: float, size: float) -> CPUParticles3D:
+	if _spark_mesh == null:
+		_spark_mesh = QuadMesh.new()
+		var material: StandardMaterial3D = _soft_material(Color.WHITE, BaseMaterial3D.BILLBOARD_PARTICLES)
+		material.vertex_color_use_as_albedo = true
+		_spark_mesh.material = material
+	var spray: CPUParticles3D = particles(color, amount, lifetime, size)
+	spray.mesh = _spark_mesh
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0.0, 1.0))
+	shrink.add_point(Vector2(1.0, 0.3))
+	spray.scale_amount_curve = shrink
+	return spray
+
+
+## A soft dot `size` across: facing the camera (`billboard`), or lying flat on the floor.
+static func _soft_quad(color: Color, size: float, billboard: bool) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	if not billboard:
+		quad.orientation = PlaneMesh.FACE_Y
+	var dot := MeshInstance3D.new()
+	dot.mesh = quad
+	dot.material_override = _soft_material(color,
+		BaseMaterial3D.BILLBOARD_ENABLED if billboard else BaseMaterial3D.BILLBOARD_DISABLED)
+	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return dot
+
+
+static func _soft_material(color: Color, billboard: BaseMaterial3D.BillboardMode) -> StandardMaterial3D:
+	if _soft_dot == null:
+		var falloff := Gradient.new()
+		falloff.set_color(0, Color(1, 1, 1, 1))
+		falloff.add_point(0.3, Color(1, 1, 1, 0.5))
+		falloff.set_color(falloff.get_point_count() - 1, Color(1, 1, 1, 0))
+		_soft_dot = GradientTexture2D.new()
+		_soft_dot.gradient = falloff
+		_soft_dot.fill = GradientTexture2D.FILL_RADIAL
+		_soft_dot.fill_from = Vector2(0.5, 0.5)
+		_soft_dot.fill_to = Vector2(1.0, 0.5)
+		_soft_dot.width = 64
+		_soft_dot.height = 64
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_texture = _soft_dot
+	material.albedo_color = color
+	material.billboard_mode = billboard
+	material.billboard_keep_scale = true
 	return material
 
 

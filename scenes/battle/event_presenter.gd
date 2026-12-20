@@ -20,6 +20,8 @@ signal speech_shown(speaker: String, line: String, boss: bool)
 signal turn_shown(unit_id: int)
 
 const CAST_SECONDS: float = 0.25
+## Magic gathering in the caster's hands while it winds back to cast.
+const GATHER_SECONDS: float = 0.22
 const HIT_SECONDS: float = 0.18
 ## Death falls: a normal one, and the fight's last (played slower, the moment held).
 const DEATH_SECONDS: float = 0.4
@@ -328,27 +330,36 @@ func _cast(event: BattleEvent, caster: UnitView) -> void:
 	var from: Vector3 = caster.chest()
 	var to: Vector3 = _aim_point(event.tiles, ability, from)
 	caster.body.face(to - from)
-	await caster.body.anticipate(speed)
 	var color: Color = SpellFx.color_for(ability)
-	match SpellFx.style_for(ability):
+	var style: SpellFx.Style = SpellFx.style_for(ability)
+	if style not in [SpellFx.Style.ARROW, SpellFx.Style.LUNGE]:  # magic gathers; steel does not
+		SpellFx.gather(_board_view, from, color, GATHER_SECONDS / speed)
+	await caster.body.anticipate(speed)
+	match style:
 		SpellFx.Style.BOLT, SpellFx.Style.ARROW:
 			var arrow: bool = SpellFx.style_for(ability) == SpellFx.Style.ARROW
 			var seconds: float = clampf(from.distance_to(to) * (0.035 if arrow else 0.05), 0.1, 0.3)
 			SpellFx.fly(_board_view, from, to, color, seconds / speed, 0.0, arrow)
 			await _pause(seconds)
 			SpellFx.burst(_board_view, to, color, 14, 1.8)
+			if not arrow:
+				SpellFx.floor_light(_board_view, to, color, 0.6, 0.35 / speed)
 		SpellFx.Style.FIREBALL:
 			var ground: Vector3 = Vector3(to.x, 0.1, to.z)
 			SpellFx.fly(_board_view, from, ground, color, 0.32 / speed, 1.3, false, 0.26)
 			await _pause(0.32)
 			SpellFx.burst(_board_view, ground + Vector3.UP * 0.3, color, 40, 3.2)
 			SpellFx.ring(_board_view, ground, color, 0.3, ability.radius + 0.6, 0.35 / speed)
+			SpellFx.floor_light(_board_view, ground, color, ability.radius + 0.9, 0.7 / speed)
+			SpellFx.linger(_board_view, ground + Vector3.UP * 0.2, SpellFx.EMBER, 16, ability.radius + 0.3, 0.9)
 			GameSounds.play(&"boom")
 			_shake(0.3)
 		SpellFx.Style.NOVA:
 			var feet: Vector3 = caster.global_position
 			SpellFx.ring(_board_view, feet, color, 0.3, ability.radius + 0.7, 0.3 / speed)
 			SpellFx.burst(_board_view, feet + Vector3.UP * 0.3, color, 30, 2.6)
+			SpellFx.floor_light(_board_view, feet, color, ability.radius + 0.8, 0.5 / speed)
+			SpellFx.linger(_board_view, feet + Vector3.UP * 0.4, color, 14, ability.radius + 0.4, -0.15)
 			await _pause(0.16)
 		SpellFx.Style.WAVE:
 			var lane: Array[Vector3] = []
@@ -364,11 +375,13 @@ func _cast(event: BattleEvent, caster: UnitView) -> void:
 		SpellFx.Style.MOTE:
 			SpellFx.fly(_board_view, from, to, color, 0.3 / speed, 0.5)
 			await _pause(0.3)
+			SpellFx.flash(_board_view, to, color, 0.9, 0.25 / speed)
 		SpellFx.Style.SMITE:
 			SpellFx.column(_board_view, Vector3(to.x, 0.0, to.z), color, 0.3 / speed)
 			await _pause(0.12)
 		SpellFx.Style.PRAYER:
 			SpellFx.column(_board_view, caster.global_position, color, 0.45 / speed, true)
+			SpellFx.linger(_board_view, caster.global_position + Vector3.UP * 0.3, color, 12, 0.6, 0.8)
 			await _pause(0.18)
 		SpellFx.Style.TAUNT:
 			SpellFx.ring(_board_view, caster.global_position, color, 0.3, 1.4, 0.35 / speed)

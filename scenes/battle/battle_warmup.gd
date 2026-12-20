@@ -4,9 +4,10 @@ extends RefCounted
 ## prepares every shader then and not mid-fight: each figure the run can bring (the boss and
 ## every hero in its parties), solid and fading; the tile highlights in every pattern; statuses,
 ## a shield bubble, a damage number, a lethal preview, the selection and wind-up rings and a
-## taunt tether; the pillars see-through; every spell effect (orb, arrow, sparks,
-## ring, beam, dust, refused cross); the fallen's leavings; and the screen grade. WebGL compiles
-## a shader the first time something is drawn with it, which on a phone is a visible stutter.
+## taunt tether; the pillars see-through; every spell effect (orb with its halo and floor light,
+## arrow, glowing sparks, flash, gathering motes, ring, beam, dust, refused cross); the fallen's
+## leavings; and the screen grade. WebGL compiles a shader the first time something is drawn with
+## it, which on a phone is a visible stutter.
 
 const LAYER_PREFIX: String = "warmup_"
 ## How long the screen grade is drawn under the title before it stops.
@@ -91,7 +92,10 @@ static func _spell_effects(holder: Node3D, at: Vector3) -> void:
 	var color: Color = SpellFx.ARCANE
 	SpellFx.fly(holder, at + Vector3(-1, 1, 0), at + Vector3(1, 1, 0), color, 2.0)
 	SpellFx.fly(holder, at + Vector3(1, 1, 1), at + Vector3(-1, 1, 1), color, 2.0, 0.0, true)
-	SpellFx.burst(holder, at, color)
+	SpellFx.burst(holder, at, color)  # glowing sparks and a flash
+	SpellFx.floor_light(holder, at, color, 1.0, 2.0)
+	SpellFx.gather(holder, at + Vector3.UP, color, 2.0)
+	SpellFx.linger(holder, at, SpellFx.EMBER, 8, 0.5)
 	SpellFx.ring(holder, at, color, 0.2, 1.0, 2.0)
 	SpellFx.column(holder, at, color, 2.0, true)
 	SpellFx.dust(holder, at, 2.0)
