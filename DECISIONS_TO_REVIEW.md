@@ -388,6 +388,14 @@ the addon's `Sound` gestures; it is a plain class, not a fourth autoload.
   (`navigator.audioSession.type = "playback"`, iOS 17+), so it plays like a video does. The
   catch: that pauses other audio (a podcast, Spotify) while the game plays. "ambient" would
   mix with it, but goes silent again on the switch. Set in `GameSounds._wake_web_audio`.
+- [ ] **Web audio mixes in "Stream" mode** (`audio/general/default_playback_type.web=0` in
+  `project.godot`; Godot's web default is "Sample"). In Sample mode every note copies the whole
+  guitar sample (about 1 MB) into a new Web Audio buffer and builds a node chain for it. With the
+  music playing several notes a second, iPhone Safari reloaded the page after some minutes of
+  play (Godot's open bug godotengine/godot#116750, which Stream mode avoids). Stream mode mixes in
+  the engine and hands the browser one steady stream. The catch: this build has no threads, so
+  the mixing runs on the main loop. A long hitch (over the 50 ms `output_latency.web`) can click.
+  If you hear crackle on the phone, raising that latency to 80-100 ms is the knob.
 - [ ] **Settings:** "Sound" and "Music" toggles on the title screen, in a second row under the
   shake and vibration toggles. Saved in the settings file. The battle has no settings screen, so
   they can only be changed from the title.

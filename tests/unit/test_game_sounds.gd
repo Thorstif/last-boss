@@ -24,6 +24,13 @@ func test_the_addon_is_set_up_with_the_guitar_note() -> void:
 	assert_true(bool(sound.call(&"is_active")), "with the kit's sample loaded")
 
 
+## Godot's web "Sample" playback copies the whole note into a fresh buffer for every sound, and
+## iPhone Safari reloads the page after a few minutes of that (godotengine/godot#116750). The
+## web build mixes in "Stream" mode instead, like every other platform.
+func test_the_web_build_mixes_its_own_audio() -> void:
+	assert_eq(ProjectSettings.get_setting("audio/general/default_playback_type.web"), 0, "Stream on the web")
+
+
 func test_every_sound_is_well_formed_and_plays() -> void:
 	assert_gt(GameSounds.names().size(), 40, "the book is loaded")
 	for sound_name: StringName in GameSounds.names():
