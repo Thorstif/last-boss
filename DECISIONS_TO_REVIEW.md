@@ -317,9 +317,11 @@ kit is `audio/sound_kit.tres`. The sounds are data, in `data/sounds.tres` (`Soun
 list of note, glide and cluster steps). `GameSounds` (`scenes/game_sounds.gd`) plays them through
 the addon's `Sound` gestures; it is a plain class, not a fourth autoload.
 
-- [ ] **Listen on the sound board, on your phone.** Tap the build stamp under the title's
-  buttons five times. Every sound has a button, and Back returns to the title. The board ignores
-  the Sound setting and also has a music button. On a desktop run, Reload picks up edits to
+- [ ] **Listen on the sound board, on your phone.** Tap Sound test on the title screen (your
+  request; it used to hide behind five taps on the build stamp). Every sound has a row: a play
+  button and a line on when the game plays it (the `when` text in `data/sounds.tres`). The
+  Music rows play the theme in each mood. The board ignores the Sound setting; Back puts the
+  music back as the setting has it. On a desktop run, Reload picks up edits to
   `data/sounds.tres` without a restart.
 - [ ] **Every sound is picked by measurement, not by ear.** `python tools/render_sounds.py`
   renders each one as the addon would play it into `.sound_renders/`, as a WAV, a spectrogram
@@ -357,10 +359,30 @@ the addon's `Sound` gestures; it is a plain class, not a fourth autoload.
     "Your turn" and down for "Heroes' turn". A sting for multi-kills, and the victory and
     defeat jingles.
 - [ ] **No babble.** The addon's Babbler could voice barks and last words; skipped, as you asked.
-- [ ] **Music: one loop, on by default.** `audio/lair_theme.tres` is a 25-second D-minor loop:
-  a low bass with a sparse melody, quiet at -15 and -19 dB. It starts when the first fight does
-  and keeps going through the run. The victory and defeat jingles play over it. The design doc's
-  layered combat music and the menu loop are not done.
+- [ ] **Music: a layered battle theme, on by default** (your request for a proper theme; it
+  replaces the 25-second loop). `audio/battle_theme.tres` (a `MusicTheme`), played by
+  `scenes/layered_music.gd`, my own small sequencer on the addon's `Sound.play_note`. The
+  addon's `Music` player plays one fixed song, so it could not do the design doc's layers. Its
+  autoload stays registered but unused.
+  - **Shape:** D minor, 88 bpm, plucked eighth notes. A 32-bar chord chart (87 s) under a
+    64-bar melody, two different passes, so the whole thing runs about three minutes before it
+    repeats. The second half of the chart turns to the relative major for a few bars, then
+    takes a flat-II (E flat) turn before the A major that leads home. The second melody pass
+    starts sparse, with whole bars of silence, then climbs to the piece's high point. The
+    melody sits on D4-A4, where a phone plays it. High notes are short accents, since the
+    sample is short up there.
+  - **Moods** (layers fade over about two seconds; only new notes change, so no seams):
+    - calm (title, Guild notice, upgrades, summary, after the result): a pulse and the
+      melody.
+    - your turn: adds a bass heartbeat (headphones mostly) and a slow high arpeggio.
+    - the heroes' turn: the arpeggio gives way to a staccato marching part.
+    - a hero's wind-up pending: a rubbing A/B-flat semitone, 5 bars long, so it drifts against
+      the bar. It plays over whichever turn it is.
+  - **Levels**, by `python tools/render_sounds.py --music`: louder from calm to danger. On a
+    phone speaker every mood stays below the quietest interface sounds (about -34 against
+    their -29), so taps cut through. At most 7 notes ring at once, out of 32 voices.
+  - Not done: a separate menu loop (the calm mood serves).
+  - TODO(review): composed and levelled by measurement; nobody has heard it.
 - [ ] **Settings:** "Sound" and "Music" toggles on the title screen, in a second row under the
   shake and vibration toggles. Saved in the settings file. The battle has no settings screen, so
   they can only be changed from the title.

@@ -28,6 +28,7 @@ Run these yourself; never ask the human to press Play to check something you cou
 | Balance simulator (AI plays both sides) | `godot --headless -s tools/sim.gd -- --battles 40` or `-- --runs 100` | Comparing a balance change |
 | Unit portraits (turn strip) | `godot -s tools/make_portraits.gd` (needs a renderer: no `--headless`) | After changing a unit's look in `figure.gd` |
 | Sound check (render + measure) | `python tools/render_sounds.py` (writes `.sound_renders/report.html`) | After editing `data/sounds.tres`: compare loudness, and the "phone" column for small speakers |
+| Music check | `python tools/render_sounds.py --music` (writes `.sound_renders/music.html`) | After editing `audio/battle_theme.tres`: each mood's loudness against the sounds |
 | Golden replay refresh | `godot --headless -s tools/make_golden.gd` | Only when a rules change moves `test_replay`'s checksum on purpose |
 | Drive a running game | `godot --path . -- --dev-bridge` then `python3 tools/bridge.py <op> ...` | Interactive debugging |
 

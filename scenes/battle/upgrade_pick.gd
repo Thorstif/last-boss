@@ -73,6 +73,7 @@ func show_offer(
 		icons: UiIcons) -> void:
 	close()
 	GameSounds.play(&"offer")
+	GameSounds.set_mood(&"calm")
 	_offer = offer
 	_heading.text = heading
 	for upgrade: UpgradeDef in offer:

@@ -104,6 +104,27 @@ func test_the_boss_awaits_the_heroes_facing_the_doors_and_turns_to_cast() -> voi
 	assert_almost_eq(boss.body.facing(), wrapf(atan2(aim.x, aim.z), -PI, PI), 0.01, "toward what it cast at")
 
 
+func test_the_music_follows_whose_turn_it_is_and_pending_wind_ups() -> void:
+	var presenter: EventPresenter = _battle.get("_presenter")
+	var hero: int = -1
+	for id: int in (presenter.get("_views") as Dictionary):
+		if id != Battle.BOSS_ID:
+			hero = id
+	var turn := BattleEvent.make(BattleEvent.Kind.TURN_STARTED, hero)
+	var windup := BattleEvent.make(BattleEvent.Kind.WINDUP_DECLARED, hero)
+	windup.ref = &"strike"
+	var state: BattleState = _battle.get("_state")
+	state.unit(hero).windup_ability = &"strike"  # the state matches what is shown
+	await presenter.play([turn, windup])
+	assert_eq(GameSounds.music_mood(), &"danger", "a wind-up pending: the dread layer")
+	state.unit(hero).windup_ability = &""
+	await presenter.play([BattleEvent.make(BattleEvent.Kind.WINDUP_CANCELLED, hero)])
+	assert_eq(GameSounds.music_mood(), &"heroes", "interrupted: back to the heroes' turn")
+	await presenter.play([BattleEvent.make(BattleEvent.Kind.TURN_STARTED, Battle.BOSS_ID)])
+	assert_eq(GameSounds.music_mood(), &"plan", "your turn")
+	GameSounds.set_mood(&"calm")
+
+
 func test_the_portcullis_rises_for_the_heroes_and_slams_shut_behind_them() -> void:
 	var board: BoardView = _battle.get_node("%BoardView")
 	assert_true(board.gate_down(), "shut when nobody is coming in")

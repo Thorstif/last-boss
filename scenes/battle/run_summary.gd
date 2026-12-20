@@ -47,6 +47,7 @@ func show_run(text: String) -> void:
 	_copy.text = "Copy run log"
 	visible = true
 	GameSounds.play(&"summary")
+	GameSounds.set_mood(&"calm")
 
 
 func text() -> String:

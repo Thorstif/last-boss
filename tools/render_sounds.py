@@ -1,6 +1,12 @@
 """Renders the game's sounds offline, as the one_note addon would play them, and measures them.
 
     python tools/render_sounds.py [OUT_DIR] [--only NAME,NAME]
+    python tools/render_sounds.py [OUT_DIR] --music [SECONDS]
+
+With --music it renders the battle theme (audio/battle_theme.tres, a MusicTheme) instead, once
+per mood (calm, plan, heroes, and plan with danger), SECONDS long (default 88, one pass of its
+chord chart), as music_<mood>.wav and .png with the same numbers, plus "voices": the most notes
+ringing at once, against the kit's voice pool. Fades between moods are not rendered.
 
 Reads data/sounds.tres (SoundBook) and the sample in audio/sound_kit.tres, and writes to OUT_DIR
 (default .sound_renders/):
@@ -58,10 +64,10 @@ def load_kit() -> tuple[np.ndarray, int]:
 
 
 class Mixer:
-    def __init__(self, sample: np.ndarray, base: int) -> None:
+    def __init__(self, sample: np.ndarray, base: int, seconds: float = 6.0) -> None:
         self.sample = sample
         self.base = base
-        self.out = np.zeros(RATE * 6)
+        self.out = np.zeros(int(RATE * seconds))
 
     def pitch(self, note: float) -> float:
         return 2.0 ** ((note - self.base) / 12.0)
@@ -195,9 +201,92 @@ def write_wav(path: pathlib.Path, signal: np.ndarray) -> None:
         w.writeframes((np.clip(signal, -1, 1) * 32767).astype("<i2").tobytes())
 
 
+LETTERS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+MOODS = {"calm": ("calm", False), "plan": ("plan", False), "heroes": ("heroes", False),
+         "danger": ("plan", True)}
+
+
+def load_theme() -> tuple[dict, float]:
+    text = (ROOT / "audio" / "battle_theme.tres").read_text(encoding="utf-8")
+    body = text.split("layers = ", 1)[1]
+    step = 60.0 / float(re.search(r"bpm = ([\d.]+)", text).group(1)) \
+        / int(re.search(r"steps_per_beat = (\d+)", text).group(1))
+    return json.loads(body[: body.rindex("}") + 1]), step
+
+
+def note_number(token: str) -> int | None:
+    """MusicTheme.note_number: "C4" -> 60. None for a rest or hold."""
+    if token in (".", "-"):
+        return None
+    semitone = LETTERS[token[0]]
+    octave = token[1:]
+    if octave.startswith("#"):
+        semitone, octave = semitone + 1, octave[1:]
+    elif octave.startswith("b"):
+        semitone, octave = semitone - 1, octave[1:]
+    return semitone + (int(octave) + 1) * 12
+
+
+def render_music(sample: np.ndarray, base: int, mood: str, seconds: float) -> tuple[np.ndarray, int]:
+    """The theme as LayeredMusic plays it with `mood` settled; and the most notes ringing at once."""
+    layers, step = load_theme()
+    name, danger = MOODS[mood]
+    mixer = Mixer(sample, base, seconds + 5.0)
+    spans = []
+    for layer in layers.values():
+        if not (name in layer["moods"] or (danger and "danger" in layer["moods"])):
+            continue
+        tokens = layer["track"].split()
+        for k in range(int(seconds / step)):
+            note = note_number(tokens[k % len(tokens)])
+            if note is None:
+                continue
+            held = 1
+            while held < len(tokens) and tokens[(k + held) % len(tokens)] == "-":
+                held += 1
+            mixer.note(k * step, note, held * step, float(layer["volume"]))
+            ring = min(held * step, len(sample) / RATE / mixer.pitch(note))
+            spans.append((k * step, k * step + ring))
+    edges = sorted([(a, 1) for a, _ in spans] + [(b, -1) for _, b in spans])
+    voices = most = 0
+    for _, change in edges:
+        voices += change
+        most = max(most, voices)
+    return mixer.out[: int(seconds * RATE)], most
+
+
+def main_music(out: pathlib.Path, seconds: float) -> None:
+    sample, base = load_kit()
+    pool = int(re.search(r"voices = (\d+)", (ROOT / "audio" / "sound_kit.tres").read_text(encoding="utf-8"))
+               .group(1)) if "voices = " in (ROOT / "audio" / "sound_kit.tres").read_text(encoding="utf-8") else 32
+    table = ["| mood | peak dB | loud dB | phone dB | low % | voices |", "|---|---|---|---|---|---|"]
+    html = ["<!doctype html><meta charset=utf-8><title>Battle theme</title><style>body{font:14px sans-serif;"
+            "background:#16121f;color:#ddd}div{margin:12px 0}img{display:block;height:160px;max-width:100%}"
+            "b{color:#fc6}</style><h1>Battle theme</h1>"]
+    for mood in MOODS:
+        signal, most = render_music(sample, base, mood, seconds)
+        write_wav(out / f"music_{mood}.wav", signal)
+        spectrogram_png(signal[: RATE * 20], out / f"music_{mood}.png")
+        m = measure(signal)
+        table.append(f"| {mood} | {m['peak']:.1f} | {m['loud']:.1f} | {m['phone']:.1f} | {m['low'] * 100:.0f} | "
+                     f"{most} of {pool} |")
+        html.append(f"<div><b>{mood}</b>: peak {m['peak']:.1f} dB, loud {m['loud']:.1f} dB, on a phone "
+                    f"{m['phone']:.1f} dB, {m['low'] * 100:.0f}% under 300 Hz, up to {most} notes at once"
+                    f"<audio controls src='music_{mood}.wav'></audio><img src='music_{mood}.png'></div>")
+    (out / "music.md").write_text("\n".join(table) + "\n", encoding="utf-8")
+    (out / "music.html").write_text("\n".join(html), encoding="utf-8")
+    print("\n".join(table))
+    print(f"\nwrote {len(MOODS)} renders of {seconds:.0f} s to {out} (music.html)")
+
+
 def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    out = pathlib.Path(args[0]) if args else ROOT / ".sound_renders"
+    out = pathlib.Path(args[0]) if args and not args[0].replace(".", "").isdigit() else ROOT / ".sound_renders"
+    if "--music" in sys.argv:
+        out.mkdir(parents=True, exist_ok=True)
+        after = sys.argv[sys.argv.index("--music") + 1:]
+        main_music(out, float(after[0]) if after and after[0].replace(".", "").isdigit() else 88.0)
+        return
     only = None
     if "--only" in sys.argv:
         only = set(sys.argv[sys.argv.index("--only") + 1].split(","))

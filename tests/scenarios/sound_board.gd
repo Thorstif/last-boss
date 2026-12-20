@@ -1,6 +1,7 @@
 extends Scenario
-## The sound board: five taps on the title's build stamp open it, every sound has a button big
-## enough to tap, a tap plays it, and Back returns to the title.
+## The sound board: the title's Sound test opens it, every sound has a button big enough to tap
+## and a line on when it plays, a tap plays it, the music's moods can be heard one by one, and
+## Back returns to the title.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
 const SETTINGS := "user://scenario_settings.json"
@@ -12,21 +13,23 @@ func run(ctx: ScenarioContext) -> void:
 		return
 	ctx.call_scene(&"debug_set_settings_path", [SETTINGS])
 	await ctx.wait_frames(2)
-	for tap: int in 4:
-		await _tap_named(ctx, main, "VersionLabel")
-	ctx.expect_eq(ctx.state().get("screen"), "title", "four taps on the build stamp do nothing")
-	await _tap_named(ctx, main, "VersionLabel")
+	await _tap_named(ctx, main, "SoundTestButton")
 	var board: Dictionary = ctx.state()
-	ctx.expect_eq(board.get("screen"), "sound_board", "the fifth opens the sound board")
+	ctx.expect_eq(board.get("screen"), "sound_board", "Sound test opens the sound board")
 	ctx.expect(int(board.get("sounds", 0)) > 40, "with every sound (%s)" % board.get("sounds"))
 	var small: Array[String] = []
 	var buttons: int = 0
+	var undescribed: Array[String] = []
 	for node: Node in main.find_children("Sound_*", "Button", true, false):
 		buttons += 1
 		if (node as Button).size.y < 48.0 or (node as Button).size.x < 48.0:
 			small.append(node.name)
+		var when := node.get_parent().get_node_or_null(^"When") as Label
+		if when == null or when.text.length() < 10 or not when.is_visible_in_tree():
+			undescribed.append(node.name)
 	ctx.expect_eq(buttons, int(board.get("sounds", 0)), "a button for each")
 	ctx.expect(small.is_empty(), "each at least 48 px (too small: %s)" % [small])
+	ctx.expect(undescribed.is_empty(), "each says when it plays (missing: %s)" % [undescribed])
 	await ctx.step("sound board")
 
 	await _tap_named(ctx, main, "Sound_click")
@@ -36,6 +39,11 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect_eq(ctx.state().get("music"), not music_before, "the music button starts or stops the theme")
 	await _tap_named(ctx, main, "MusicButton")
 	ctx.expect_eq(ctx.state().get("music"), music_before, "and a second tap undoes it")
+	await _tap_named(ctx, main, "Music_heroes")
+	ctx.expect(ctx.state().get("music"), "a mood starts the music")
+	ctx.expect_eq(ctx.state().get("mood"), "heroes", "in that mood")
+	await _tap_named(ctx, main, "Music_danger")
+	ctx.expect_eq(ctx.state().get("mood"), "danger", "and the wind-up layer can be heard too")
 	await ctx.step("played a sound")
 
 	await _tap_named(ctx, main, "BackButton")

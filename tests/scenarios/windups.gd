@@ -31,6 +31,7 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect((first.get("tiles") as Array).size() > 0, "and it marks tiles (%s)" % first.get("ability"))
 	ctx.expect((declared.get("hint") as String).contains("red tiles"), "the hint explains the red tiles")
 	ctx.expect_eq(declared.get("turn_owner"), "boss", "it is the boss's turn")
+	ctx.expect_eq((declared.get("feel") as Dictionary).get("mood"), "danger", "the music turns to dread")
 	await ctx.step("wind-up marked")
 
 	var buttons: Dictionary = ctx.call_scene(&"debug_buttons", [])
@@ -54,6 +55,7 @@ func run(ctx: ScenarioContext) -> void:
 	await _idle(ctx)
 	var after: Dictionary = ctx.state()
 	ctx.expect_eq((after.get("windups") as Array).size(), 0, "the wind-up is gone")
+	ctx.expect_eq((after.get("feel") as Dictionary).get("mood"), "plan", "and the dread with it")
 	ctx.expect(_unit(after, 1).get("cell")[1] > 7, "the Ranger was pushed back")
 	ctx.expect_eq(_unit(after, 0).get("hp"), _unit(declared, 0).get("hp"), "and the boss was not hit")
 	await ctx.step("wind-up cancelled")

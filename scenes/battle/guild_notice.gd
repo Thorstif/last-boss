@@ -60,6 +60,7 @@ func open(title: String, body: String) -> void:
 	_body.text = body
 	visible = true
 	GameSounds.play(&"notice")
+	GameSounds.set_mood(&"calm")
 
 
 func text() -> String:

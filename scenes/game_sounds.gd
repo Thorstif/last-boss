@@ -1,9 +1,11 @@
 class_name GameSounds
 extends RefCounted
 ## The game's sounds and music, all made from one recorded guitar note (C3) by the one_note addon:
-## its autoload `Sound` (the voice pool and the note, glide and cluster gestures) and `Music` (a
-## step sequencer). The sounds themselves are data (SoundBook, data/sounds.tres); this plays them
-## for the views, at the moments the views already mark (a cast, a hit, a step, a button press).
+## its autoload `Sound` (the voice pool and the note, glide and cluster gestures). The sounds
+## themselves are data (SoundBook, data/sounds.tres); this plays them for the views, at the moments
+## the views already mark (a cast, a hit, a step, a button press). The music is a layered theme
+## (MusicTheme, audio/battle_theme.tres) played by one LayeredMusic node, whose layers follow the
+## fight's mood: calm between fights, your turn, the heroes' turn, and a wind-up pending.
 ##
 ## Sound never carries anything the screen does not show (the game must play fine muted), so
 ## every call here may do nothing: with the player's Sound setting off, or before the browser
@@ -16,7 +18,7 @@ extends RefCounted
 ## TODO(review): every sound's notes and loudness, and the theme, are picked by measurement only.
 
 ## The music that loops through the run.
-const THEME: Song = preload("res://audio/lair_theme.tres")
+const THEME: MusicTheme = preload("res://audio/battle_theme.tres")
 const BOOK_PATH: String = "res://data/sounds.tres"
 ## The sounds.
 const BOOK: SoundBook = preload(BOOK_PATH)
@@ -30,6 +32,8 @@ static var sound_on: bool = true
 static var music_on: bool = true
 ## The latest sound played, for tests and traces.
 static var last_played: StringName = &""
+## Plays the theme; made on first use, under the tree's root so it outlives scenes.
+static var _music: LayeredMusic = null
 
 
 ## Takes on the player's Sound and Music settings: music starts or stops to match. Returns `feel`.
@@ -67,13 +71,30 @@ static func audition(sound_name: StringName, louder: float = 0.0) -> void:
 
 ## Starts the theme (if it is not already playing) or stops it.
 static func set_music(on: bool) -> void:
-	var music: Node = _autoload(^"/root/Music")
+	var music: LayeredMusic = _music_player()
 	if music == null:
 		return
 	if not on:
-		music.call(&"stop")
-	elif not bool(music.call(&"is_playing")):
-		music.call(&"play", THEME)
+		music.stop()
+	elif not music.is_playing():
+		music.play(THEME)
+
+
+## The music's mood: "calm" (menus, between fights), "plan" (your turn) or "heroes" (theirs), and
+## whether a hero's wind-up is pending. Its layers fade to match over a second or two.
+static func set_mood(mood: StringName, danger: bool = false) -> void:
+	var music: LayeredMusic = _music_player()
+	if music != null:
+		music.set_mood(mood, danger)
+
+
+static func music_playing() -> bool:
+	return is_instance_valid(_music) and _music.is_playing()
+
+
+## "calm", "plan", "heroes" or "danger": what the music is set to now.
+static func music_mood() -> StringName:
+	return _music.mood() if is_instance_valid(_music) else &"calm"
 
 
 ## Every sound in the book, in its order.
@@ -133,6 +154,18 @@ static func _step(voice: Node, step: Array, shift: float, volume: float) -> void
 
 static func _sound() -> Node:
 	return _autoload(^"/root/Sound")
+
+
+## The music player, made and put under the root on first use. Null without the addon (silent).
+static func _music_player() -> LayeredMusic:
+	if is_instance_valid(_music):
+		return _music
+	if _sound() == null:
+		return null
+	_music = LayeredMusic.new()
+	_music.name = "LayeredMusic"
+	_sound().get_tree().root.add_child.call_deferred(_music)  # the root may be busy adding a scene
+	return _music
 
 
 ## An addon autoload, looked up by path: the game still runs (silent) if the addon is missing.

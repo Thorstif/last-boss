@@ -1,11 +1,12 @@
 class_name SoundBook
 extends Resource
 ## The game's sounds as data, played by GameSounds through the one_note addon from one recorded
-## note. `tools/render_sounds.py` renders and measures them offline; the sound board (five taps
-## on the title's build stamp) plays them in the game.
+## note. `tools/render_sounds.py` renders and measures them offline; the sound board (the
+## title's Sound test) plays them in the game.
 ##
-## `sounds`: name -> {"group": String, "volume": dB added to every step, "jitter": semitones each
-## play is shifted by at random (0 for tunes), "steps": Array of steps}. A step's second value is
+## `sounds`: name -> {"group": String, "when": when the game plays it (shown on the sound board),
+## "volume": dB added to every step, "jitter": semitones each play is shifted by at random (0 for
+## tunes), "steps": Array of steps}. A step's second value is
 ## its delay in seconds; notes are MIDI numbers (the sample is a C3, 48) and loudness is dB:
 ##   ["note", delay, note, duration, db]
 ##   ["glide", delay, from_note, to_note, duration, db, attack]    attack > 0 fades it in

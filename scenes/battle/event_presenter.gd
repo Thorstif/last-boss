@@ -86,6 +86,8 @@ var _gate_open: bool = false
 var _last_death: Vector3 = Vector3.ZERO
 ## Indices into the playing events of heroes who fall alone (they get last words).
 var _lone: Array[int] = []
+## The music follows what is shown: whose turn ("plan" or "heroes"), and any hero charging a wind-up.
+var _music_turn: StringName = &"calm"
 
 
 func setup(board_view: BoardView, camera: BoardCamera) -> void:
@@ -224,6 +226,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			await _cast(event, view)
 		BattleEvent.Kind.WINDUP_DECLARED:
 			view.body.set_charging(true)
+			_refresh_music()
 			if not _skipping:
 				await view.body.anticipate(speed)
 				_cue("windup:%s" % event.ref)
@@ -231,6 +234,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 				await _pause(CAST_SECONDS)
 		BattleEvent.Kind.WINDUP_RESOLVED:
 			view.body.set_charging(false)
+			_refresh_music()
 			await _cast(event, view)
 			if _dodges.has(index) and _views.has(boss_id) and not _skipping:
 				_views[boss_id].dodge(speed)
@@ -240,6 +244,7 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 				await _pause(0.35)
 		BattleEvent.Kind.WINDUP_CANCELLED:
 			view.body.set_charging(false)
+			_refresh_music()
 			if not _skipping:
 				view.pop_text("Interrupted!", UnitView.DODGE_COLOR, 34)
 				_cue("interrupted")
@@ -263,6 +268,8 @@ func _play_one(events: Array[BattleEvent], index: int) -> void:
 			await _pause(HIT_SECONDS)
 		BattleEvent.Kind.UNIT_DIED:
 			_untether(event.unit_id)
+			view.body.set_charging(false)
+			_refresh_music()
 			await _die(view, Feel.is_final_blow(events, index))
 			if _multi.has(index) and not _skipping:
 				_callout(Feel.callout_for(_multi[index]))
@@ -443,6 +450,8 @@ func _die(view: UnitView, final: bool) -> void:
 ## Defeat: the world drains of colour (Battle's job, on the signal).
 func _outcome(won: bool) -> void:
 	_cue("victory" if won else "defeat")
+	_music_turn = &"calm"
+	_refresh_music()
 	if not _skipping:
 		GameSounds.play(&"victory" if won else &"defeat")
 	outcome_shown.emit("Victory!" if won else "Defeated", won)
@@ -571,6 +580,8 @@ func _blink(view: UnitView, event: BattleEvent) -> void:
 
 
 func _turn_banner(event: BattleEvent) -> void:
+	_music_turn = &"plan" if event.unit_id == boss_id else &"heroes"
+	_refresh_music()
 	var text: String = Feel.banner_for(event, boss_id, _banner)
 	if text == "":
 		return
@@ -655,6 +666,7 @@ func sync(unit: UnitState) -> void:
 	view.body.rest()
 	view.body.set_charging(unit.is_alive() and unit.has_windup())
 	view.visible = unit.is_alive()
+	_refresh_music()
 	if unit.is_alive() and unit.statuses.has(Status.TAUNTED) and unit.taunter >= 0:
 		_tether(unit.id, unit.taunter)
 	elif _tethers.has(unit.id):
@@ -681,3 +693,11 @@ func mismatch(unit: UnitState) -> String:
 		return "unit %d: view %s a wind-up, state %s" % [
 			unit.id, "charges" if view.body.charging() else "shows no", "has one" if unit.has_windup() else "has none"]
 	return ""
+
+
+## Sets the music's mood: whose turn is showing, and danger while any hero shows a wind-up charging.
+func _refresh_music() -> void:
+	var danger: bool = false
+	for view: UnitView in _views.values():
+		danger = danger or (view.visible and view.body.charging())
+	GameSounds.set_mood(_music_turn, danger)

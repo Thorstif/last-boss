@@ -1,6 +1,10 @@
 extends GutTest
 ## The game's sounds (GameSounds over the one_note addon): every name plays, every spell look
-## has a cast sound, and the player's Sound and Music settings are obeyed.
+## has a cast sound, and the player's Sound and Music settings are obeyed. And the music: the
+## theme is well formed and in key, and its layers fade with the mood.
+
+## Pitch classes the theme may use: D minor, its raised seventh (C#) and the flat second (Eb).
+const THEME_KEY: Array[int] = [2, 4, 5, 7, 9, 10, 0, 1, 3]
 
 const SETTINGS := "user://test_game_sounds_settings.json"
 
@@ -35,6 +39,12 @@ func test_the_book_spots_a_broken_sound() -> void:
 	assert_string_contains(book.problem("short"), "takes 5 values")
 	assert_string_contains(book.problem("odd"), "unknown step")
 	assert_string_contains(book.problem("missing"), "not a sound")
+
+
+func test_every_sound_says_when_it_plays() -> void:
+	for sound_name: StringName in GameSounds.names():
+		var when: String = str((GameSounds.book().sounds[String(sound_name)] as Dictionary).get("when", ""))
+		assert_gt(when.length(), 10, "%s has a line for the sound board" % sound_name)
 
 
 ## Every sound the code asks for by name (`GameSounds.play(&"name")`, `buzz(ms, &"name")`) is in
@@ -73,10 +83,61 @@ func test_with_sound_off_nothing_plays() -> void:
 
 
 func test_music_follows_its_setting() -> void:
-	var music: Node = get_tree().root.get_node(^"/root/Music")
-	assert_true(bool(music.call(&"is_playing")), "music plays when on")
+	assert_true(GameSounds.music_playing(), "music plays when on")
+	await wait_process_frames(2)
+	assert_not_null(get_tree().root.get_node_or_null(^"LayeredMusic"), "from a player under the root")
 	GameSounds.configure(_feel(true, false))
-	assert_false(bool(music.call(&"is_playing")), "and stops when turned off")
+	assert_false(GameSounds.music_playing(), "and stops when turned off")
+
+
+func test_the_theme_is_well_formed_in_key_and_in_bars() -> void:
+	var theme: MusicTheme = GameSounds.THEME
+	assert_gt(theme.layers.size(), 4, "the theme has its layers")
+	for layer_name: String in theme.layers:
+		assert_eq(theme.problem(layer_name), "", "%s is well formed" % layer_name)
+		var steps: PackedInt32Array = MusicTheme.parse(str((theme.layers[layer_name] as Dictionary)["track"]))
+		assert_eq(steps.size() % 8, 0, "%s is whole bars of eighths" % layer_name)
+		for note: int in steps:
+			if note >= 0:
+				assert_has(THEME_KEY, note % 12, "%s: note %d is in key" % [layer_name, note])
+				assert_between(note, 33, 80, "%s: note %d is in a range the sample plays well" % [layer_name, note])
+	for mood: StringName in MusicTheme.MOODS:
+		var playing: int = 0
+		for layer: Dictionary in theme.layers.values():
+			playing += 1 if (layer.get("moods", []) as Array).has(String(mood)) else 0
+		assert_gt(playing, 0, "something plays in %s" % mood)
+
+
+func test_the_theme_spots_a_broken_layer() -> void:
+	var theme := MusicTheme.new()
+	theme.layers = {"bad": {"track": "D4 . H4 -"}, "moody": {"track": "D4", "moods": ["sleepy"]}}
+	assert_string_contains(theme.problem("bad"), "bad note at step 2")
+	assert_string_contains(theme.problem("moody"), "unknown mood")
+	assert_string_contains(theme.problem("none"), "not a layer")
+	assert_eq(MusicTheme.note_number("Bb3"), 58)
+	assert_eq(MusicTheme.note_number("F#2"), 42)
+	assert_eq(MusicTheme.note_number("C4"), 60)
+
+
+func test_layers_fade_in_and_out_with_the_mood() -> void:
+	var music: LayeredMusic = autofree(LayeredMusic.new())
+	music.set_mood(&"calm", false)
+	music.play(GameSounds.THEME)
+	assert_eq(music.gains()["pulse"], 0.0, "calm: the pulse plays")
+	assert_eq(music.gains()["bass"], LayeredMusic.OFF_DB, "but not the bass, from the first note")
+	music.set_mood(&"heroes", false)
+	music.fade(1.0)
+	assert_almost_eq(music.gains()["march"], LayeredMusic.OFF_DB + LayeredMusic.FADE_DB_PER_SECOND, 0.01,
+		"the heroes' march fades in")
+	music.fade(5.0)
+	assert_eq(music.gains()["march"], 0.0, "until it is full")
+	assert_eq(music.gains()["glow"], LayeredMusic.OFF_DB, "and the calm arpeggio is gone")
+	music.set_mood(&"plan", true)
+	music.fade(5.0)
+	assert_eq(music.mood(), &"danger")
+	assert_eq(music.gains()["dread"], 0.0, "a wind-up pending: the dread plays")
+	assert_eq(music.gains()["glow"], 0.0, "over your turn's layers")
+	assert_eq(music.gains()["march"], LayeredMusic.OFF_DB)
 
 
 func test_the_settings_file_keeps_sound_and_music() -> void:
