@@ -32,8 +32,11 @@ func run(ctx: ScenarioContext) -> void:
 	ctx.expect(undescribed.is_empty(), "each says when it plays (missing: %s)" % [undescribed])
 	await ctx.step("sound board")
 
+	var list_top: float = _top_of(main, "Music_calm")
 	await _tap_named(ctx, main, "Sound_click")
 	ctx.expect_eq(ctx.state().get("last_played"), "click", "a tap plays its sound")
+	await _tap_named(ctx, main, "Music_danger")  # the longest line at the top
+	ctx.expect_eq(_top_of(main, "Music_calm"), list_top, "a long line at the top does not move the list")
 	var music_before: bool = ctx.state().get("music")  # earlier scenarios in the same run may leave it playing
 	await _tap_named(ctx, main, "MusicButton")
 	ctx.expect_eq(ctx.state().get("music"), not music_before, "the music button starts or stops the theme")
@@ -49,6 +52,11 @@ func run(ctx: ScenarioContext) -> void:
 	await _tap_named(ctx, main, "BackButton")
 	ctx.expect_eq(ctx.state().get("screen"), "title", "Back returns to the title")
 	await ctx.step("back on the title")
+
+
+func _top_of(root: Node, node_name: String) -> float:
+	var control := root.find_child(node_name, true, false) as Control
+	return control.get_global_rect().position.y if control != null else -1.0
 
 
 func _tap_named(ctx: ScenarioContext, root: Node, node_name: String) -> void:

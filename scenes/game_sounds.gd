@@ -34,6 +34,8 @@ static var music_on: bool = true
 static var last_played: StringName = &""
 ## Plays the theme; made on first use, under the tree's root so it outlives scenes.
 static var _music: LayeredMusic = null
+## The browser has been asked to play our audio as media (see `_wake_web_audio`).
+static var _web_audio_woken: bool = false
 
 
 ## Takes on the player's Sound and Music settings: music starts or stops to match. Returns `feel`.
@@ -57,6 +59,7 @@ static func audition(sound_name: StringName, louder: float = 0.0) -> void:
 	var voice: Node = _sound()
 	if sound.is_empty() or voice == null:
 		return
+	_wake_web_audio()
 	last_played = sound_name
 	var jitter: float = float(sound.get("jitter", 0.0))
 	var shift: float = randf_range(-jitter, jitter)  # one shift for the whole sound keeps its intervals
@@ -77,6 +80,7 @@ static func set_music(on: bool) -> void:
 	if not on:
 		music.stop()
 	elif not music.is_playing():
+		_wake_web_audio()
 		music.play(THEME)
 
 
@@ -150,6 +154,18 @@ static func _step(voice: Node, step: Array, shift: float, volume: float) -> void
 			voice.call(&"play_cluster", int(step[2]), float(step[3]) + shift, float(step[4]) + shift,
 				float(step[5]) + shift, float(step[6]) + shift, float(step[7]), float(step[8]) + volume,
 				float(step[9]))
+
+
+## On an iPhone, Safari mutes web audio entirely while the ring/silent switch is on silent, which
+## is how many people keep their phone. Declaring the page a playback app (iOS 17+, the
+## `navigator.audioSession` API) makes it play like a video does. Elsewhere this does nothing.
+## TODO(review): "playback" also pauses other audio (a podcast, Spotify) while the game plays;
+## "ambient" would mix with it but go silent again on the switch.
+static func _wake_web_audio() -> void:
+	if _web_audio_woken or not OS.has_feature("web"):
+		return
+	_web_audio_woken = true
+	JavaScriptBridge.eval("if (navigator.audioSession) { navigator.audioSession.type = 'playback'; }", true)
 
 
 static func _sound() -> Node:

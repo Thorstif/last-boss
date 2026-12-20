@@ -383,6 +383,11 @@ the addon's `Sound` gestures; it is a plain class, not a fourth autoload.
     their -29), so taps cut through. At most 7 notes ring at once, out of 32 voices.
   - Not done: a separate menu loop (the calm mood serves).
   - TODO(review): composed and levelled by measurement; nobody has heard it.
+- [ ] **iPhone silent switch:** Safari mutes web audio entirely while the ring/silent switch is
+  on silent. On the first sound the game declares itself a playback app
+  (`navigator.audioSession.type = "playback"`, iOS 17+), so it plays like a video does. The
+  catch: that pauses other audio (a podcast, Spotify) while the game plays. "ambient" would
+  mix with it, but goes silent again on the switch. Set in `GameSounds._wake_web_audio`.
 - [ ] **Settings:** "Sound" and "Music" toggles on the title screen, in a second row under the
   shake and vibration toggles. Saved in the settings file. The battle has no settings screen, so
   they can only be changed from the title.

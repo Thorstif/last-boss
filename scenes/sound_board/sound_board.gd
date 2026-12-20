@@ -15,6 +15,8 @@ const WHEN_COLOR: Color = Color(0.72, 0.7, 0.78)
 const PLAY_WIDTH: float = 172.0
 ## Rows side by side once each can be this wide.
 const ROW_WIDTH: float = 560.0
+## The line at the top saying what just played always takes this many lines' room.
+const STATUS_LINES: int = 2
 ## The music's moods, as rows above the sounds: mood -> button text, and when the game is in it.
 const MOODS: Dictionary[StringName, Array] = {
 	&"calm": ["Calm", "Title, Guild notice, upgrades, run summary: pulse and melody only."],
@@ -54,7 +56,11 @@ func _ready() -> void:
 	_status.add_theme_color_override("font_color", NOTE_COLOR)
 	_status.add_theme_font_size_override("font_size", 18)
 	_status.text = "Tap a sound to hear it on its own. The Sound setting is ignored here."
+	_status.max_lines_visible = STATUS_LINES  # a longer line is cut short, so the list never moves
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	rows.add_child(_status)
+	_status.custom_minimum_size.y = _status.get_line_height() * STATUS_LINES \
+		+ _status.get_theme_constant(&"line_spacing") * (STATUS_LINES - 1)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
